@@ -1,0 +1,48 @@
+# 1. Route map
+
+One PHP file decides which lane serves each path.
+
+```php
+// config/laneshift.php
+return [
+  'lanes' => [
+    'rust' => ['url' => 'http://127.0.0.1:7001'],
+    'go'   => ['url' => 'http://127.0.0.1:7002'],
+  ],
+  'routes' => [
+    ['path' => '/search*',  'lane' => 'rust'],
+    ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
+    ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
+  ],
+  'shadow' => ['sample' => 0.1, 'report' => storage_path('laneshift/shadow.jsonl')],
+];
+```
+
+| Key | Meaning |
+|---|---|
+| `path` | Glob. `*` matches any characters including `/`. Everything else is literal. |
+| `lane` | `rust` or `go` (must exist under `lanes`). |
+| `methods` | Optional. Omitted means any method. |
+| `shadow` | Optional. See [Shadow requests](/features/shadow). |
+
+First match wins, PHP is the fallback. Put narrow rules above broad ones.
+
+## Export for the lanes
+
+```bash
+php artisan laneshift:export-config   # writes storage/laneshift/config.json
+```
+
+::: code-group
+```php [PHP]
+use Laneshift\RouteMap;
+
+$map = RouteMap::load(config('laneshift'));   // validates, throws on bad config
+```
+```rust [Rust]
+let cfg = laneshift::Config::load("storage/laneshift/config.json")?;
+```
+```go [Go]
+cfg, err := laneshift.LoadConfig("storage/laneshift/config.json")
+```
+:::
