@@ -59,7 +59,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
 			pr.Out.Host = pr.In.Host // original request unchanged
-			pr.SetXForwarded()
+			setForwarded(pr)
 			pr.Out.Header.Set("X-Laneshift-Lane", laneName)
 			pr.Out.Header.Set("X-Laneshift-Request-Id", reqID)
 		},
@@ -94,10 +94,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type laneHealth struct {
-	OK     bool   `json:"ok"`
-	Lane   string `json:"lane,omitempty"`
-	Status int    `json:"status,omitempty"`
-	Error  string `json:"error,omitempty"`
+	OK     bool `json:"ok"`
+	Status int  `json:"status,omitempty"`
 }
 
 func (p *Proxy) health(cfg *Config, w http.ResponseWriter, r *http.Request) {
@@ -114,7 +112,7 @@ func (p *Proxy) health(cfg *Config, w http.ResponseWriter, r *http.Request) {
 			req.Header.Set("X-Laneshift-Lane", name)
 			resp, err := client.Do(req)
 			if err != nil {
-				h.Error = err.Error()
+				p.logf("health: lane %s: %v", name, err)
 			} else {
 				h.Status = resp.StatusCode
 				var body struct {
@@ -124,7 +122,6 @@ func (p *Proxy) health(cfg *Config, w http.ResponseWriter, r *http.Request) {
 				_ = json.NewDecoder(resp.Body).Decode(&body)
 				resp.Body.Close()
 				h.OK = resp.StatusCode == 200 && body.OK
-				h.Lane = body.Lane
 			}
 			mu.Lock()
 			res[name] = h

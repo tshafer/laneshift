@@ -259,7 +259,7 @@ func TestShadow(t *testing.T) {
 		byPath[r.Path] = r
 	}
 	reps = []Report{byPath["/api/v2/same"], byPath["/api/v2/diff"], byPath["/api/v2/status"]}
-	if r := reps[0]; !r.StatusMatch || r.BodyMatch == nil || !*r.BodyMatch || r.Query != "z=1" || r.Shadow.MS < 15 {
+	if r := reps[0]; !r.StatusMatch || r.BodyMatch == nil || !*r.BodyMatch || !strings.HasPrefix(r.Query, "z=") || r.Query == "z=1" || r.Shadow.MS < 15 {
 		t.Errorf("same: %+v", r)
 	}
 	if r := reps[1]; !r.StatusMatch || *r.BodyMatch {
@@ -320,4 +320,35 @@ func TestHotReload(t *testing.T) {
 	}
 	write(mk(a.URL))
 	wait("A")
+}
+
+func TestShadowHeadersSanitized(t *testing.T) {
+	rust := lane("rust", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "x") })
+	got := make(chan http.Header, 1)
+	php := lane("php", func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case got <- r.Header.Clone():
+		default:
+		}
+		io.WriteString(w, "x")
+	})
+	defer rust.Close()
+	defer php.Close()
+	report := filepath.Join(t.TempDir(), "r.jsonl")
+	c, err := ParseConfig(cfgJSON(rust.URL, php.URL, fmt.Sprintf(`,"shadow":{"sample":1,"report":%q}`, report)), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := NewProxy(c)
+	srv := httptest.NewServer(p)
+	defer srv.Close()
+	get(t, srv.URL+"/api/v2/h", "X-Forwarded-For", "6.6.6.6", "X-Real-Ip", "6.6.6.6", "Forwarded", "for=6.6.6.6")
+	p.wg.Wait()
+	h := <-got
+	if h.Get("X-Forwarded-For") != "127.0.0.1" || h.Get("X-Real-Ip") != "" || h.Get("Forwarded") != "" {
+		t.Errorf("spoofed headers leaked: %v", h)
+	}
+	if fi, err := os.Stat(report); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("report perms: %v %v", fi, err)
+	}
 }

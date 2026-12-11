@@ -3,9 +3,13 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -106,10 +110,10 @@ func (r *Reporter) Append(path string, rep Report) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
@@ -127,21 +131,13 @@ var shadowClient = &http.Client{
 func (p *Proxy) runShadow(cfg *Config, route Route, req *http.Request, reqID string, hdr http.Header, cap *capture, primaryDur time.Duration) {
 	rep := Report{
 		Time: time.Now().UTC().Format(time.RFC3339Nano), RequestID: reqID, Method: req.Method,
-		Path: req.URL.Path, Query: req.URL.RawQuery, Route: route.Pattern,
+		Path: req.URL.Path, Query: redactQuery(req.URL.RawQuery), Route: route.Pattern,
 		Primary: side{Lane: route.Lane, Status: cap.status, MS: primaryDur.Milliseconds()},
 		Shadow:  side{Lane: "php"},
 	}
 	target := *cfg.Lanes["php"]
-	target.Path = strings.TrimRight(target.Path, "/") + req.URL.Path
-	target.RawQuery = req.URL.RawQuery
-	sreq, err := http.NewRequest(req.Method, target.String(), nil)
+	sreq, err := buildShadowRequest(req, &target, hdr, reqID)
 	if err == nil {
-		sreq.Header = hdr.Clone()
-		sreq.Header.Del("Accept-Encoding")
-		sreq.Header.Set("X-Laneshift-Lane", "php")
-		sreq.Header.Set("X-Laneshift-Request-Id", reqID)
-		sreq.Header.Set("X-Laneshift-Shadow", "1")
-		sreq.Host = req.Host
 		start := time.Now()
 		var resp *http.Response
 		if resp, err = shadowClient.Do(sreq); err == nil {
@@ -164,4 +160,66 @@ func (p *Proxy) runShadow(cfg *Config, route Route, req *http.Request, reqID str
 	if err := p.reporter.Append(cfg.ShadowReport, rep); err != nil {
 		p.logf("shadow report: %v", err)
 	}
+}
+
+var hopByHop = []string{"Connection", "Keep-Alive", "Proxy-Connection", "Proxy-Authenticate",
+	"Proxy-Authorization", "Te", "Trailer", "Transfer-Encoding", "Upgrade", "Accept-Encoding"}
+
+// buildShadowRequest mirrors the primary path: hop-by-hop and client-supplied
+// forwarding headers are dropped, then X-Forwarded-* is set from the real peer.
+func buildShadowRequest(in *http.Request, target *url.URL, hdr http.Header, reqID string) (*http.Request, error) {
+	out, err := http.NewRequest(in.Method, "http://placeholder/", nil)
+	if err != nil {
+		return nil, err
+	}
+	out.Header = hdr.Clone()
+	for _, h := range hopByHop {
+		out.Header.Del(h)
+	}
+	for _, h := range []string{"Forwarded", "X-Real-Ip"} {
+		out.Header.Del(h)
+	}
+	pr := &httputil.ProxyRequest{In: in, Out: out}
+	pr.SetURL(target) // sets URL (path joined with target base) and Host
+	out.URL.Path, out.URL.RawPath = in.URL.Path, ""
+	if base := strings.TrimRight(target.Path, "/"); base != "" {
+		out.URL.Path = base + in.URL.Path
+	}
+	out.URL.RawQuery = in.URL.RawQuery
+	out.Host = in.Host
+	setForwarded(pr)
+	out.Header.Set("X-Laneshift-Lane", "php")
+	out.Header.Set("X-Laneshift-Request-Id", reqID)
+	out.Header.Set("X-Laneshift-Shadow", "1")
+	return out, nil
+}
+
+// redactQuery keeps parameter names but replaces values with a short hash, so
+// reports stay comparable without persisting tokens or PII.
+func redactQuery(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	vals, err := url.ParseQuery(raw)
+	if err != nil {
+		return "redacted"
+	}
+	for k, vs := range vals {
+		for i, v := range vs {
+			sum := sha256.Sum256([]byte(v))
+			vs[i] = hex.EncodeToString(sum[:4])
+		}
+		vals[k] = vs
+	}
+	return vals.Encode()
+}
+
+// setForwarded discards client-supplied forwarding headers (we are the edge)
+// and sets X-Forwarded-For/Host/Proto from the real connection. Used by both
+// the primary and shadow paths so they stay identical.
+func setForwarded(pr *httputil.ProxyRequest) {
+	pr.Out.Header.Del("X-Forwarded-For")
+	pr.Out.Header.Del("Forwarded")
+	pr.Out.Header.Del("X-Real-Ip")
+	pr.SetXForwarded()
 }
