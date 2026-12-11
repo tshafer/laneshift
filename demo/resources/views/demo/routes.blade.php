@@ -10,6 +10,8 @@
 <div class="grid">@foreach ($health as $name=>$h)<div class="card"><span class="badge {{ $name }}">{{ $name }}</span> <span class="badge {{ $h['ok'] ? 'ok' : 'bad' }}">{{ $h['ok'] ? 'up' : 'down' }}</span><br><code>{{ $h['url'] }}</code><pre>{{ json_encode($h['body']) }}</pre></div>@endforeach</div>
 <h2>Which lane answers which path (live)</h2>
 <div class="card"><table id="probe"><tr><th>Path</th><th>Answered by</th><th>Status</th></tr></table></div>
+<h2><code>php artisan laneshift:proxy</code> (Caddy / Nginx / Traefik rules)</h2>
+@if (!$snippets['available'])<p class="err">{{ $snippets['output'] }}</p>@else<pre>{{ $snippets['output'] }}</pre>@endif
 @if ($exported)<h2>Exported for the lanes and proxy</h2><pre>{{ $exported }}</pre>@endif
 @endsection
 @push('scripts')<script>

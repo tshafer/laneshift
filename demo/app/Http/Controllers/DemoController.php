@@ -10,6 +10,26 @@ use Illuminate\Support\Facades\Http;
 
 class DemoController extends Controller
 {
+    public function docs(?string $path = '')
+    {
+        $root = realpath(base_path('../docs/.vitepress/dist'));
+        if (! $root) {
+            return response('Docs are not built yet. Run demo/run.sh (it builds them), or: cd docs && npm ci && npm run build', 404);
+        }
+        $path = trim((string) $path, '/');
+        foreach ([$path, $path.'.html', $path.'/index.html'] as $c) {
+            $full = realpath($root.'/'.$c);
+            if ($full && is_file($full) && str_starts_with($full, $root.DIRECTORY_SEPARATOR)) {
+                $types = ['css' => 'text/css', 'js' => 'text/javascript', 'mjs' => 'text/javascript', 'json' => 'application/json', 'svg' => 'image/svg+xml', 'html' => 'text/html', 'woff2' => 'font/woff2', 'png' => 'image/png', 'ico' => 'image/x-icon', 'txt' => 'text/plain', 'xml' => 'application/xml'];
+                $type = $types[pathinfo($full, PATHINFO_EXTENSION)] ?? 'application/octet-stream';
+
+                return response()->file($full, ['Content-Type' => $type]);
+            }
+        }
+
+        return response('Not found in docs', 404);
+    }
+
     public function home()
     {
         return view('demo.home');
@@ -32,6 +52,7 @@ class DemoController extends Controller
             'routes' => config('laneshift.routes'),
             'health' => $health,
             'exported' => File::exists($proxyConfig) ? File::get($proxyConfig) : null,
+            'snippets' => $this->artisan('laneshift:proxy'),
         ]);
     }
 

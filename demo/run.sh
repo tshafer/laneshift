@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# One command: install, migrate, seed, build the lanes, start everything, print the URLs.
+set -euo pipefail
+cd "$(dirname "$0")"
+DEMO=$PWD; ROOT=$(cd .. && pwd); RUN=$DEMO/.run; mkdir -p "$RUN"
+PORT=${PORT:-8080}; PHP_PORT=${PHP_PORT:-8000}; RUST_PORT=${RUST_PORT:-7001}; GO_PORT=${GO_PORT:-7002}
+
+say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+need() { command -v "$1" >/dev/null || { echo "missing: $1 ($2)"; exit 1; }; }
+need php "brew install php"; need composer "brew install composer"; need go "brew install go"
+need redis-server "brew install redis"
+[ -x "$HOME/.cargo/bin/cargo" ] && export PATH="$HOME/.cargo/bin:$PATH"
+need cargo "https://rustup.rs"
+php -m | grep -qi '^redis$' || { echo "missing the PHP redis extension (pecl install redis)"; exit 1; }
+
+PIDS=()
+cleanup() { echo; echo "stopping…"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; [ -f "$RUN/redis.pid" ] && kill "$(cat "$RUN/redis.pid")" 2>/dev/null || true; }
+trap cleanup EXIT INT TERM
+start() { local name=$1; shift; "$@" >"$RUN/$name.log" 2>&1 & PIDS+=($!); echo "  started $name (pid $!, log demo/.run/$name.log)"; }
+
+say "Redis"
+if redis-cli ping >/dev/null 2>&1; then echo "  using the Redis already running on 6379"
+else redis-server --port 6379 --dir "$RUN" --pidfile "$RUN/redis.pid" --daemonize yes >/dev/null; sleep 0.5; echo "  started redis"; fi
+
+say "Laravel app"
+[ -f .env ] || cp .env.example .env
+composer install --no-interaction --quiet
+grep -q '^APP_KEY=.\+' .env || php artisan key:generate --quiet
+touch database/database.sqlite
+php artisan migrate --force --quiet
+php artisan db:seed --force --quiet
+php artisan config:clear --quiet
+php artisan laneshift:export-config
+php artisan laneshift:models
+
+say "Docs site"
+if [ -f "$ROOT/docs/package.json" ] && command -v npm >/dev/null; then
+  (cd "$ROOT/docs" && { [ -d node_modules ] || npm ci --silent; } && npm run build --silent >"$RUN/docs-build.log" 2>&1) && echo "  built docs" || echo "  docs build failed, see demo/.run/docs-build.log"
+else echo "  docs/ not present on this branch, /docs will say so"; fi
+
+say "Building lanes"
+(cd lanes/rust && cargo build --release --quiet) && echo "  rust lane built"
+(cd lanes/go && mkdir -p bin && go build -o bin/lane-go .) && echo "  go lane built"
+(cd "$ROOT/proxy" && go build -o "$DEMO/lanes/bin-laneshift-proxy" .) && echo "  proxy built"
+
+say "Starting"
+export PHP_CLI_SERVER_WORKERS=4
+export DEMO_DB="$DEMO/database/database.sqlite"
+export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json" APP_KEY="$(grep '^APP_KEY=' .env | cut -d= -f2-)"
+start php php artisan serve --host=127.0.0.1 --port="$PHP_PORT"
+start queue php artisan queue:work redis --queue=default --sleep=1 --tries=3
+start rust env PORT="$RUST_PORT" lanes/rust/target/release/laneshift-demo-rust
+start go env PORT="$GO_PORT" lanes/go/bin/lane-go
+start proxy lanes/bin-laneshift-proxy --listen "127.0.0.1:$PORT" --config "$LANESHIFT_CONFIG" --php "http://127.0.0.1:$PHP_PORT"
+
+for i in $(seq 1 40); do curl -fs "http://127.0.0.1:$PORT/__laneshift/health" >/dev/null 2>&1 && break; sleep 0.5; done
+curl -fs "http://127.0.0.1:$PORT/__laneshift/health" >/dev/null || { echo "The stack did not come up. Look at demo/.run/*.log"; exit 1; }
+
+B=http://localhost:$PORT
+cat <<EOF
+
+  Laneshift demo is up (log in with demo@example.com / password)
+
+  Home            $B/
+  Shop (php)      $B/shop
+  Route map       $B/demo/routes
+  Search (rust)   $B/demo/search
+  Export (go)     $B/demo/export
+  Session / CSRF  $B/demo/session
+  Cache + lock    $B/demo/cache
+  Queues          $B/demo/queue
+  Models          $B/demo/models
+  Shadow diffs    $B/demo/shadow
+  Doctor          $B/demo/doctor
+  Docs            $B/docs/
+
+  Ctrl-C stops everything.
+EOF
+wait
