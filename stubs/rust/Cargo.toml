@@ -1,0 +1,8 @@
+[package]
+name = "lane-rust"
+version = "0.1.0"
+edition = "2021"
+
+# Hello-world lane with no dependencies. Swap in axum/actix and the `laneshift`
+# helper crate (sessions, cache, queue) when you need them.
+[dependencies]
