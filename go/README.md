@@ -1,0 +1,35 @@
+# laneshift — Go lane helper
+
+`github.com/tshafer/laneshift/go` lets a Go `net/http` service sit behind a Laravel app and share its
+session, auth, CSRF, cache, locks and queue (see `ARCHITECTURE.md` §3, §6, §7).
+
+| Contract | Go API |
+|---|---|
+| route map (§1) | `LoadConfig`, `Config.Match`, `Config.NewRedis` |
+| `Session::load` (§3) | `SessionManager.Load(r)` → `*Session{ID, UserID, CSRFToken, Get}` |
+| `verify_csrf` | `SessionManager.VerifyCSRF(r, s)`, `VerifyCSRF(enc, r, s)`; middleware `Middleware`, `CSRFMiddleware`, `RequireAuth` |
+| `Cache::get/put/forget/remember` (§6) | `Cache.Get/Put/Forget/Remember` (+`Increment`) |
+| `Lock::acquire` (§6) | `Cache.Lock(name, ttl).Acquire/Release/Refresh/Block`, `Cache.WithLock` |
+| `Queue::push/work` (§7) | `Queue.Push/PushTo/Work/WorkOnce`, failures → `failed_jobs` |
+| health | `MountHealth(mux, "go")` → `/__laneshift/health` |
+
+Sessions: Laravel encrypted cookies (AES-CBC/GCM, `APP_KEY`, `APP_PREVIOUS_KEYS`, HMAC cookie-name
+prefix), `redis` and `database` stores, PHP-`serialize` and `json` session serialization.
+Config falls back to the same env vars as Laravel (`APP_KEY`, `APP_NAME`, `SESSION_DRIVER`, `SESSION_COOKIE`,
+`CACHE_PREFIX`, `REDIS_*`, `LANESHIFT_CONFIG`). Optional `app/redis/session/cache/queue` sections in
+`config.json` override them.
+
+Queue notes: `Push` writes a Laravel-valid payload (`CallQueuedHandler@call`, serialized
+`Laneshift\Bridge\RunLaneJob` with `lane`, `handler`, `payload`, plus `data.lane/handler/args`).
+`Work` only runs jobs addressed to its lane; others are put back at the tail, so prefer a dedicated queue per lane.
+Retries use `Queue.Tries`/payload `maxTries` and `Backoff`; exhausted jobs go to `failed_jobs`.
+
+## Tests
+```
+cd go && go test ./...          # needs redis-server on PATH
+cd go/testdata && composer install   # (or LARAVEL_VENDOR=/path/to/vendor) enables the real-Laravel tests
+```
+Without the vendor dir the cross-language tests skip; everything else uses a real `redis-server`
+(started on a random port) and a real sqlite database.
+
+Example: `examples/go-hello`.
