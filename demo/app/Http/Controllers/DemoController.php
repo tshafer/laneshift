@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\LaneEvent;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+
+class DemoController extends Controller
+{
+    public function home()
+    {
+        return view('demo.home');
+    }
+
+    public function routes()
+    {
+        $health = [];
+        foreach (config('laneshift.lanes') as $name => $lane) {
+            try {
+                $r = Http::timeout(2)->get($lane['url'].'/__laneshift/health');
+                $health[$name] = ['ok' => $r->ok(), 'body' => $r->json(), 'url' => $lane['url']];
+            } catch (\Throwable $e) {
+                $health[$name] = ['ok' => false, 'body' => ['error' => $e->getMessage()], 'url' => $lane['url']];
+            }
+        }
+        $proxyConfig = storage_path('laneshift/config.json');
+
+        return view('demo.routes', [
+            'routes' => config('laneshift.routes'),
+            'health' => $health,
+            'exported' => File::exists($proxyConfig) ? File::get($proxyConfig) : null,
+        ]);
+    }
+
+    public function search()
+    {
+        return view('demo.search');
+    }
+
+    public function export()
+    {
+        return view('demo.export');
+    }
+
+    public function session()
+    {
+        return view('demo.session');
+    }
+
+    public function cache()
+    {
+        return view('demo.cache');
+    }
+
+    public function queue()
+    {
+        return view('demo.queue');
+    }
+
+    public function models()
+    {
+        $files = [
+            'Rust (lanes/rust/src/models.rs)' => base_path('lanes/rust/src/models.rs'),
+            'Go (lanes/go/models/models.go)' => base_path('lanes/go/models/models.go'),
+        ];
+        $generated = collect($files)->map(fn ($p) => File::exists($p) ? File::get($p) : null);
+
+        return view('demo.models', ['generated' => $generated]);
+    }
+
+    public function shadow()
+    {
+        $path = config('laneshift.shadow.report');
+        $lines = File::exists($path) ? array_slice(file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), -200) : [];
+        $rows = array_values(array_filter(array_map(fn ($l) => json_decode($l, true), $lines)));
+        $rows = array_reverse($rows);
+
+        return view('demo.shadow', [
+            'rows' => array_slice($rows, 0, 40),
+            'total' => count($rows),
+            'status_ok' => count(array_filter($rows, fn ($r) => $r['status_match'] ?? false)),
+            'body_ok' => count(array_filter($rows, fn ($r) => ($r['body_match'] ?? null) === true)),
+            'cli' => $this->artisan('laneshift:shadow:report'),
+            'path' => $path,
+        ]);
+    }
+
+    public function doctor()
+    {
+        return view('demo.doctor', ['cli' => $this->artisan('laneshift:doctor')]);
+    }
+
+    public function events(Request $request)
+    {
+        return response()->json(
+            LaneEvent::orderByDesc('id')->limit(15)->get()->map(fn ($e) => [
+                'id' => $e->id, 'origin' => $e->origin, 'ran_in' => $e->ran_in, 'kind' => $e->kind,
+                'payload' => $e->payload, 'at' => $e->created_at->toDateTimeString(),
+            ])
+        );
+    }
+
+    /** Runs a real artisan command; reports honestly when it is missing or fails. */
+    private function artisan(string $command): array
+    {
+        if (! array_key_exists($command, Artisan::all())) {
+            return ['available' => false, 'code' => null, 'output' => "`php artisan $command` is not registered. Is the tomshafer/laneshift package installed?"];
+        }
+        $code = Artisan::call($command, ['--no-ansi' => true]);
+
+        return ['available' => true, 'code' => $code, 'output' => Artisan::output()];
+    }
+}
