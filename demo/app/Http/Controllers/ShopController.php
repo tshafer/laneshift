@@ -52,7 +52,7 @@ class ShopController extends Controller
     {
         $cart = $request->session()->get('cart', []);
         abort_if(! $cart, 422, 'Cart is empty');
-        RecordLaneEvent::dispatch('php', 'checkout', ['items' => array_sum($cart), 'user' => $request->user()?->email]);
+        RecordLaneEvent::dispatch('php', 'checkout', ['items' => array_sum($cart), 'user_id' => $request->user()?->id]);
         $request->session()->forget('cart');
 
         return redirect()->route('demo.queue')->with('status', 'Order queued: a Laravel worker will record it.');

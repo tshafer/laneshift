@@ -82,6 +82,7 @@ class LaneController extends Controller
     public function queue(Request $request)
     {
         $target = $request->input('target', 'php');
+        abort_unless(in_array($target, ['php', ...array_keys(config('laneshift.lanes'))], true), 422, 'unknown lane');
         $payload = ['note' => $request->input('note', 'hello from the demo page')];
         if ($target === 'php') {
             RecordLaneEvent::dispatch('php', 'ping', $payload);
