@@ -32,8 +32,8 @@ class RouteMap
             if (! is_string($r['path'] ?? null) || ! str_starts_with($r['path'], '/')) {
                 $errors[] = "routes.$i.path: must be a string starting with /";
             }
-            // lane php is only meaningful as the stable side of a canary (§21)
-            if (! isset($lanes[$r['lane'] ?? '']) && ! (($r['lane'] ?? null) === 'php' && isset($r['canary']))) {
+            // lane php is only meaningful as the stable side of a canary (§21) or a cached PHP route (§22)
+            if (! isset($lanes[$r['lane'] ?? '']) && ! (($r['lane'] ?? null) === 'php' && (isset($r['canary']) || isset($r['cache'])))) {
                 $errors[] = "routes.$i.lane: '".($r['lane'] ?? '')."' is not a configured lane";
             }
             foreach ($r['methods'] ?? [] as $m) {

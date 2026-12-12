@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 DEMO=$PWD; ROOT=$(cd .. && pwd); RUN=$DEMO/.run; mkdir -p "$RUN"
 PORT=${PORT:-8080}; PHP_PORT=${PHP_PORT:-8000}; RUST_PORT=${RUST_PORT:-7001}; GO_PORT=${GO_PORT:-7002}; REDIS_PORT=${REDIS_PORT:-6390}
 export REDIS_PORT APP_URL="${APP_URL:-http://localhost:$PORT}"
+export LANESHIFT_LISTEN="127.0.0.1:$PORT"  # laneshift:top reads the proxy console here
 export LANE_RUST_URL="http://127.0.0.1:$RUST_PORT" LANE_GO_URL="http://127.0.0.1:$GO_PORT"  # so the exported route map follows custom ports
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
