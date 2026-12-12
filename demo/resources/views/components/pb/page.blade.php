@@ -3,7 +3,7 @@
      takes its own definitions: terms = ['word' => 'plain-language meaning, HTML allowed'].
      Optional: mod = a /demo/pb/<mod>.js motion module for this page. --}}
 @php $ls = is_array($lanes) ? $lanes : array_filter(array_map('trim', explode(',', $lanes))); @endphp
-<link rel="stylesheet" href="/demo/pb/pb.css">
+<link rel="stylesheet" href="/demo/pb/pb.css"><link rel="stylesheet" href="/shared/demo-iso.css">
 @push('scripts')<script src="/demo/pb/pb.js"></script>@if ($mod)<script src="/demo/pb/{{ $mod }}.js"></script>@endif @endpush
 <div class="ui-page">
   <header class="ph">
@@ -17,7 +17,7 @@
   </header>
   {{ $slot }}
   @if ($docs || $next)<nav class="pnav" aria-label="More">
-    @if ($docs)<a href="{{ $docs }}"><small>Docs</small><b>{{ $docsLabel }} →</b></a>@endif
-    @if ($next)<a class="nx" href="{{ $next }}"><small>Next demo</small><b>{{ $nextLabel }} →</b></a>@endif
+    @if ($docs)<a href="{{ $docs }}"><x-nav-ico :href="$docs"/><span><small>Docs</small><b>{{ $docsLabel }} →</b></span></a>@endif
+    @if ($next)<a class="nx" href="{{ $next }}"><span><small>Next demo</small><b>{{ $nextLabel }} →</b></span><x-nav-ico :href="$next"/></a>@endif
   </nav>@endif
 </div>

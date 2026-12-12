@@ -42,3 +42,8 @@ html.dark .VPSidebar a.link::before{background-image:var(--ls-d)}
 .ig-iso{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
 .ig-iso figure{margin:0;border:1px solid var(--border);background:var(--card)}.ig-iso svg{display:block;width:100%;height:auto}
 .ig-iso figcaption{padding:8px 12px;border-top:1px solid var(--border);font:11.5px var(--font-mono);color:var(--muted-foreground)}.ig-iso code{color:var(--signal-ink);background:none;padding:0}
+/* prev / next cards carry the target page's sidebar icon */
+.VPDocFooter a.pager-link{position:relative;padding-left:58px!important}
+.VPDocFooter a.pager-link::before{content:'';position:absolute;left:16px;top:50%;width:30px;height:30px;margin-top:-15px;background:var(--ls-l,none) center/contain no-repeat}
+html.dark .VPDocFooter a.pager-link::before{background-image:var(--ls-d,none)}
+.VPDocFooter a.pager-link.next{padding-left:16px!important;padding-right:58px!important}.VPDocFooter a.pager-link.next::before{left:auto;right:16px}
