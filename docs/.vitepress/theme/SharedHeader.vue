@@ -1,7 +1,10 @@
 <script setup lang="ts">
 // The shared laneshift header (site/public/shared/header.css|js). Search and theme drive VitePress's own.
 import { useData } from 'vitepress'
+import { onMounted } from 'vue'
 const { isDark } = useData()
+// header.js and demo-menu.js edit this header's DOM, so they load after hydration (a deferred head script races it: random hydration mismatches)
+onMounted(() => { if (document.querySelector('script[data-lsh]')) return; const s = document.createElement('script'); s.src = '/shared/header.js'; s.dataset.lsh = ''; document.head.append(s) })
 const search = () => document.querySelector<HTMLElement>('.VPNavBarSearch button')?.click()
 </script>
 

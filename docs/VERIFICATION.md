@@ -73,3 +73,25 @@ Round 1 are the numbered docs pages; round 2 follow ARCHITECTURE §11-§20 (and 
 1. **Docs for round 2 are thin**: Sanctum, rate limiting, tracing, maintenance, flags, streaming, access log, bench and `make:lane` / `suggest` / `compose` have feature pages but no per-feature widgets.
 2. **Shared dev machine**: parallel workspaces start the same demo binaries and default ports (8080, 8000, 7001, 7002); use `PORT`, `PHP_PORT`, `RUST_PORT`, `GO_PORT`, `REDIS_PORT`. A stack can be killed from outside mid-run.
 3. Round-3 live behaviour (canary rollback, response-cache tags, storage, broadcast) is exercised by its own test suites and demo pages rendering; `crawl.sh` does not drive those features end to end.
+
+## 6. Landing log: `tshafer/ws10-land2` (hand merges, one at a time)
+
+Each land: merge by hand (no keep-both on code), build, tests, live stack, `LaneParityTest`, `scripts/crawl.sh`, push. Ports `8590/8591/7591/7592/6591`.
+
+| # | Land | Pushed | Notes |
+|---|---|---|---|
+| 1 | `bb4fb50` (ws4-go-b, Upload MaxSize) | n/a | already in main via #19, nothing to land |
+| 2 | ws8-fallback #31 | yes | `proxy.go`: failover check first in `ModifyResponse`, fallback resolution in the no-match branch, canary and cache untouched. Also landed to main as #44 (land3). `TestPagesRender` updated to main's header-only lane nav |
+| 3 | ws9-livewire #33 | yes | `proxy.go`: `MatchPinned` first, fallback in the `else`, canary after it; both `X-Laneshift-Canary` and `X-Laneshift-Pinned`, forced-lane header kept. `SuggestCommand`: `--attributes` and pinned rows. Docs entry 30. `demo/ops` pinned rows have no score (500 on main's restyled view; fixed) |
+| 4 | ws9-inertia #34 | yes | Rust lane (`inertia_demo` routes merged next to `guarded`), Go lane (`newInertiaDemo`), `crates/laneshift` `pub mod inertia`, `serde_urlencoded`, PHP routes beside canary-live. Inertia is now **section 32** (29 fallback, 30 livewire, 31 contracts). Go name clashes with `validation.go` renamed (`inertiaSetPath`, `inertiaPhpFloat`, `inertiaNormJSON`). Demo livewire stays `^3.6` |
+
+Results on the final tree: proxy tests (incl. fallback, pins, `TestLivewireStaysOnPHPThroughProxy`) pass; `go test` in `go/` and `demo/lanes/go` pass; `cargo test --features axum` in `crates/laneshift` pass; `vendor/bin/pest` 82 passed; demo phpunit incl. `LaneParityTest` (stack up) pass; docs and site build, no dead links.
+Crawl: 67/68 per land; the failures were all fixed in the next commit (`/demo/ops` 500 after the livewire land; two `/docs/assets` 404s caused by rebuilding docs while the crawl ran).
+Browser pass (Playwright, headless Chrome, 144 pages: docs, site, demo, lanes): console errors fixed in this run: `/lane/go/round2` `Response.clone()` (re-applied from #43). Remaining by design: `/docs/features/validation*` widgets POST an invalid sample to `/lane/rust/validate` and show the real 422, which Chrome logs as a failed resource.
+The random `Hydration completed but contains mismatches` warnings (1-4 pages per run) came from the shared `header.js` / `demo-menu.js` editing the docs header while Vue was still hydrating it; the docs now load `header.js` in `onMounted`.
+Also regenerated: `site/public/shared/demo-pages.json` and `site/public/art/demo-iso.svg` (the demo menu tests check them). Lane renderers do not load the UI kit assets (the Blade layout does not either since 1b4f879).
+
+## 7. Subresources (`/art/icons.svg` 404)
+
+`scripts/crawl.sh` now follows everything a browser would fetch from HTML, CSS and SVG: `href`/`src` (incl. `<use href>` and icons), `srcset`, `og:image`/`twitter:image`, CSS `url()`; it seeds `/shop`, `/cart`, `/lane/*` renders and `/art/icons.svg`, and each failure names the referring page. `scripts/browser-pass.mjs` (headless Chrome, `npm i playwright-core`) fails on console errors and warnings, page errors, failed requests and any 4xx/5xx subresource, so it also sees JS-built URLs. Only allowed finding: the validation and resources docs widgets POST an invalid sample and show the real 422.
+Found by these: relative links `php` / `rust` on `/demo/resources-rust` (false positive from JS `url('php')`, extractor fixed); the hydration race above.
