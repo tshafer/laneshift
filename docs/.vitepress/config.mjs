@@ -78,6 +78,6 @@ export default defineConfig({
         { text: 'Go API', link: '/reference/go' },
       ]},
     ],
-    outline: [2, 3],
+    outline: false, // replaced by the sticky OutlineBar at the top of each page (theme/OutlineBar.vue)
   },
 })

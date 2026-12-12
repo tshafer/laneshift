@@ -187,6 +187,17 @@ body { font-feature-settings: 'cv11', 'ss01'; }
   .VPDoc .content-container, .VPDoc.has-aside .content-container { max-width: min(1180px, 100%) !important; }
 }
 @media (min-width: 960px) {
-  :root { --vp-sidebar-width: 288px; }
-  .VPSidebar .link .text, .VPSidebar .text { white-space: normal; overflow-wrap: anywhere; }
+  :root { --vp-sidebar-width: 304px; }
+  .VPSidebar .link .text, .VPSidebar .text { white-space: normal; overflow-wrap: break-word; min-width: 0; flex: 1 1 0; line-height: 1.35; }
+  .VPSidebar .VPLink.link, .VPSidebarItem .item { min-width: 0; }
+  .VPSidebar a.link { display: flex !important; align-items: center; padding: 5px 0; }
+  .VPSidebarItem .text { font-size: 13.5px !important; }
+}
+
+/* no right-hand outline any more (OutlineBar is at the top): the reading column takes the space */
+@media (min-width: 1280px) {
+  .VPDoc:not(.has-aside) .content-container { max-width: min(1240px, 100%) !important; }
+}
+@media (min-width: 1600px) {
+  .VPDoc:not(.has-aside) .content-container { max-width: min(1360px, 100%) !important; }
 }
