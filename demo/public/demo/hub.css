@@ -1,0 +1,70 @@
+/* /demo/home gallery hub. Console look; isometric icons come from the shared sprite (site/public/art/demo-iso.svg). */
+.hub-hero{display:grid;gap:18px;margin:4px 0 30px}
+@media(min-width:960px){.hub-hero{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;gap:28px}}
+.hub-hero h1{font-size:clamp(2.2rem,5.6vw,3.8rem);line-height:.96}
+.hub-hero h1 em{font-style:normal;color:var(--signal);text-shadow:0 0 28px color-mix(in srgb,var(--signal) 55%,transparent)}
+.hub-art{position:relative;border:1px solid var(--border);border-radius:2px;background:radial-gradient(circle at 1px 1px,var(--grid) 1px,transparent 1.3px) 0 0/16px 16px,var(--card);overflow:hidden}
+.hub-art svg{display:block;width:100%;height:auto}
+.hub-art::after{content:'';position:absolute;inset:0;background:radial-gradient(60% 60% at 50% 55%,color-mix(in srgb,var(--signal) 10%,transparent),transparent 70%);pointer-events:none}
+.hub-sub{margin:-.2em 0 14px;color:var(--muted-foreground);max-width:70ch}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* start here: five numbered stops joined by a running rail */
+.hub-path{counter-reset:s;list-style:none;margin:0 0 8px;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));position:relative}
+.hub-path li{position:relative}
+.hub-path li a{position:relative;display:flex;flex-direction:column;gap:2px;height:100%;padding:12px 14px 14px;text-decoration:none;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);transition:border-color .15s,transform .2s}
+.hub-path li a:hover{border-color:var(--c);transform:translateY(-2px)}
+.hub-path .dm-ico{width:84px;height:71px;margin:0 0 4px -6px}
+.hub-path b{font:600 15px var(--font-sans);letter-spacing:-.01em}
+.hub-path small{color:var(--muted-foreground);font-size:12.5px;line-height:1.45}
+.hub-step{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--c);border-radius:50%;color:var(--c);font:600 12px var(--font-mono);background:color-mix(in srgb,var(--c) 10%,transparent)}
+@media(min-width:1000px){.hub-path{grid-template-columns:repeat(5,1fr)}.hub-path li:not(:last-child)::after{content:'';position:absolute;z-index:1;left:100%;top:34px;width:12px;border-top:1.5px dashed var(--c)}}
+
+/* filter bar */
+.hub-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 6px;position:sticky;top:52px;z-index:30;padding:10px 0;background:color-mix(in srgb,var(--background) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.hub-search{position:relative;flex:1 1 280px;max-width:460px}
+.hub-search input{width:100%;padding-right:38px;min-height:38px}
+.hub-search kbd{position:absolute;right:9px;top:9px}
+.hub-lanes{display:flex;gap:6px}
+.hub-lanes button{padding:8px 12px}
+.hub-lanes button[aria-pressed=true]{border-color:var(--signal);color:var(--signal-ink);background:color-mix(in srgb,var(--signal) 10%,var(--card))}
+.hub-lanes button.php[aria-pressed=true]{border-color:var(--php);color:var(--php);background:color-mix(in srgb,var(--php) 10%,var(--card))}
+.hub-lanes button.rust[aria-pressed=true]{border-color:var(--rust);color:var(--rust);background:color-mix(in srgb,var(--rust) 10%,var(--card))}
+.hub-lanes button.go[aria-pressed=true]{border-color:var(--go);color:var(--go);background:color-mix(in srgb,var(--go) 10%,var(--card))}
+.hub-count{font:11px var(--font-mono);margin-left:auto}
+@media(max-width:699px){.hub-bar{top:52px}.hub-count{margin-left:0}}
+
+/* groups and cards */
+.hub-group{scroll-margin-top:120px;margin:0 0 26px}
+.hub-gh{margin:18px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--border);font:500 11px/1.4 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--foreground)}
+.hub-gh::before{content:'// ';color:var(--signal-ink)}
+.hub-gh small{margin-left:10px;letter-spacing:.02em;text-transform:none;color:var(--muted-foreground);font-size:12px}
+.hub-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.hub-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);transition:border-color .15s,box-shadow .2s,transform .2s,opacity .5s}
+.hub-card::before,.hub-card::after{content:'+';position:absolute;font:11px/1 var(--font-mono);color:var(--edge);pointer-events:none}
+.hub-card::before{left:-4px;top:-6px}.hub-card::after{right:-4px;bottom:-6px}
+.hub-card:hover,.hub-card:focus-within{border-color:var(--c);box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent),0 12px 30px -16px color-mix(in srgb,var(--c) 60%,transparent)}
+.hub-card:hover .dm-ico .ic,.hub-card:focus-within .dm-ico .ic{transform:translateY(-4px)}
+.hub-main{display:flex;gap:12px;align-items:flex-start;color:inherit;text-decoration:none;flex:1}
+.hub-main::after{content:'';position:absolute;inset:0}
+.hub-main:focus-visible{outline:none}.hub-card:has(.hub-main:focus-visible){outline:2px solid var(--ring);outline-offset:2px}
+.hub-main .dm-ico{width:84px;height:71px;margin:-4px -4px -8px -6px}
+.hub-main span{display:block;min-width:0}
+.hub-main b{display:block;font:600 15px var(--font-sans);letter-spacing:-.01em;margin-bottom:2px}
+.hub-main small{display:block;color:var(--muted-foreground);font-size:12.5px;line-height:1.45}
+.hub-meta{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:8px;border-top:1px dashed var(--border)}
+.hub-docs{margin-left:auto;font:500 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground);text-decoration:none}
+.hub-docs:hover{color:var(--signal-ink)}.hub-docs i{font-style:normal;display:inline-block;transition:transform .15s}.hub-docs:hover i{transform:translateX(3px)}
+.hub-meta a.badge{text-decoration:none}.hub-meta a.badge:hover{background:color-mix(in srgb,var(--c) 22%,transparent)}
+.hub-none{padding:24px 0}
+[hidden]{display:none!important}
+
+/* motion: staggered reveal of the start path; icons idle-float on the path only */
+@media(prefers-reduced-motion:no-preference){
+  .js .hub-path .rv{transition-delay:calc(var(--n)*70ms)}
+  .hub-path .dm-ico .ic{animation:hub-float 4.6s ease-in-out infinite;animation-delay:calc(var(--n)*-.9s)}
+  .hub-path li:not(:last-child)::after{animation:hub-rail 1.2s linear infinite}
+}
+@keyframes hub-float{50%{transform:translateY(-3px)}}
+@keyframes hub-rail{to{border-top-color:transparent}}
+@media(prefers-reduced-motion:reduce){.hub-card,.hub-path li a{transition:none}.hub-hero .rail,.hub-hero .pkt{animation:none!important}}

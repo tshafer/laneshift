@@ -59,52 +59,12 @@ fn csrf(c: &Ctx) -> Markup {
 }
 
 /// The shared site header, identical to demo/resources/views/layout.blade.php (Demo is current on every lane page).
-const SHARED_HEADER: &str = r##"<header id="lsh" class="lsh"><div class="lsh-in"><a class="lsh-brand" href="/" title="laneshift home" aria-label="laneshift home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg><span>laneshift</span></a><nav class="lsh-nav" aria-label="laneshift"><a data-s="home" href="/">Home</a><a data-s="features" href="/#features">Features</a><a data-s="docs" href="/docs/">Docs</a><a data-s="demo" href="/demo/home" aria-current="page">Demo</a><a data-s="shop" href="/shop">Shop</a><a class="lsh-gh-m" href="https://github.com/dply-io/laneshift">GitHub ↗</a></nav><span class="lsh-sp"></span><span class="lsh-tools"><button class="lsh-btn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)"><span aria-hidden="true">◐</span></button></span><a class="lsh-gh" href="https://github.com/dply-io/laneshift">GitHub ↗</a></div></header>"##;
+const SHARED_HEADER: &str = r##"<header id="lsh" class="lsh"><div class="lsh-in"><a class="lsh-brand" href="/" title="laneshift home" aria-label="laneshift home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg><span>laneshift</span></a><nav class="lsh-nav" aria-label="laneshift"><a data-s="home" href="/">Home</a><a data-s="features" href="/#features">Features</a><a data-s="docs" href="/docs/">Docs</a><a data-s="demo" href="/demo/home" aria-current="page">Demo</a><a data-s="shop" href="/shop">Shop</a><a class="lsh-gh-m" href="https://github.com/dply-io/laneshift">GitHub ↗</a></nav><span class="lsh-sp"></span><span class="lsh-tools">"##;
+const SHARED_HEADER_END: &str = r##"<button class="lsh-btn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)"><span aria-hidden="true">◐</span></button></span><a class="lsh-gh" href="https://github.com/dply-io/laneshift">GitHub ↗</a></div></header>"##;
 
 fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
     let n: i64 = c.cart.iter().map(|(_, q)| q).sum();
     let cart_label = if n > 0 { format!("Cart ({n})") } else { "Cart".to_string() };
-    let links: Vec<(String, String)> = [
-        (format!("{P}/shop"), "Shop".to_string()),
-        (format!("{P}/cart"), cart_label),
-        ("/demo/routes".into(), "Route map".into()),
-        ("/demo/search".into(), "Search".into()),
-        ("/demo/export".into(), "Export".into()),
-        ("/demo/session".into(), "Session".into()),
-        ("/demo/cache".into(), "Cache".into()),
-        ("/demo/queue".into(), "Queues".into()),
-        ("/demo/models".into(), "Models".into()),
-        ("/demo/shadow".into(), "Shadow".into()),
-        ("/demo/ops".into(), "Ops".into()),
-        ("/demo/edge".into(), "Edge".into()),
-        ("/demo/canary".into(), "Canary".into()),
-        ("/demo/rcache".into(), "Resp. cache".into()),
-        ("/demo/console".into(), "Console".into()),
-        ("/demo/canary-live".into(), "Live canary".into()),
-        ("/demo/bench".into(), "Bench".into()),
-        ("/demo/storage".into(), "Storage".into()),
-        ("/demo/doctor".into(), "Doctor".into()),
-        ("/site/".into(), "Site".into()),
-        ("/docs/".into(), "Docs".into()),
-        ("/demo/signed-rust".into(), "Signed URLs (Rust)".into()),
-        ("/demo/crypt-rust".into(), "Crypt+Hash (Rust)".into()),
-        ("/demo/validation-rust".into(), "Validation (Rust)".into()),
-        ("/demo/resources-rust".into(), "Resources (Rust)".into()),
-        ("/demo/rust-storage".into(), "Files (rust)".into()),
-        ("/demo/rust-broadcast".into(), "Push (rust)".into()),
-        ("/demo/signed".into(), "Signed".into()),
-        ("/demo/crypt".into(), "Crypt".into()),
-        ("/demo/validation".into(), "Validation".into()),
-        ("/demo/resources".into(), "Pagination".into()),
-    ]
-    .into();
-    let cur = c.path.trim_start_matches('/');
-    let nav = html! {
-        @for (href, label) in &links {
-            @let t = href.trim_matches('/');
-            a href=(href) aria-current=[(!t.is_empty() && cur.starts_with(t)).then_some("page")] { (e(label)) }
-        }
-    };
     html! {
         (PreEscaped("<!doctype html>"))
         html lang="en" {
@@ -120,15 +80,12 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
             body {
                 a class="skip" href="#main" { "Skip to content" }
                 (PreEscaped(SHARED_HEADER))
-                nav class="subbar" aria-label="Demo pages" {
-                    div class="subbar-in" {
-                        div class="subbar-links" { (nav) }
-                        @if let Some(email) = &c.email {
-                            span class="who-am-i" { (e(email)) }
-                            form method="post" action="/logout" { (csrf(c)) button class="logout" type="submit" { "log out" } }
-                        } @else { a class="logout" href="/login" { "log in" } }
-                    }
-                }
+                @if let Some(email) = &c.email {
+                    span class="who-am-i" { (e(email)) }
+                    form method="post" action="/logout" { (csrf(c)) button class="logout" type="submit" { "log out" } }
+                } @else { a class="logout" href="/login" { "log in" } }
+                a class="logout" href={ (P) "/cart" } { (e(&cart_label)) }
+                (PreEscaped(SHARED_HEADER_END))
                 main id="main" { (content) }
                 (footer(c))
                 script src="/demo/demo.js" {}
