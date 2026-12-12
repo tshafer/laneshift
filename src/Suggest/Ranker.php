@@ -44,7 +44,7 @@ class Ranker
                 $safe -= 10;
                 $why[] = 'needs auth';
             }
-            if (str_contains($mw, 'VerifyCsrfToken') || str_contains($mw, 'StartSession')) {
+            if (preg_match('/VerifyCsrfToken|StartSession|\bweb\b/', $mw)) {
                 $safe -= 5;
                 $why[] = 'session/csrf';
             } else {

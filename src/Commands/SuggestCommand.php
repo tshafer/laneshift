@@ -3,10 +3,11 @@
 namespace Laneshift\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Artisan;
 use Laneshift\RouteMap;
 use Laneshift\Shadow\Report;
 use Laneshift\Suggest\Ranker;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 class SuggestCommand extends Command
 {
@@ -16,10 +17,10 @@ class SuggestCommand extends Command
 
     public function handle(RouteMap $map): int
     {
-        Artisan::call('route:list', ['--json' => true]);
-        $routes = json_decode(Artisan::output(), true);
+        $this->getApplication()->find('route:list')->run(new ArrayInput(['--json' => true]), $buffer = new BufferedOutput);
+        $routes = json_decode($buffer->fetch(), true);
         if (! is_array($routes)) {
-            $this->error('Could not read `php artisan route:list --json`.');
+            $this->error('Could not read route:list --json: '.substr($buffer->fetch(), 0, 300));
 
             return self::FAILURE;
         }
