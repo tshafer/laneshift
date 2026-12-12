@@ -5,12 +5,14 @@ import RouteHero from './RouteHero.vue'
 import BenchResults from './BenchResults.vue'
 import './tokens.css'
 import './console.css'
+import { registerWidgets } from './widgets/register'
 
 export default {
   extends: DefaultTheme,
   Layout,
   enhanceApp({ app }) {
     app.component('RouteHero', RouteHero)
+    registerWidgets(app)
     app.component('BenchResults', BenchResults)
   },
 } satisfies Theme

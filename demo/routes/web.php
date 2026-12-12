@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\LaneController;
+use App\Http\Controllers\Round3Controller;
 use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +29,7 @@ Route::prefix('demo')->group(function () {
     Route::get('/routes', [DemoController::class, 'routes'])->name('demo.routes');
     Route::get('/search', [DemoController::class, 'search'])->name('demo.search');
     Route::get('/export', [DemoController::class, 'export'])->name('demo.export');
+    Route::get('/storage', [DemoController::class, 'storage'])->name('demo.storage');
     Route::get('/session', [DemoController::class, 'session'])->name('demo.session');
     Route::get('/cache', [DemoController::class, 'cache'])->name('demo.cache');
     Route::get('/queue', [DemoController::class, 'queue'])->name('demo.queue');
@@ -45,6 +47,24 @@ Route::prefix('demo')->group(function () {
     Route::post('/edge/limiter/clear', [DemoController::class, 'edgeLimiterClear']);
     Route::get('/bench', [DemoController::class, 'bench'])->name('demo.bench');
 });
+
+// Round 3 (PHP side): canary, response cache with tag invalidation, live console
+Route::prefix('demo')->group(function () {
+    Route::get('/canary', [Round3Controller::class, 'canary'])->name('demo.canary');
+    Route::post('/canary/{action}', [Round3Controller::class, 'canaryAct']);
+    Route::get('/rcache', [Round3Controller::class, 'rcache'])->name('demo.rcache');
+    // Cacheable: no session, no cookies (the proxy never caches a response with Set-Cookie).
+    Route::get('/rcache/catalog', [Round3Controller::class, 'catalog'])->withoutMiddleware([
+        \Illuminate\Session\Middleware\StartSession::class, \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class, \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+    ]);
+    Route::post('/rcache/product', [Round3Controller::class, 'updateProduct']);
+    Route::get('/console', [Round3Controller::class, 'console'])->name('demo.console');
+    Route::get('/console/top', [Round3Controller::class, 'top']);
+});
+// The canary's PHP side: the same answer a lane gives, so the page can count who answered.
+Route::get('/lane/go/ping', [LaneController::class, 'ping']);
 
 // The PHP lane's side of the shared lane API (the Rust and Go lanes serve the same shapes)
 Route::prefix('lane/php')->group(function () {

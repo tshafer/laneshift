@@ -42,6 +42,18 @@ handler := tr.Middleware(sessions.Middleware(maint.Middleware(mux)))
 ```
 Sanctum's session fallback is opt-in (`san.Sessions`, `san.StatefulDomains`). `laneshift.SetTrustedProxies` controls which peers may set `X-Forwarded-For` (default loopback).
 
+## Round 3 (storage, broadcasting, cache tags)
+```go
+disk, _ := laneshift.NewStorage(cfg).Disk("uploads")          // local or s3, from cfg.Disks
+url, _ := disk.TemporaryURL(ctx, "a/b.txt", time.Now().Add(5*time.Minute))
+path, _ := laneshift.Upload{Disk: disk, Dir: "avatars"}.FromMultipart(ctx, r, "avatar")
+bc, _ := laneshift.NewBroadcast(cfg)                           // cfg.Broadcast or REVERB_* / PUSHER_*
+bc.Event(ctx, []string{"orders"}, "OrderShipped", data, "")
+laneshift.SetCacheTags(w.Header(), "products")                 // tag a cacheable response
+laneshift.NewResponseCacheFromConfig(rdb, cfg).ForgetTag(ctx, "products")
+```
+See docs/features/storage.md, broadcasting.md and response-cache-tags.md. The S3 tests run against a signature-verifying fake (no MinIO needed); `go/testdata/round3/gen_*.php` regenerate the fixtures from real Laravel, aws-sdk-php and pusher-php-server.
+
 ## Tests
 ```
 cd go && go test ./...          # needs redis-server on PATH

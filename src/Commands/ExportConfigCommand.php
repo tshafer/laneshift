@@ -3,6 +3,7 @@
 namespace Laneshift\Commands;
 
 use Illuminate\Console\Command;
+use Laneshift\ExportExtras;
 use Laneshift\RouteMap;
 
 class ExportConfigCommand extends Command
@@ -22,7 +23,10 @@ class ExportConfigCommand extends Command
         }
         $path = $this->option('path') ?: self::defaultPath();
         @mkdir(dirname($path), 0775, true);
-        file_put_contents($path, $map->exportJson());
+        // disks/broadcast carry secrets: owner-only file, created restrictive before anything is written.
+        touch($path);
+        chmod($path, 0600);
+        file_put_contents($path, ExportExtras::json($map));
         $this->info("Wrote $path");
 
         return self::SUCCESS;

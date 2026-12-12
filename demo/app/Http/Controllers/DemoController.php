@@ -79,6 +79,11 @@ class DemoController extends Controller
         return view('demo.search');
     }
 
+    public function storage()
+    {
+        return view('demo.storage');
+    }
+
     public function export()
     {
         return view('demo.export');

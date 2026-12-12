@@ -1,5 +1,7 @@
 # 10. Doctor
 
+<ClientOnly><DoctorLab/></ClientOnly>
+
 ```bash
 php artisan laneshift:doctor
 ```

@@ -1,5 +1,7 @@
 # 6. Cache and locks
 
+<ClientOnly><CacheLockRace/></ClientOnly>
+
 Lanes use the same Redis keys as Laravel: `<cache_prefix><key>`. Values are PHP-serialized (or raw integers), so PHP can read what a lane wrote and the reverse.
 
 Locks follow Laravel's `RedisLock`: key `<prefix><name>` holding an owner token, acquired with `SET NX PX`, released by a compare-and-delete Lua script so one holder can never release another's lock.

@@ -1,5 +1,7 @@
 # 12. Shared rate limiting
 
+<ClientOnly><RateLimitLab/></ClientOnly>
+
 PHP, the lanes and the proxy can throttle the **same counter**. They use the keys and values of `Illuminate\Cache\RateLimiter`, so a client who spends its quota on a PHP route has spent it in Rust and Go too.
 
 | Piece | Key in Redis | Value |

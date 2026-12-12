@@ -14,6 +14,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/quick-start' },
       { text: 'Reference', link: '/reference/commands' },
+      { text: 'Playground', link: '/playground' },
     ],
     search: { provider: 'local' },
     sidebar: [
@@ -21,6 +22,7 @@ export default defineConfig({
         { text: 'Introduction', link: '/' },
         { text: 'Quick start', link: '/quick-start' },
         { text: 'Concepts', link: '/concepts' },
+        { text: 'Playground', link: '/playground' },
       ]},
       { text: 'Features', items: [
         { text: '1. Route map', link: '/features/route-map' },
@@ -41,6 +43,14 @@ export default defineConfig({
         { text: '16. SSE and WebSocket', link: '/features/streaming' },
         { text: '18. Flags and maintenance', link: '/features/flags-maintenance' },
         { text: '19. Docker compose', link: '/features/compose' },
+        { text: '21. Canary rollout', link: '/features/canary' },
+        { text: '22. Response cache', link: '/features/response-cache' },
+        { text: '23. Live console', link: '/features/console' },
+        { text: 'laneshift:dev', link: '/features/dev' },
+        { text: 'Helper libraries', link: '/features/helpers' },
+        { text: '22. Response-cache tags', link: '/features/response-cache-tags' },
+        { text: '28. Storage and uploads', link: '/features/storage' },
+        { text: '28. Broadcasting', link: '/features/broadcasting' },
       ]},
       { text: 'Guides', items: [
         { text: 'Migration guide', link: '/migration' },

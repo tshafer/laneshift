@@ -1,0 +1,100 @@
+{
+    "app_id": "42",
+    "key": "app-key",
+    "secret": "app-secret",
+    "events": [
+        {
+            "channels": [
+                "orders"
+            ],
+            "name": "OrderShipped",
+            "data": {
+                "id": 7,
+                "url": "http://x/y",
+                "note": "café <b>&</b>"
+            },
+            "socket": null,
+            "request": {
+                "path": "/apps/42/events",
+                "query": {
+                    "auth_key": "app-key",
+                    "auth_timestamp": "1797038573",
+                    "auth_version": "1.0",
+                    "body_md5": "d09d62471d3452a71869da188445a73f",
+                    "auth_signature": "03d73ee0fcda075a040bbea0a2e10707f31d1400716c648995174cd7c432cf43"
+                },
+                "rawQuery": "auth_key=app-key&auth_timestamp=1797038573&auth_version=1.0&body_md5=d09d62471d3452a71869da188445a73f&auth_signature=03d73ee0fcda075a040bbea0a2e10707f31d1400716c648995174cd7c432cf43",
+                "body": "{\"name\":\"OrderShipped\",\"data\":\"{\\\"id\\\":7,\\\"url\\\":\\\"http:\\\\\\/\\\\\\/x\\\\\\/y\\\",\\\"note\\\":\\\"caf\\\\u00e9 <b>&<\\\\\\/b>\\\"}\",\"channel\":\"orders\"}",
+                "contentType": "application/json"
+            }
+        },
+        {
+            "channels": [
+                "private-user.1",
+                "presence-room.2"
+            ],
+            "name": "App\\Events\\Ping",
+            "data": {
+                "a": [
+                    1,
+                    2,
+                    3
+                ],
+                "ok": true,
+                "n": null
+            },
+            "socket": "1234.5678",
+            "request": {
+                "path": "/apps/42/events",
+                "query": {
+                    "auth_key": "app-key",
+                    "auth_timestamp": "1797038573",
+                    "auth_version": "1.0",
+                    "body_md5": "cb41ebfe8bcd34a7ed2ed72ba8b90113",
+                    "auth_signature": "87505d54039d3af964435d904b3fae609b7771441035cdc424c5e2fe94563619"
+                },
+                "rawQuery": "auth_key=app-key&auth_timestamp=1797038573&auth_version=1.0&body_md5=cb41ebfe8bcd34a7ed2ed72ba8b90113&auth_signature=87505d54039d3af964435d904b3fae609b7771441035cdc424c5e2fe94563619",
+                "body": "{\"name\":\"App\\\\Events\\\\Ping\",\"data\":\"{\\\"a\\\":[1,2,3],\\\"ok\\\":true,\\\"n\\\":null}\",\"channels\":[\"private-user.1\",\"presence-room.2\"],\"socket_id\":\"1234.5678\"}",
+                "contentType": "application/json"
+            }
+        }
+    ],
+    "auth": [
+        {
+            "channel": "private-orders.1",
+            "socket_id": "1234.5678",
+            "user": null,
+            "response": "{\"auth\":\"app-key:b9db33bdf95d8b131d3a251ee3fd4c230a90419e512d374ddee11a71f579c824\"}"
+        },
+        {
+            "channel": "presence-room.1",
+            "socket_id": "1234.5678",
+            "user": {
+                "id": "9",
+                "info": {
+                    "name": "Ada/Lovelace",
+                    "n": "é"
+                }
+            },
+            "response": "{\"auth\":\"app-key:c0510a8d64cf15f23ab17efc4bc228d4845518d29648ab6be9c6526837bbe83f\",\"channel_data\":\"{\\\"user_id\\\":\\\"9\\\",\\\"user_info\\\":{\\\"name\\\":\\\"Ada\\\\/Lovelace\\\",\\\"n\\\":\\\"\\\\u00e9\\\"}}\"}"
+        },
+        {
+            "channel": "presence-room.1",
+            "socket_id": "1234.5678",
+            "user": {
+                "id": "9",
+                "info": []
+            },
+            "response": "{\"auth\":\"app-key:0c14101b3ceafe9a989c38b3fa10258dd7a43db5fb7a774be8b88e1e851180f4\",\"channel_data\":\"{\\\"user_id\\\":\\\"9\\\"}\"}"
+        },
+        {
+            "channel": "presence-room.1",
+            "socket_id": "1234.5678",
+            "user": {
+                "id": "10",
+                "info": null
+            },
+            "response": "{\"auth\":\"app-key:e483c2a349e716cc12f2e0eaa3ad2855d33ad04bc0d2d7e29dd55c919caedf63\",\"channel_data\":\"{\\\"user_id\\\":\\\"10\\\"}\"}"
+        }
+    ]
+}
