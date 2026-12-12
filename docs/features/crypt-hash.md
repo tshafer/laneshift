@@ -100,5 +100,5 @@ rehash := hash.NeedsRehash(h)
 ## Go deeper
 
 - Contract: [ARCHITECTURE.md §25](https://github.com/dply-io/laneshift/blob/main/ARCHITECTURE.md)
-- Demos: <a href="/demo/crypt" target="_self">/demo/crypt</a> (encrypt in Go, decrypt in PHP, and back) and <a href="/demo/crypt-rust" target="_self">/demo/crypt-rust</a> (payloads, a cookie set in one lane and read in the other, hashes checked across lanes).
+- Demo: <a href="/demo/crypt" target="_self">/demo/crypt</a> (payloads, a cookie set in one lane and read in another, hashes checked across PHP, Rust and Go).
 - [Rust API](/reference/rust) and [Go API](/reference/go)

@@ -1,7 +1,7 @@
 @extends('layout')
 @section('title','Broadcasting: Pusher / Reverb')
 @section('content')
-<x-pb.page eyebrow="Real time" title="Broadcasting" :lanes="['php','rust','go']" mod="pb-files" docs="/docs/features/broadcasting" docs-label="Broadcasting" next="/demo/rust-storage" next-label="Storage"
+<x-pb.page eyebrow="Real time" title="Broadcasting" :lanes="['php','rust','go']" mod="pb-files" docs="/docs/features/broadcasting" docs-label="Broadcasting" next="/demo/storage" next-label="Storage"
   :terms="['WebSocket' => 'A connection that stays open so the server can push messages to your browser.', 'channel' => 'A named room. <code>private-</code> and <code>presence-</code> rooms need you to be logged in.', 'event' => 'One named message sent into a channel.']">
 <x-slot:promise>Pick a sender lane and a receiver lane, send a message, and watch it arrive in this browser a moment later, with a ripple for every frame.</x-slot:promise>
 
@@ -77,5 +77,7 @@ document.getElementById('send').onclick = async () => {
   document.getElementById('req').innerHTML = q ? `${badge(r.lane)} <pre data-hl="http" style="white-space:pre-wrap;word-break:break-all">${esc(q.method + ' ' + q.url + '\n\nbody: ' + q.body + '\nbody_md5: ' + q.body_md5 + '\n\nstring to sign:\n' + q.string_to_sign + '\n\nauth_signature: ' + q.auth_signature)}</pre>` : `<pre>${esc(r.body)}</pre>`;
   document.getElementById('del').innerHTML = `<span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${d.ms ? d.ms.toFixed(1) : '?'} ms</span><pre data-hl="json">${esc(JSON.stringify(d.delivery || d.response || d.error || r.body, null, 2))}</pre>`;
 };
+const here = document.getElementById('sb-lane').textContent.trim(); // send from the lane that rendered this page
+document.getElementById('sender').value = here; if (here !== 'php') document.getElementById('receiver').value = here;
 document.getElementById('sender').onchange = lanes; document.getElementById('receiver').onchange = lanes; lanes();
 </script>@endpush

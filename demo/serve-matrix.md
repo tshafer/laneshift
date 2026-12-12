@@ -18,13 +18,14 @@ whatever the visitor picked; the header badge says why.
 | `/demo/shadow` | yes | yes | yes | static shell; the report table is a PHP-pinned fragment (/demo/shadow/data) |
 | `/demo/edge` | yes | yes | yes | static shell, JS calls /demo/edge/* and the lanes |
 | `/demo/rcache` | yes | yes | yes | static shell |
-| `/demo/signed-rust` | yes | yes | yes | static shell, JS calls /lane/rust/* |
-| `/demo/crypt-rust` | yes | yes | yes | static shell, JS calls /lane/rust/* |
-| `/demo/validation-rust` | yes | yes | yes | static shell, JS calls /lane/rust/* |
-| `/demo/resources-rust` | yes | yes | yes | static shell, JS calls /lane/rust/* |
+| `/demo/signed` | yes | yes | yes | static shell, JS calls /lane/* |
+| `/demo/crypt` | yes | yes | yes | static shell, JS calls /lane/* |
+| `/demo/validation` | yes | yes | yes | static shell, JS calls /lane/* |
+| `/demo/resources` | yes | yes | yes | static shell, JS calls /lane/* |
+| `/demo/storage` | yes | yes | yes | static shell, JS calls /lane/*; files are listed and served by the lane you pick |
+| `/demo/broadcast` | yes | yes | yes | static shell, JS calls /lane/*; the WebSocket receiver is rust or go (php has none) |
 | `/demo/sanctum` | yes | yes | yes | static shell, JS calls /lane/*/tokens |
 | `/demo/contracts` | yes | yes | yes | static shell; data and the matrix are PHP-pinned (/demo/contracts/*) |
-| `/demo/rust-broadcast` | yes | yes | yes | static shell (user id substituted) |
 | `/demo/console` | yes | yes | yes | static shell |
 
 ## Rendered natively by every lane
@@ -73,14 +74,9 @@ whatever the visitor picked; the header badge says why.
 | `/demo/rcache/*` | any | yes | no | no | tag invalidation through Laneshift\Cache (PHP package) |
 | `/demo/console/*` | any | yes | no | no | runs `php artisan laneshift:top` |
 | `/demo/bench` | GET | yes | no | no | reads docs/bench/results.json at request time (an exported copy could go stale) |
-| `/demo/signed` | GET | yes | no | no | a redirect to /demo/signed-rust; the lanes export pages, not redirects |
-| `/demo/crypt` | GET | yes | no | no | a redirect to /demo/crypt-rust; same |
-| `/demo/validation` | GET | yes | no | no | a redirect to /demo/validation-rust; same |
-| `/demo/resources` | GET | yes | no | no | a redirect to /demo/resources-rust; same |
-| `/demo/storage` | GET | yes | no | no | a redirect to /demo/rust-storage; same |
+| `/demo/*-rust` | GET | yes | no | no | redirects from the old page names; the lanes export pages, not redirects |
+| `/demo/rust-*` | GET | yes | no | no | redirects from the old page names, and the PHP file route /demo/rust-storage/file/* |
 | `/demo/inertia*` | any | yes | no | no | rendered by the Inertia PHP adapter; the lanes serve their own at /lane/rust/inertia and /lane/go/inertia |
-| `/demo/rust-storage*` | GET | yes | no | no | lists and serves files through Laravel Storage |
-| `/demo/r3/*` | any | yes | no | no | the PHP side of the signed, crypt and validation comparisons |
 | `/demo/contracts/*` | any | yes | no | no | runs the PHP contract package and its test matrix |
 | `/storage/*` | GET | yes | no | no | Laravel public disk |
 | `/_inertia/*` | GET | yes | no | no | Inertia devtools, part of the PHP adapter |

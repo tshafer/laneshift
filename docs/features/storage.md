@@ -186,5 +186,5 @@ err = laneshift.VerifyEventRequest(r, body, key, secret, time.Now())
 ## Go deeper
 
 * Contract §28 in ARCHITECTURE.md, and [feature 24](/features/signed-urls) for the local URL signature.
-* Demos: <a href="/demo/storage" target="_self">/demo/storage</a>, <a href="/demo/rust-storage" target="_self">/demo/rust-storage</a> (upload through the Rust lane, list from PHP and Rust, open valid, tampered and expired links) and <a href="/demo/rust-broadcast" target="_self">/demo/rust-broadcast</a> (signed request and delivery over WebSocket; the Rust lane hosts a small Pusher-protocol receiver unless `REVERB_*` is set and Reverb is running).
+* Demos: <a href="/demo/storage" target="_self">/demo/storage</a> (upload through PHP, Rust or Go, list the same disk from all three, open valid, tampered and expired links) and <a href="/demo/broadcast" target="_self">/demo/broadcast</a> (signed request and delivery over WebSocket; the Rust or Go lane hosts a small Pusher-protocol receiver unless `REVERB_*` is set and Reverb is running).
 * [Rust API](/reference/rust) and [Go API](/reference/go).
