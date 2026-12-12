@@ -50,6 +50,7 @@ type Route struct {
 	Lane    string
 	Methods map[string]bool // empty = any
 	Shadow  bool
+	Pinned  string     // non-empty: matched a pin (pins.go), always php
 	Limit   *RateLimit // nil = inherit RateLimitDefault
 	Canary  *Canary    // ARCHITECTURE.md §21
 	Cache   *CacheCfg  // ARCHITECTURE.md §22
@@ -59,6 +60,7 @@ type Route struct {
 type Config struct {
 	Lanes        map[string]*url.URL // includes "php"
 	Routes       []Route
+	Pins         []Pin // §30, built-ins + exported
 	ShadowSample float64
 	// Fallback lane (§29): serves every request no route matches. Failover "php" retries failed GET/HEAD there.
 	FallbackLane, FallbackFailover string
@@ -99,7 +101,7 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 	if err := json.Unmarshal(data, &rc); err != nil {
 		return nil, fmt.Errorf("config json: %w", err)
 	}
-	c := &Config{Lanes: map[string]*url.URL{}, ShadowSample: defaultShadowSample, hash: sha256.Sum256(data)}
+	c := &Config{Lanes: map[string]*url.URL{}, ShadowSample: defaultShadowSample, Pins: parsePins(data), hash: sha256.Sum256(data)}
 	for name, l := range rc.Lanes {
 		u, err := parseLaneURL(name, l.URL)
 		if err != nil {

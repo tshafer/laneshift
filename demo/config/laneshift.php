@@ -66,6 +66,10 @@ return [
         'report' => storage_path('laneshift/shadow.jsonl'),
     ],
 
+    // Feature 30: Blade pages that embed <livewire:...> (the router cannot see inside them) are pinned to PHP by hand;
+    // Livewire's own routes and full-page components are pinned automatically by laneshift:export-config.
+    'pins' => ['/demo/livewire'],
+
     // Live console (feature 23): loopback only, no token.
     'console' => ['token' => null],
 
