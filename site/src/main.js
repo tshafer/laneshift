@@ -36,7 +36,7 @@ const FEATURES = [
   ['Shadow requests', 'Replay sampled GETs against PHP and diff status, body and latency.'],
   ['Doctor and proxy', 'laneshift:doctor audits setup; proxy binary or Caddy, Nginx and Traefik rules.'],
 ]
-// Round-2 features 11-19, keyed by feature number (17 is unassigned in ARCHITECTURE.md and renders as reserved).
+// Round-2 features 11-19, keyed by feature number (17 was never assigned, so it is simply absent).
 const ROUND2 = {
   11: ['Sanctum tokens', 'Bearer id|secret checked against personal_access_tokens with Sanctum\'s expiry and ability rules; Go can mint tokens too.'],
   12: ['Shared rate limiting', 'Laravel RateLimiter keys, so PHP, lanes and the proxy spend one counter. Optional edge limit in the route map.'],
@@ -49,7 +49,7 @@ const ROUND2 = {
 }
 const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
 $('#feat').innerHTML = FEATURES.map((f, i) => cell(i + 1, ...f)).join('')
-$('#feat2').innerHTML = Array.from({ length: 9 }, (_, i) => ROUND2[11 + i] ? cell(11 + i, ...ROUND2[11 + i]) : cell(11 + i, 'Reserved', 'Not assigned in ARCHITECTURE.md.', true)).join('')
+$('#feat2').innerHTML = Object.keys(ROUND2).map(Number).sort((a, b) => a - b).map(n => cell(n, ...ROUND2[n])).join('')
 
 /* ---------- route matching (shared by hero + playground) ---------- */
 const globRe = g => new RegExp('^' + g.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$')
