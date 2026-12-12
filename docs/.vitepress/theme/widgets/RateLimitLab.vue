@@ -146,7 +146,7 @@ const ttlPct = computed(() => Math.min(100, (ttl.value / decay.value) * 100))
     </div>
     <dl class="wg-kv">
       <template v-if="isLive && liveSeen"><dt>redis key</dt><dd><code>{{ liveSeen.key }}</code> <span class="wg-dim">as reported by the lane that answered; php and go share <code>md5('demo'.ip)</code>, rust uses its own limiter name</span></dd></template>
-      <dt>derived</dt><dd><code>{{ rawKey }}</code> → <code>{{ derived }}</code></dd>
+      <dt>derived</dt><dd><code><Hl lang="log" :text="rawKey" /></code> → <code><Hl lang="log" :text="derived" /></code></dd>
       <dt>counter</dt><dd><code>{{ counterKey }}</code> = <b>{{ ctr ? ctr.v : '(nil)' }}</b></dd>
       <dt>timer</dt><dd><code>{{ timerKey }}</code> = <b>{{ tmr ? tmr.v : '(nil)' }}</b> <span class="wg-dim">ttl {{ ttl.toFixed(1) }}s</span></dd>
     </dl>

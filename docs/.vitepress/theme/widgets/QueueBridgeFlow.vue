@@ -105,7 +105,7 @@ const code = computed(() => `// push from a lane (Rust)\nQueue::push("${queue.va
     </div>
     <div class="wg-hint">clock t={{ clock }}s · reserve expires after {{ RETRY_AFTER }}s · retry backoff {{ BACKOFF }}s</div>
     <div class="wg-two">
-      <div class="wg-log" aria-label="event log"><div v-for="(m, i) in log" :key="i + m" :class="{ 'wg-bad': m.includes('failed_jobs'), 'wg-ok': m.includes('ok') }">{{ m }}</div><span v-if="!log.length" class="wg-dim">push a job, then press work().</span></div>
+      <div class="wg-log" aria-label="event log"><div v-for="(m, i) in log" :key="i + m" :class="{ 'wg-bad': m.includes('failed_jobs'), 'wg-ok': m.includes('ok') }"><Hl lang="log" :text="m" /></div><span v-if="!log.length" class="wg-dim">push a job, then press work().</span></div>
       <CodeOut :code="failed.length ? sql : code" :file="failed.length ? 'failed_jobs' : 'payload'" copy-label="copy" />
     </div>
     </template>

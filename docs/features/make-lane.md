@@ -1,4 +1,4 @@
-# 15. make:lane and suggest
+# make:lane and suggest
 
 <ClientOnly><LaneScaffoldSuggest/></ClientOnly>
 

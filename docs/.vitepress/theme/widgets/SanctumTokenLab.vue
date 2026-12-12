@@ -209,7 +209,7 @@ const ann = computed(() => (res.value.status ? `HTTP ${res.value.status} ${res.v
         <ol class="wg-log" style="margin:8px 0 0;padding:8px 10px;list-style:none;max-height:none" aria-label="verification steps">
           <li v-for="(s, i) in res.steps" :key="i" class="wg-step" :class="s.ok ? 'ok' : 'bad'"><span class="ic">{{ s.ok ? '✓' : '✗' }}</span><span>{{ s.t }}</span></li>
         </ol>
-        <p style="margin:8px 0 0"><b :class="res.status === 200 ? 'wg-ok' : 'wg-bad'">{{ res.status }}</b> <code>{{ res.body }}</code></p>
+        <p style="margin:8px 0 0"><b :class="res.status === 200 ? 'wg-ok' : 'wg-bad'">{{ res.status }}</b> <code><Hl :text="res.body" /></code></p>
       </div>
     </div>
     <CodeOut :tabs="code" copy-label="copy" />

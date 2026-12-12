@@ -182,7 +182,7 @@ const ann = computed(() => announce.value)
         <div class="wg-row"><button type="button" class="wg-btn primary" @click="liveSse">{{ lsse.open ? '■ close stream' : '▶ GET /lane/' + lane + '/sse (8 events, 600ms apart)' }}</button><span v-if="lsse.status" class="wg-hint">HTTP {{ lsse.status }} answered by <LanePill :lane="lsse.lane as any" /></span></div>
         <dl v-if="lsse.headers.length" class="wg-kv"><template v-for="[k, v] in lsse.headers" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></dl>
         <div class="wg-log" role="log" aria-label="SSE events as they arrived" style="max-height:220px">
-          <div v-for="(e, i) in lsse.ev" :key="i"><span class="wg-dim">+{{ e.dt }}ms</span> {{ e.text }}</div>
+          <div v-for="(e, i) in lsse.ev" :key="i"><span class="wg-dim">+{{ e.dt }}ms</span> <Hl :text="e.text" /></div>
           <span v-if="!lsse.ev.length" class="wg-dim">open the stream: each event arrives ~600ms after the last, one flush per write (a buffering proxy would deliver them all at the end, after ~5s).</span>
           <div v-if="lsse.err" class="wg-bad">{{ lsse.err }}</div>
         </div>
@@ -190,7 +190,7 @@ const ann = computed(() => announce.value)
       </template>
       <template v-else>
         <div class="wg-row"><button type="button" class="wg-btn primary" @click="liveWs">{{ lws.open ? '■ close' : '▶ new WebSocket(/lane/' + lane + '/ws)' }}</button><input v-model="lmsg" class="wg-input grow" aria-label="message" :disabled="!lws.open" @keyup.enter="liveSend" /><button type="button" class="wg-btn" :disabled="!lws.open" @click="liveSend">send</button><span v-if="lws.lane" class="wg-hint">messages come from <LanePill :lane="lws.lane as any" /></span></div>
-        <div class="wg-log" role="log" aria-label="WebSocket messages" style="max-height:220px"><div class="wg-dim">{{ lws.hs }}</div><div v-for="(m, i) in lws.msgs" :key="i"><span class="wg-dim">{{ m.dir }}</span> {{ m.text }}</div><div v-if="lws.err" class="wg-bad">{{ lws.err }}</div></div>
+        <div class="wg-log" role="log" aria-label="WebSocket messages" style="max-height:220px"><div class="wg-dim">{{ lws.hs }}</div><div v-for="(m, i) in lws.msgs" :key="i"><span class="wg-dim">{{ m.dir }}</span> <Hl :text="m.text" /></div><div v-if="lws.err" class="wg-bad">{{ lws.err }}</div></div>
       </template>
     </template>
     <template v-else>
@@ -243,7 +243,7 @@ const ann = computed(() => announce.value)
             <Select id="sp-up" v-model="upKind"><option value="websocket">Upgrade: websocket</option><option value="h2c">Upgrade: h2c</option><option value="none">no Upgrade</option></Select>
             <label class="wg-check"><input v-model="body" type="checkbox" /> has body</label>
           </div>
-          <pre class="sp-req" tabindex="0">{{ reqHeaders }}</pre>
+          <Hl block class="sp-req" tabindex="0" lang="http" :text="reqHeaders" />
           <div class="wg-row" style="margin-top:6px"><label class="wg-label" for="sp-lane">lane answers</label>
             <Select id="sp-lane" v-model="laneAns"><option value="ok">101 Switching Protocols</option><option value="refuse-401">401 (refuses)</option><option value="wrong-protocol">101 without Upgrade: websocket</option><option value="slow">no answer (hangs)</option><option value="down">connection refused</option></Select>
             <button type="button" class="wg-btn primary" @click="key = wsKey(); connect()">connect</button></div>

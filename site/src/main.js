@@ -1,5 +1,4 @@
 import './style.css'
-import { initNav } from './nav.js'
 import { icon, FEATURE_ICON } from './art.js'
 import { tile, scene, platform } from './iso.js'
 
@@ -8,7 +7,6 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)]
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-initNav(Object.values(import.meta.glob('../../docs/bench/results.json', { eager: true, import: 'default' }))[0])
 
 /* ---------- theme ---------- */
 function toggleTheme() {
@@ -72,7 +70,7 @@ const LOGO = { 1: 'routes', 2: 'session', 3: 'f-auth', 4: 'f-csrf', 5: 'cache', 
   11: 'sanctum', 12: 'f-rate', 13: 'f-trace', 14: 'bench', 15: 'f-scaffold', 16: 'f-sse', 18: 'f-flags', 19: 'f-compose', 21: 'canary', 22: 'rcache', 23: 'console',
   24: 'signed', 25: 'crypt', 26: 'validation', 27: 'resources', 28: 'storage' }
 const logo = n => LOGO[n] ? `<svg class="dm-ico iso fl" viewBox="0 0 64 54" data-dmi="${LOGO[n]}" aria-hidden="true"><g class="ic"></g></svg>` : ''
-const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${logo(n)}<h3>${esc(t)}</h3><p>${esc(d)}</p>${featLinks(n)}</div>`
+const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no">${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${logo(n)}<h3>${esc(t)}</h3><p>${esc(d)}</p>${featLinks(n)}</div>`
 const loadLogos = async () => {
   if (!document.querySelector('link[data-fl]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'shared/demo-iso.css'; l.dataset.fl = 1; document.head.append(l) }
   try {

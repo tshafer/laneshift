@@ -34,8 +34,7 @@ are correct over https. No `APP_URL` or `SESSION_DOMAIN` change is needed; leave
 Demo login: `demo@example.com` / `password`. `./run.sh` wraps `demo/run.sh`, which does the actual building.
 
 Run selected routes of an existing Laravel app in **Rust** or **Go**, behind one domain.
-PHP keeps serving everything else. Inspired by [Oxidize for Laravel](https://oxidize.lipinskijakub.pl), but
-polyglot: each route can pick a lane.
+PHP keeps serving everything else. Polyglot: each route can pick a lane.
 
 ```
 client ──► proxy (Caddy/Nginx) ─┬─ /search   ──► Rust service

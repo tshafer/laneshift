@@ -63,7 +63,7 @@ document.getElementById('send').onclick = async () => {
   const r = await lane('/lane/rust/broadcast', { method: 'POST', json: { channel: chan.value, event: evt.value, message: msg.value, socket_id: excl.checked ? sid : null } });
   const d = r.data || {}, q = d.request;
   document.getElementById('mode').innerHTML = 'Receiver: ' + esc(d.receiver || 'unknown');
-  document.getElementById('req').innerHTML = q ? `${badge(r.lane)} <pre style="white-space:pre-wrap;word-break:break-all">${esc(q.method + ' ' + q.url + '\n\nbody: ' + q.body + '\nbody_md5: ' + q.body_md5 + '\n\nstring to sign:\n' + q.string_to_sign + '\n\nauth_signature: ' + q.auth_signature)}</pre>` : `<pre>${esc(r.body)}</pre>`;
-  document.getElementById('del').innerHTML = `<span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${d.ms ? d.ms.toFixed(1) : '?'} ms</span><pre>${esc(JSON.stringify(d.delivery || d.response || d.error || r.body, null, 2))}</pre>`;
+  document.getElementById('req').innerHTML = q ? `${badge(r.lane)} <pre data-hl="http" style="white-space:pre-wrap;word-break:break-all">${esc(q.method + ' ' + q.url + '\n\nbody: ' + q.body + '\nbody_md5: ' + q.body_md5 + '\n\nstring to sign:\n' + q.string_to_sign + '\n\nauth_signature: ' + q.auth_signature)}</pre>` : `<pre>${esc(r.body)}</pre>`;
+  document.getElementById('del').innerHTML = `<span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${d.ms ? d.ms.toFixed(1) : '?'} ms</span><pre data-hl="json">${esc(JSON.stringify(d.delivery || d.response || d.error || r.body, null, 2))}</pre>`;
 };
 </script>@endpush

@@ -1,4 +1,4 @@
-# 18. Feature flags and maintenance mode
+# Feature flags and maintenance mode
 
 <ClientOnly><FlagsMaintenance/></ClientOnly>
 

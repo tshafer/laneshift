@@ -27,6 +27,10 @@ return [
         ['path' => '/demo/rcache/catalog', 'lane' => 'php', 'cache' => ['ttl' => 60, 'tags' => ['products']]],
         // Response cache (feature 22): the Go lane tags this response; ForgetTag on the Storage page invalidates it.
         ['path' => '/lane/go/tagged', 'lane' => 'go', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
+        // Same for the Rust lane (parity): /lane/rust/tagged is tagged demo-tagged, /lane/rust/rcache/catalog is tagged products.
+        ['path' => '/lane/rust/tagged', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
+        ['path' => '/lane/rust/rcache/catalog', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60, 'tags' => ['products']]],
+        ['path' => '/lane/php/tagged', 'lane' => 'php', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
         ['path' => '/lane/go/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Shadowed: Rust answers, the proxy replays to PHP and diffs.
         ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
@@ -70,8 +74,8 @@ return [
     // Livewire's own routes and full-page components are pinned automatically by laneshift:export-config.
     'pins' => ['/demo/livewire'],
 
-    // Live console (feature 23): loopback only, no token.
-    'console' => ['token' => null],
+    // Live console (feature 23): a demo token, since behind a TLS terminator (Paddock) every visitor carries forwarding headers and loopback alone is refused.
+    'console' => ['token' => env('DEMO_CONSOLE_TOKEN', 'demo')],
 
     // laneshift:suggest: don't suggest the demo's own showcase pages and lane endpoints.
     'suggest' => ['ignore' => ['#^(demo|lane|docs|login|logout)(/|$)#']],

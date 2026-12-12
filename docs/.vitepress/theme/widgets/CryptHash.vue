@@ -189,14 +189,14 @@ const ann = computed(() => (dec.value ? (dec.value.ok ? 'Decrypted' : 'Decrypt f
     </div>
     <div class="wg-two">
       <div class="wg-log" aria-label="Payload breakdown">
-        <dl class="wg-kv"><template v-for="r in info.rows" :key="r[0]"><dt>{{ r[0] }}</dt><dd><code style="font-size:11px">{{ r[1] }}</code><br /><span class="wg-dim">{{ r[2] }}</span></dd></template></dl>
+        <dl class="wg-kv"><template v-for="r in info.rows" :key="r[0]"><dt>{{ r[0] }}</dt><dd><code style="font-size:11px"><Hl :text="r[1]" /></code><br /><span class="wg-dim">{{ r[2] }}</span></dd></template></dl>
         <span v-if="!info.ok" class="wg-bad">payload is not base64 JSON</span>
       </div>
       <div class="wg-log" aria-label="Decrypt result">
         <template v-if="dec">
           <p v-if="dec.ok" class="wg-ok" style="margin:0">✓ MAC / tag verified, decrypted</p>
           <p v-else class="wg-bad" style="margin:0">✗ DecryptException: {{ dec.error }}</p>
-          <dl v-if="dec.ok" class="wg-kv" style="margin-top:6px"><dt>plaintext</dt><dd><code>{{ dec.plaintext }}</code></dd><dt>value</dt><dd><code>{{ JSON.stringify(dec.value) }}</code></dd>
+          <dl v-if="dec.ok" class="wg-kv" style="margin-top:6px"><dt>plaintext</dt><dd><code><Hl lang="php" :text="dec.plaintext" /></code></dd><dt>value</dt><dd><code><Hl lang="json" :text="JSON.stringify(dec.value)" /></code></dd>
             <template v-if="prefixNote"><dt>cookie prefix</dt><dd :class="prefixNote === 'valid' ? 'wg-ok' : 'wg-bad'">{{ prefixNote === 'valid' ? 'hmac_sha1(name+v2) matches, cookie accepted' : 'prefix does not match this cookie name: cookie is discarded' }}</dd></template></dl>
         </template>
       </div>

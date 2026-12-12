@@ -1,4 +1,4 @@
-# 2. Lane scaffolding
+# Lane scaffolding
 
 `php artisan laneshift:install` creates a runnable starting point for each lane.
 
