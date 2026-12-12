@@ -63,6 +63,7 @@ export default defineConfig({
         { text: '25. Crypt and Hash', link: '/features/crypt-hash' },
         { text: '26. Validation', link: '/features/validation' },
         { text: '27. Resources and pagination', link: '/features/resources' },
+        { text: '29. Fallback lane', link: '/features/fallback-lane' },
       ]},
       { text: 'Guides', items: [
         { text: 'Migration guide', link: '/migration' },

@@ -21,7 +21,7 @@
   function highlight(i) {
     rows.forEach((r) => r.classList.remove('hit'));
     const row = i < 0 ? rows[rows.length - 1] : rows[i]; row.classList.add('hit');
-    const lane = i < 0 ? 'php' : routes[i].lane;
+    const lane = i < 0 ? (window.laneshiftFallback || 'php') : routes[i].lane;
     dests.forEach((d) => d.classList.toggle('on', d.dataset.lane === lane));
     return lane;
   }

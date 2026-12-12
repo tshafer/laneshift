@@ -13,6 +13,12 @@ return [
         // ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
     ],
 
+    // Lane that serves every request no route matches (§29): php (default) | rust | go. Routes with an explicit lane keep it,
+    // so pin PHP-only routes with ['path' => '/admin*', 'lane' => 'php']. `php artisan laneshift:fallback rust` flips it live.
+    'fallback_lane' => env('LANESHIFT_FALLBACK_LANE', 'php'),
+    // 'php': retry a GET/HEAD once on PHP when the fallback lane answers 5xx or is unreachable.
+    'fallback_failover' => env('LANESHIFT_FALLBACK_FAILOVER'),
+
     'shadow' => [
         'sample' => 0.1,
         'report' => storage_path('laneshift/shadow.jsonl'),
