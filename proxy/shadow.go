@@ -230,7 +230,7 @@ func setForwarded(pr *httputil.ProxyRequest) {
 		if proto == "http" || proto == "https" {
 			pr.Out.Header.Set("X-Forwarded-Proto", proto)
 		}
-		if host != "" {
+		if host != "" && !strings.ContainsAny(host, ", /\\@") { // one plain host[:port], never a list or a path
 			pr.Out.Header.Set("X-Forwarded-Host", host)
 		}
 	}
