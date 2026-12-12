@@ -49,6 +49,7 @@ fi
 
 echo "[2/4] database and route map"
 bin/rails db:schema:load db:seed >tmp/setup.log
+bin/rails runner 'Rails.cache.clear' >>tmp/setup.log # this demo's namespace only: the counter starts at 0
 bin/rails laneshift:export >>tmp/setup.log
 echo "[3/4] building the Go lane, Rust lane and proxy (first run takes a few minutes)"
 (cd go && go build -o go-lane .)

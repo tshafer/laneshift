@@ -1,10 +1,14 @@
 class HomeController < ApplicationController
+  allow_unauthenticated_access only: :whoami # it answers guests 401, like the lanes
+
   def show
     # Written by Rails as a Ruby hash; the Rust and Go lanes read it.
     Rails.cache.write("greeting", { "from" => "rails", "to" => Current.user.email_address }, expires_in: 1.hour)
   end
 
   def whoami
+    return head :unauthorized unless authenticated?
+
     render json: { lane: "rails", runtime: "Rails #{Rails.version} on Ruby #{RUBY_VERSION}",
                    user: { id: Current.user.id, email: Current.user.email_address },
                    greeting: Rails.cache.read("greeting"),

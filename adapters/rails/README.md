@@ -1,5 +1,7 @@
 # laneshift for Rails
 
+Try it: `adapters/rails/demo/run.sh`, then open <http://127.0.0.1:3920>.
+
 Keep Rails; move single routes to Rust or Go behind `laneshift-proxy`. Lanes see the same signed-in user,
 check Rails' own CSRF tokens and share `Rails.cache`. Formats and limits: [DESIGN.md](DESIGN.md).
 
@@ -55,15 +57,11 @@ rails.cache_read(key).await?; rails.cache_write(key, &value, ttl).await?;
 
 ## Demo
 
-```sh
-cd demo
-./run.sh          # http://127.0.0.1:3920, ada@example.com / correct-horse-demo
-./run.sh smoke    # 27 end-to-end checks through the proxy
-SESSION_STORE=cache ./run.sh smoke
-```
+One command, from the repository root ([what it shows](demo/README.md)):
 
-Needs Ruby >= 3.2, Go, Cargo and a running Redis (`REDIS_URL`). Gems go to `demo/vendor/bundle`.
-On macOS with rvm, put a newer Ruby first on `PATH` (`/opt/homebrew/opt/ruby/bin`).
+```sh
+adapters/rails/demo/run.sh        # then open http://127.0.0.1:3920
+```
 
 ## Tests
 

@@ -5,9 +5,12 @@ const HOW = {
   rust: "verified the signed cookie with the exported key, then found the sessions row",
   go: "verified the signed cookie with the exported key, then found the sessions row",
 };
+const NAMES = { rails: "Rails", rust: "Rust", go: "Go" };
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
+const query = new URLSearchParams(location.search);
 let selected = "rails";
+const wroteWith = query.get("wrote") && query.get("lane");
 
 async function ask(lane) {
   const started = performance.now();
@@ -32,12 +35,14 @@ function show(a) {
   const by = a.by || "nobody";
   for (const id of ["a-lane", "sb-lane"]) { $(id).className = `badge ${by}`; text(id, by); }
   text("a-runtime", a.body ? a.body.runtime : "");
-  text("a-user", a.body ? a.body.user.email : "not signed in");
+  text("a-user", a.body ? a.body.user.email : "not signed in: reload to sign in");
   text("a-id", a.body ? a.body.user.id : "-");
   text("a-how", a.body ? HOW[a.lane] : `answered ${a.status || "nothing"}`);
   text("a-header", a.by ? `X-Laneshift-Lane: ${a.by}` : "-");
   text("a-ms", `${a.ms} ms`);
-  text("a-json", a.body ? JSON.stringify(a.body, null, 2) : "");
+  // who answered first, whatever order the runtime serialised in
+  const { lane, runtime, user, ...rest } = a.body || {};
+  text("a-json", a.body ? JSON.stringify({ lane, runtime, user, ...rest }, null, 2) : "");
   if (!a.body) return;
   text("c-visits", a.body.visits);
   const last = a.body.last_write;
@@ -53,6 +58,7 @@ async function select(lane) {
   }
   for (const form of document.querySelectorAll("form[data-for]")) form.hidden = form.dataset.for !== selected;
   text("forge-out", "");
+  if (selected !== wroteWith) $("wrote").hidden = true;
   history.replaceState(null, "", `/?lane=${selected}`);
   const answer = await ask(selected);
   if (answer.lane !== selected) return; // a later click won
@@ -70,13 +76,12 @@ $("forge").addEventListener("click", async () => {
   const lane = selected;
   const res = await fetch(`/${lane}/visit`, { method: "POST", redirect: "manual" });
   $("forge-out").className = res.status === 422 ? "ok" : "bad";
-  text("forge-out", res.status === 422 ? `${lane} refused it (422). Nothing was written.` : `unexpected status ${res.status}`);
+  text("forge-out", res.status === 422 ? `${NAMES[lane]} refused it (422). Nothing was written.` : `unexpected status ${res.status}`);
 });
 
-const query = new URLSearchParams(location.search);
-if (query.get("wrote")) {
+if (NAMES[wroteWith]) {
   $("wrote").hidden = false;
-  text("wrote", `${query.get("lane")} accepted Rails' token and wrote to Rails.cache`);
+  text("wrote", `${NAMES[wroteWith]} accepted ${wroteWith === "rails" ? "its own" : "Rails'"} token and wrote to Rails.cache`);
 }
 select(query.get("lane"));
 Promise.all(LANES.map(ask)).then((answers) => answers.forEach(row));
