@@ -23,3 +23,22 @@ mux.Handle("GET /dl/{id}", signed.Middleware()(handler)) // 403 {"message":"Inva
 Use `MakeRelative` / `make_relative` for links signed without the host (Laravel's `absolute: false`). Pass query keys to `ignore` when a client may add its own (Laravel's `hasValidSignatureWhileIgnoring`).
 
 Try it on the demo's [Signed URLs](/demo/signed) page.
+Rust and Go lanes validate (and mint) the same signed links as `URL::signedRoute` / `temporarySignedRoute` and the `signed` middleware, using `APP_KEY` and `APP_PREVIOUS_KEYS`.
+
+<ClientOnly><SignedUrls/></ClientOnly>
+
+The signature is the lowercase hex `hmac_sha256(url, APP_KEY)` over the full URL with `expires` included (temporary links) and `signature` removed, query keys in their original order. The `relative` variant signs only path and query. Verification fails as `Invalid` (no key matches) or `Expired` (`expires` is in the past).
+
+::: code-group
+```php [PHP]
+$url = URL::temporarySignedRoute('unsubscribe', now()->addHour(), ['user' => 42]);
+```
+```rust [Rust]
+let signed = Signed::make("https://app.example.com/unsubscribe/42", Some(expires_at))?;
+Signed::verify(&request_url, &[])?; // Err(SignedError::Invalid | Expired)
+```
+```go [Go]
+signed, _ := laneshift.Signed.Make(u, &expiresAt)
+err := laneshift.Signed.Verify(requestURL, nil)
+```
+:::

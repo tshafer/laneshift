@@ -35,3 +35,18 @@ if errs != nil { errs.Write(w); return } // 422 {"message","errors"}
 Rules in a Go `map` have no order, so use `ValidatorMakeOrdered` with `[]FieldRule` when the order of the error keys matters. Literal dotted keys are not special: `a.b` always means the nested path, as in Laravel.
 
 Try it on the demo's [Validation](/demo/validation) page: the same data goes to Go and to Laravel, and the page tells you whether the answers match.
+<ClientOnly><ValidationPlayground/></ClientOnly>
+
+Lanes validate request bodies with the same rules and English messages as Laravel 11, and answer failures with the same `422` body: `{"message": "...", "errors": {"field": ["..."]}}`.
+
+```rust
+let v = Validator::make(&input, [("email", "required|email"), ("plan", "required|in:free,pro")]);
+```
+
+```go
+v := laneshift.ValidatorMake(input, map[string]string{"email": "required|email"})
+```
+
+```php
+$request->validate(['email' => 'required|email']);
+```

@@ -1,0 +1,1 @@
+{ "title": "Validation playground", "feature": "26 · Validation", "link": "/features/validation", "blurb": "Write rules, paste JSON, see Laravel 11 messages and the 422 body, with wildcards." }

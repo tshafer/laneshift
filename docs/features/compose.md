@@ -1,5 +1,7 @@
 # 19. Docker compose
 
+<ClientOnly><ComposeGenerator/></ClientOnly>
+
 ```bash
 php artisan laneshift:compose            # write the files
 php artisan laneshift:compose --stdout   # print them instead
