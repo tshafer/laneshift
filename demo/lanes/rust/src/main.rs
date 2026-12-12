@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post},
     middleware, Json, Router,
 };
-use laneshift::{Laneshift, Lock, Session, Value};
+use laneshift::{prelude::{boot, App, Ctx, RouterExt}, Laneshift, Lock};
 use models::Product;
 use serde::Deserialize;
 use serde_json::{json, Value as J};
@@ -18,6 +18,7 @@ use std::{collections::HashMap, time::Duration};
 
 #[derive(Clone)]
 struct AppState {
+    app: App,
     ls: Laneshift,
     pool: SqlitePool,
 }
@@ -41,29 +42,23 @@ fn fail(e: impl std::fmt::Display) -> Response {
 
 #[tokio::main]
 async fn main() {
-    let root = std::env::var("LANESHIFT_CONFIG").unwrap_or_else(|_| "storage/laneshift/config.json".into());
-    let mut cfg = laneshift::Config::load(&root).expect("load laneshift config");
-    // The exported route map carries no runtime sections, so take them from the same env Laravel reads.
-    if let Ok(c) = std::env::var("SESSION_COOKIE") {
-        cfg.session.cookie = c;
-    }
-    if let Ok(d) = std::env::var("SESSION_DRIVER") {
-        cfg.session.driver = d;
-    }
-    let ls = Laneshift::connect(cfg).await.expect("connect (REDIS_URL, DATABASE_URL, APP_KEY)");
+    // HELPER: one line boots config (LANESHIFT_CONFIG, SESSION_*), Redis and the DB from the env Laravel reads.
+    let app = boot().await.expect("boot (LANESHIFT_CONFIG, REDIS_URL, DATABASE_URL, APP_KEY)");
+    let ls = app.raw().clone();
     let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = SqlitePool::connect(&db_url).await.expect("open sqlite");
     lab::ensure_tables(&pool).await;
-    let state = AppState { ls: ls.clone(), pool };
+    let state = AppState { app: app.clone(), ls: ls.clone(), pool };
 
     // Worker for jobs addressed to the rust lane (queue "rust").
     let worker = state.clone();
     tokio::spawn(async move {
-        let q = worker.ls.queue().expect("queue");
-        let r = q
-            .work("rust", |job| {
-                let pool = worker.pool.clone();
-                async move {
+        // HELPER: register a handler by name, then work the queue (raw: `queue.work("rust", |job| ..)`).
+        let q = worker.app.queue();
+        let pool = worker.pool.clone();
+        q.handle("record_event", move |job| {
+            let pool = pool.clone();
+            async move {
                     let origin = job.args.get("origin").and_then(|v| v.as_str()).unwrap_or("unknown").to_string();
                     let kind = job.args.get("kind").and_then(|v| v.as_str()).unwrap_or(&job.handler).to_string();
                     sqlx::query("INSERT INTO lane_events (origin, ran_in, kind, payload, created_at) VALUES (?,?,?,?,?)")
@@ -76,17 +71,22 @@ async fn main() {
                         .await
                         .map(|_| ())
                         .map_err(|e| e.to_string())
-                }
-            })
-            .await;
+            }
+        });
+        let r = q.work("rust").await;
         eprintln!("queue worker stopped: {r:?}");
     });
 
     // Everything that does real work is held back while `php artisan down` is active; the lab page, the
     // maintenance status and the logs stay reachable so you can watch it happen.
-    let guarded = Router::new()
+    // RAW (fast path): the hot, session-less routes use the raw layers directly: no session lookup, no Ctx.
+    let hot = Router::new()
         .route("/search", get(search))
         .route("/api/v2/products", get(api_products))
+        .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer))
+        .layer(middleware::from_fn(laneshift::axum_support::trace_layer));
+    // HELPER: `.web_api(&app)` = trace + maintenance + session in one call; handlers take `Ctx`.
+    let guarded = Router::new()
         .route("/lane/rust/session", get(session_info))
         .route("/lane/rust/csrf", post(csrf))
         .route("/lane/rust/cache", get(cache_get).post(cache_put))
@@ -103,14 +103,15 @@ async fn main() {
         .route("/lane/rust/ping", get(ping))
         .route("/lane/rust/sse", get(sse))
         .route("/lane/rust/ws", get(ws))
-        .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer));
+        .web_api(&app);
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())
         .route("/lane/rust/lab", get(lab::page))
         .route("/lane/rust/maintenance", get(lab::maintenance_status))
         .route("/lane/rust/logs", get(lab::logs))
-        .merge(guarded)
         .layer(middleware::from_fn(laneshift::axum_support::trace_layer))
+        .merge(hot)
+        .merge(guarded)
         .with_state(state);
 
     let port = std::env::var("PORT").unwrap_or_else(|_| "7001".into());
@@ -173,23 +174,18 @@ async fn products(State(s): State<AppState>, Query(q): Query<SearchQ>) -> Respon
     }
 }
 
-async fn session_info(State(s): State<AppState>, headers: HeaderMap) -> Response {
-    match Session::load(&s.ls, &headers).await {
-        Ok(sess) => {
-            let cart = sess.get("cart").map(|v| v.to_json()).unwrap_or_else(|| json!({}));
-            reply(200, json!({"lane": "rust", "session_id": sess.exists.then(|| sess.id.clone()), "user_id": sess.user_id,
-                "authenticated": sess.user_id.is_some(), "csrf_token": sess.csrf_token, "cart": cart}))
-        }
-        Err(e) => fail(e),
-    }
+/// HELPER: `Ctx` carries the session already loaded by `.web_api(&app)`.
+// raw: Session::load(&s.ls, &headers).await?
+async fn session_info(ctx: Ctx) -> Response {
+    let sess = ctx.session();
+    let cart = sess.get("cart").map(|v| v.to_json()).unwrap_or_else(|| json!({}));
+    reply(200, json!({"lane": "rust", "session_id": sess.exists.then(|| sess.id.clone()), "user_id": ctx.user_id(),
+        "authenticated": ctx.check(), "csrf_token": sess.csrf_token, "cart": cart}))
 }
 
-async fn csrf(State(s): State<AppState>, headers: HeaderMap) -> Response {
-    let sess = match Session::load(&s.ls, &headers).await {
-        Ok(x) => x,
-        Err(e) => return fail(e),
-    };
-    if laneshift::verify_csrf(&s.ls, &headers, None, &sess) {
+// HELPER: `ctx.csrf_ok()`.  raw: laneshift::verify_csrf(&s.ls, &headers, None, &sess)
+async fn csrf(ctx: Ctx) -> Response {
+    if ctx.csrf_ok() {
         reply(200, json!({"lane": "rust", "csrf": "valid"}))
     } else {
         reply(419, json!({"lane": "rust", "csrf": "invalid", "message": "CSRF token mismatch."}))
@@ -201,6 +197,7 @@ struct KeyQ {
     key: Option<String>,
 }
 
+// RAW (fast path): explicit key, `Value` in/out, no serde.
 async fn cache_get(State(s): State<AppState>, Query(q): Query<KeyQ>) -> Response {
     let key = format!("demo:{}", q.key.unwrap_or_else(|| "greeting".into()));
     match s.ls.cache().unwrap().get(&key).await {
@@ -215,35 +212,37 @@ struct PutBody {
     value: Option<String>,
 }
 
+// HELPER: typed, seconds as an int.  raw: cache.put(&key, &Value::str(..), Duration::from_secs(300))
 async fn cache_put(State(s): State<AppState>, Json(b): Json<PutBody>) -> Response {
     let key = format!("demo:{}", b.key.unwrap_or_else(|| "greeting".into()));
-    match s.ls.cache().unwrap().put(&key, &Value::str(&b.value.unwrap_or_default()), Duration::from_secs(300)).await {
+    match s.app.cache().put(&key, &b.value.unwrap_or_default(), 300).await {
         Ok(()) => reply(200, json!({"lane": "rust", "key": key, "stored": true})),
         Err(e) => fail(e),
     }
 }
 
+// HELPER: remember with a typed value.  raw: cache.remember(key, Duration, || async { Value::str(..) })
 async fn cache_remember(State(s): State<AppState>) -> Response {
     let computed = std::sync::atomic::AtomicBool::new(false);
     let r = s
-        .ls
+        .app
         .cache()
-        .unwrap()
-        .remember("demo:remember", Duration::from_secs(20), || async {
+        .remember("demo:remember", 20, || async {
             computed.store(true, std::sync::atomic::Ordering::SeqCst);
             tokio::time::sleep(Duration::from_millis(400)).await;
-            Value::str(&json!({"computed_by": "rust", "at": chrono::Local::now().to_rfc3339()}).to_string())
+            json!({"computed_by": "rust", "at": chrono::Local::now().to_rfc3339()}).to_string()
         })
         .await;
     match r {
         Ok(v) => {
-            let val: J = v.as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(J::Null);
+            let val: J = serde_json::from_str(&v).unwrap_or(J::Null);
             reply(200, json!({"lane": "rust", "hit": !computed.load(std::sync::atomic::Ordering::SeqCst), "value": val, "ttl_s": 20}))
         }
         Err(e) => fail(e),
     }
 }
 
+// RAW (fast path): Lock::acquire + guard.release, kept explicit so you can compare with `app.lock(..).get(..)`.
 async fn lock(State(s): State<AppState>, Json(b): Json<HashMap<String, serde_json::Value>>) -> Response {
     let hold = b.get("hold_ms").and_then(|v| v.as_i64()).unwrap_or(0).clamp(0, 8000) as u64;
     let cache = s.ls.cache().unwrap();
@@ -270,7 +269,8 @@ async fn queue_push(State(s): State<AppState>, Json(b): Json<QueueBody>) -> Resp
     }
     let queue = if b.target == "php" { "default".to_string() } else { b.target.clone() };
     let data = json!({"origin": "rust", "kind": "ping", "note": b.note});
-    match s.ls.queue().unwrap().push_to(&b.target, &queue, "LaneJob:ping", "record_event", &data, None).await {
+    // HELPER: raw: queue.push_to(&target, &queue, "LaneJob:ping", "record_event", &data, None)
+    match s.app.queue().push(&queue, "record_event", &data).to(&b.target).await {
         Ok(id) => reply(200, json!({"lane": "rust", "pushed": true, "target": b.target, "queue": queue, "job": id})),
         Err(e) => fail(e),
     }
