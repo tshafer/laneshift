@@ -186,13 +186,14 @@ section{padding:72px 0;border-top:1px solid var(--border)}
 .err{padding:8px 16px;color:var(--destructive);font:12px var(--font-mono)}
 
 /* how */
-.steps{display:grid;gap:0;border:1px solid var(--border);border-radius:3px;background:var(--card)}
+.steps{list-style:none;padding:0;display:grid;gap:0;border:1px solid var(--border);border-radius:3px;background:var(--card)}
 @media(min-width:860px){.steps{grid-template-columns:repeat(3,1fr)}.steps>li+li{border-left:1px solid var(--border)}}
 .steps>li{padding:24px;border-top:1px solid var(--border)}.steps>li:first-child{border-top:0}
 @media(min-width:860px){.steps>li{border-top:0}}
 .steps .n{font:500 11px var(--font-mono);color:var(--signal-ink);letter-spacing:.1em}
 .steps h3{font-size:1.15rem;margin:10px 0 8px;letter-spacing:-.03em}
 .steps p{color:var(--muted-foreground);font-size:.92rem}
+.steps pre code{background:none;border:0;padding:0;font-size:inherit}
 .steps pre{margin-top:14px;padding:10px 12px;background:var(--background);border:1px solid var(--border);border-radius:2px;font-size:12px;overflow:auto}
 .hdrs{margin-top:16px;display:grid;gap:16px}
 @media(min-width:860px){.hdrs{grid-template-columns:1fr 1fr}}
