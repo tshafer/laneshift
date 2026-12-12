@@ -134,7 +134,7 @@ const ttlPct = computed(() => Math.min(100, (ttl.value / decay.value) * 100))
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">key</span>
-        <select v-model="mode" class="wg-select"><option value="guest">throttle (guest) sha1(domain|ip)</option><option value="user">throttle (user) sha1(id)</option><option value="named">named limiter md5(name.key)</option><option value="custom">RateLimiter::hit(custom)</option></select></label>
+        <Select v-model="mode"><option value="guest">throttle (guest) sha1(domain|ip)</option><option value="user">throttle (user) sha1(id)</option><option value="named">named limiter md5(name.key)</option><option value="custom">RateLimiter::hit(custom)</option></Select></label>
       <input v-if="mode === 'guest'" v-model="ip" class="wg-input" aria-label="client ip" style="width:140px" />
       <input v-if="mode === 'user'" v-model="userId" class="wg-input" aria-label="user id" style="width:90px" />
       <template v-if="mode === 'named'"><input v-model="limiterName" class="wg-input" aria-label="limiter name" style="width:90px" /><input v-model="limitKey" class="wg-input" aria-label="limit key" style="width:90px" /></template>
