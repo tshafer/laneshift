@@ -1,0 +1,108 @@
+//! Laravel session sharing: encrypted cookie -> session id -> Redis/database payload -> user + CSRF token.
+use crate::{php, Error, Laneshift, Result, Value};
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use http::HeaderMap;
+use sqlx::Row;
+use subtle::ConstantTimeEq;
+
+/// `sha1("Illuminate\Auth\SessionGuard")`, the suffix of `login_web_*` for the default `web` guard.
+const LOGIN_PREFIX: &str = "login_web_";
+
+#[derive(Debug, Clone)]
+pub struct Session {
+    pub id: String,
+    /// False for guests: no/invalid cookie, or the session is missing/expired in the store.
+    pub exists: bool,
+    pub user_id: Option<i64>,
+    pub csrf_token: Option<String>,
+    data: Value,
+}
+
+impl Session {
+    fn guest() -> Self {
+        Self { id: String::new(), exists: false, user_id: None, csrf_token: None, data: Value::Array(vec![]) }
+    }
+
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.data.get(key)
+    }
+
+    pub async fn load(ls: &Laneshift, headers: &HeaderMap) -> Result<Session> {
+        let cfg = ls.config();
+        let Some(raw) = cookie(headers, &cfg.session.cookie) else { return Ok(Self::guest()) };
+        let Some(id) = ls.encrypter().decrypt_cookie(&cfg.session.cookie, &raw) else { return Ok(Self::guest()) };
+        if id.len() != 40 || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Ok(Self::guest());
+        }
+        let payload = match cfg.session.driver.as_str() {
+            "redis" | "cache" => redis_payload(ls, &id).await?,
+            "database" => db_payload(ls, &id).await?,
+            d => return Err(Error::Config(format!("session driver '{d}' not supported (redis, database)"))),
+        };
+        let Some(data) = payload else { return Ok(Self::guest()) };
+        let user_id = match &data {
+            Value::Array(kv) => kv
+                .iter()
+                .find(|(k, _)| k.as_str().is_some_and(|k| k.starts_with(LOGIN_PREFIX)))
+                .and_then(|(_, v)| v.as_i64()),
+            _ => None,
+        };
+        let csrf_token = data.get("_token").and_then(|v| v.as_str()).map(String::from);
+        Ok(Session { id, exists: true, user_id, csrf_token, data })
+    }
+}
+
+/// Unserialize a session body; Laravel's cache-backed stores serialize it a second time.
+fn decode_payload(raw: &[u8]) -> Result<Value> {
+    let mut v = php::unserialize(raw)?;
+    if let Value::Str(inner) = v {
+        v = php::unserialize(&inner)?;
+    }
+    Ok(v)
+}
+
+async fn redis_payload(ls: &Laneshift, id: &str) -> Result<Option<Value>> {
+    let mut c = ls.redis()?;
+    let raw: Option<Vec<u8>> = redis::cmd("GET").arg(ls.config().cache_key(id)).query_async(&mut c).await?;
+    raw.map(|r| decode_payload(&r)).transpose()
+}
+
+async fn db_payload(ls: &Laneshift, id: &str) -> Result<Option<Value>> {
+    let pool = ls.db().ok_or_else(|| Error::Config("database.url (or DATABASE_URL) not set".into()))?;
+    let table = &ls.config().session.table;
+    if !table.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return Err(Error::Config("bad session table name".into()));
+    }
+    let sql = format!("SELECT payload, last_activity FROM {table} WHERE id = {}", ls.ph(1));
+    let Some(row) = sqlx::query(&sql).bind(id.to_string()).fetch_optional(pool).await? else { return Ok(None) };
+    let last: i64 = row.try_get::<i64, _>(1).or_else(|_| row.try_get::<i32, _>(1).map(i64::from))?;
+    if last < chrono::Utc::now().timestamp() - ls.config().session.lifetime * 60 {
+        return Ok(None);
+    }
+    let payload: String = row.try_get(0)?;
+    let body = B64.decode(payload.trim()).map_err(|e| Error::Php(format!("session payload base64: {e}")))?;
+    Ok(Some(decode_payload(&body)?))
+}
+
+fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get_all(http::header::COOKIE)
+        .iter()
+        .filter_map(|h| h.to_str().ok())
+        .flat_map(|h| h.split(';'))
+        .find_map(|p| p.trim().split_once('=').filter(|(k, _)| *k == name).map(|(_, v)| v.to_string()))
+}
+
+/// Laravel's `VerifyCsrfToken` token check: `_token` field, `X-CSRF-TOKEN`, or encrypted `X-XSRF-TOKEN`.
+/// Method/except-list logic stays with the caller; this only answers "does the token match the session".
+pub fn verify_csrf(ls: &Laneshift, headers: &HeaderMap, form_token: Option<&str>, session: &Session) -> bool {
+    let Some(expected) = session.csrf_token.as_deref().filter(|t| session.exists && !t.is_empty()) else { return false };
+    let given = form_token
+        .map(String::from)
+        .or_else(|| headers.get("x-csrf-token").and_then(|h| h.to_str().ok()).map(String::from))
+        .or_else(|| {
+            let h = headers.get("x-xsrf-token")?.to_str().ok()?;
+            ls.encrypter().decrypt_cookie("XSRF-TOKEN", h)
+        });
+    given.is_some_and(|g| bool::from(g.as_bytes().ct_eq(expected.as_bytes())))
+}
