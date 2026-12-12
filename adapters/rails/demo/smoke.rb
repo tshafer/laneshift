@@ -60,6 +60,8 @@ check "rails: sign in", res.code == "302" && browser.cookies.key?("session_id"),
 
 home = browser.get("/")
 check "rails: home", home.code == "200", home.code
+assets = %w[/tokens.css /app.css /app.js].map { |a| browser.get(a).code }
+check "page assets load through the proxy", assets.all?("200"), assets
 meta = CGI.unescapeHTML(home.body[/name="csrf-token" content="([^"]+)"/, 1].to_s)
 
 %w[rails rust go].each do |lane|
@@ -67,7 +69,7 @@ meta = CGI.unescapeHTML(home.body[/name="csrf-token" content="([^"]+)"/, 1].to_s
   body = json(res)
   check "#{lane}: same signed-in user, served by #{lane}",
         body.dig("user", "email") == "ada@example.com" && res["x-laneshift-lane"] == lane, "#{res.code} #{res.body[0, 200]}"
-  check "#{lane}: reads the hash Rails cached", body.dig("greeting", "to") == "ada@example.com", body["greeting"] unless lane == "rails"
+  check "#{lane}: reads the hash Rails cached", body.dig("greeting", "to") == "ada@example.com" && body["runtime"], body
 end
 
 before = json(browser.get("/rails/whoami"))["visits"].to_i
@@ -81,6 +83,9 @@ res = browser.post("/go/visit", form: { authenticity_token: go_token })
 check "go: accepts form_with's per-form token", res.code == "303", "#{res.code} #{res.body[0, 200]}"
 check "rails: reads the hash go cached", json(browser.get("/rails/whoami")).dig("last_write", "lane") == "go"
 
+res = browser.post("/rails/visit", form: { authenticity_token: form_token(home.body, "/rails/visit") })
+check "rails: its own form writes too", res.code == "303", res.code
+
 %w[rust go].each do |lane|
   res = browser.post("/#{lane}/visit", headers: { "x-csrf-token" => meta, "origin" => BASE.to_s })
   check "#{lane}: accepts the meta tag token in X-CSRF-Token", res.code == "303", res.code
@@ -91,7 +96,7 @@ check "rails: reads the hash go cached", json(browser.get("/rails/whoami")).dig(
   check "#{lane}: rejects a foreign Origin", res.code == "422", res.code
 end
 visits = json(browser.get("/rails/whoami"))["visits"].to_i
-check "shared counter: 4 accepted posts, 4 visits", visits - before == 4, "#{before} -> #{visits}"
+check "shared counter: 5 accepted posts, 5 visits", visits - before == 5, "#{before} -> #{visits}"
 
 stolen = browser.cookies.dup
 res = browser.post("/session", form: { _method: "delete", authenticity_token: form_token(home.body, "/session") })

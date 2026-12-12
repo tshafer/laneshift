@@ -137,6 +137,30 @@ func TestDeviseUserID(t *testing.T) {
 	}
 }
 
+// A per-form token is for one method: `_method` must not let a DELETE token
+// through a POST handler, but must work when it really reroutes the request.
+func TestMethodOverride(t *testing.T) {
+	a, v := vectors(t, "cookie")
+	s, err := a.Session(req("GET", "/", v.Login.Cookie, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, _ := decodeToken(s.CSRFToken)
+	masked := append(make([]byte, 32), tokenHMAC(real, "/thing#delete")...) // zero one-time pad
+	form := url.Values{"_method": {"delete"}, "authenticity_token": {base64.RawURLEncoding.EncodeToString(masked)}}
+	if a.VerifyCSRF(req("POST", "/thing", "", form), s) {
+		t.Fatal("a DELETE token was accepted by a request still routed as POST")
+	}
+	var method string
+	var ok bool
+	MethodOverride(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		method, ok = r.Method, a.VerifyCSRF(r, s)
+	})).ServeHTTP(httptest.NewRecorder(), req("POST", "/thing", "", form))
+	if method != "DELETE" || !ok {
+		t.Fatalf("method %s verified %v", method, ok)
+	}
+}
+
 func TestCSRF(t *testing.T) {
 	a, v := vectors(t, "cookie")
 	s, err := a.Session(req("GET", "/", v.Login.Cookie, nil))
