@@ -56,7 +56,7 @@ export function guess(hint: string | undefined, text: string): Lang {
   if (/^(?:export )?[A-Z][A-Z0-9_]+=/m.test(t) && !/[{}]/.test(t)) return 'env'
   if (/^\[[\w.]+\]\s*$/m.test(t) && /^\w+ = /m.test(t)) return 'toml'
   if (/^(?:[A-Z][a-z]+(?:-[A-Za-z]+)+|x-[\w-]+|traceparent|tracestate): /m.test(t)) return 'http'
-  if (/^[{[]/.test(t) && /["\]}]\s*$/.test(t.trimEnd())) return 'json'
+  if (/^[{[]/.test(t) && (/["\]}]\s*$/.test(t.trimEnd()) || /^\s*"[^"\n]+":/m.test(t))) return 'json'  // also JSON followed by a '# run' shell line
   if (/^<\?php|\$\w+\s*=|::\w+\(|->\w+\(/m.test(t)) return 'php'
   if (/\bfn \w+|let mut |::new\(|\bimpl\b|\.await/.test(t)) return 'rust'
   if (/\bfunc \w*\(|:= |\bpackage \w+/.test(t)) return 'go'
