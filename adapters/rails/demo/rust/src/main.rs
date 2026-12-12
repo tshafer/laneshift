@@ -1,4 +1,4 @@
-//! The demo's Rust lane: /rust/whoami and /rust/visit.
+//! The demo's Rust lane: whoami and visit, under /rust and the movable /api.
 use axum::{
     extract::{rejection::FormRejection, Form, State},
     http::{HeaderMap, Method, StatusCode, Uri},
@@ -87,6 +87,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/__laneshift/health", get(|| async { Json(json!({"ok": true, "lane": "rust"})) }))
         .route("/rust/whoami", get(whoami))
         .route("/rust/visit", post(visit))
+        .route("/api/whoami", get(whoami)) // the route the proxy can move between runtimes
+        .route("/api/visit", post(visit))
         .with_state(App { rails, db });
     let listener = tokio::net::TcpListener::bind(env("LISTEN", "127.0.0.1:3918")).await?;
     axum::serve(listener, router).await?;

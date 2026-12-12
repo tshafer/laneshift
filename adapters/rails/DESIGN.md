@@ -20,8 +20,16 @@ The proxy (`proxy/`) is used unchanged. The export names Rails as its `origin` (
 unmatched requests go to Rails and its responses carry `X-Laneshift-Lane: rails`. `/cable` and
 `/rails/active_storage/*` are pinned to it.
 
-Claimed capabilities: `session-read`, `csrf-verify`, `cache`. Not claimed: session writes, CSRF minting,
-locks, queues, API tokens. Database queries are the lane's own.
+Claimed capabilities (docs/ANY-TO-ANY.md section 3): `health`, `request`, `session-read`, `csrf-verify`,
+`cache`, exported on this app's lane entry. Not claimed: session writes, CSRF minting, locks, queues, API
+tokens. Database queries are the lane's own.
+
+The app's lane name is `rails` unless `LANESHIFT_LANE` or `config.name` says otherwise; `origin`, the health
+answer and `route "/x", :name` follow it. Rails can also be a lane next to another origin: see
+[Rails as a lane](#rails-as-a-lane-next-to-a-laravel-origin).
+
+`request`: Rails honours `X-Forwarded-*` itself. The gem's middleware hands `X-Laneshift-Request-Id` to
+`ActionDispatch::RequestId` (so it is the Rails request id) and tags the log with a well-formed `traceparent`.
 
 ## Exported config
 
@@ -150,3 +158,42 @@ a guess. Lanes write Hash keys as Strings, so Ruby reads `{"a" => 1}`, never `{a
 - cache keys over Rails' length limit (Rails truncates and hashes them; lanes do not)
 - strict `sticky: session` canaries: the proxy buckets on the value of the first `*_session` cookie, which
   changes when the cookie store rewrites it. Use `sticky: "ip"` if a user must not switch sides
+
+## Rails as a lane next to a Laravel origin
+
+Laravel owns login and sessions; a Rails app serves some of its routes. The origin's formats win, so this
+is a reader for Laravel's, not an export of Rails'. Checked against **laravel/framework 12**: a one-file app
+(`test/laravel/app.php`) produced `test/laravel/laravel.json`, and `test/lane_live.rb` runs both behind the proxy.
+
+Claimed: `health`, `request`, `session-read`, `csrf-verify`.
+
+```ruby
+# Gemfile: gem "laneshift-rails", and gem "redis" for Redis sessions
+class ApiController < ActionController::API      # no Rails session or CSRF on a lane
+  LARAVEL = Laneshift::Laravel.open(ENV["LANESHIFT_CONFIG"])
+
+  before_action do
+    @laravel = LARAVEL.session(request)           # nil for a guest
+    head 419 unless request.get? || request.head? || LARAVEL.valid_csrf?(request, @laravel)
+  end
+end
+```
+
+Settings come from `laneshift:export-config`'s JSON when it has them, else from Laravel's own variables:
+`APP_KEY`, `APP_PREVIOUS_KEYS`, `APP_CIPHER`, `SESSION_DRIVER`, `SESSION_COOKIE`, `SESSION_TABLE`,
+`SESSION_LIFETIME`, `REDIS_URL`, `REDIS_PREFIX`, `CACHE_PREFIX`. Set `SESSION_COOKIE` explicitly. For the
+database driver the lane reads Laravel's `sessions` table through ActiveRecord's connection.
+
+- Cookie: base64 JSON `{iv, value, mac, tag}`; AES-256-CBC with HMAC-SHA256 over the base64 `iv + value`, or
+  AES-256-GCM (16-byte tag required). Plaintext is `HMAC-SHA1(key, "<cookie name>v2")|<session id>`.
+- Redis: key `<redis prefix><cache prefix><id>`, a PHP-serialized string holding the session, which is PHP or
+  JSON (`SESSION_SERIALIZATION`). Database: base64 of the same, expired by `last_activity`.
+- User id: the `login_web_*` value. CSRF: `_token`, checked against the `_token` field, `X-CSRF-TOKEN`, or the
+  encrypted `X-XSRF-TOKEN` (not percent-decoded, like Laravel).
+- A bad, tampered or unknown cookie is a guest. A stored session that cannot be decoded (`SESSION_ENCRYPT=true`,
+  unknown PHP type, corrupt bytes) raises.
+
+Not supported as a lane: `Rails.cache`/Laravel cache sharing, locks, queues, session writes, CSRF minting,
+Sanctum tokens, the `file`/`cookie` session drivers, `SESSION_ENCRYPT`, guards other than `web`, and Laravel's
+token-less same-origin acceptance (newer releases): a lane always wants the token. An AdonisJS origin is not
+supported.

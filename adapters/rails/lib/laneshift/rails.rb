@@ -11,13 +11,22 @@ module Laneshift
     # Only Rails can serve these, whatever a wider rule says.
     PINS = %w[/cable /rails/active_storage/*].freeze
 
-    attr_accessor :rails_url, :shadow, :rate_limit
-    attr_reader :lanes, :routes
+    # What this app may claim in docs/ANY-TO-ANY.md section 3; each has vectors.
+    CAPABILITIES = %w[health request session-read csrf-verify cache].freeze
+
+    attr_accessor :rails_url, :shadow, :rate_limit, :allow_force_lane
+    attr_reader :name, :lanes, :routes
 
     def initialize
+      self.name = ENV.fetch("LANESHIFT_LANE", "rails") # this app's lane name
       @rails_url = "http://127.0.0.1:3000"
       @lanes = {}
       @routes = []
+    end
+
+    def name=(value)
+      raise Error, "lane names are lowercase slugs, not #{value.inspect}" unless value.to_s.match?(/\A[a-z0-9][a-z0-9_-]*\z/)
+      @name = value.to_s
     end
 
     def lane(name, url)
@@ -31,18 +40,20 @@ module Laneshift
       @routes << { "path" => path, "lane" => lane.to_s, **options.transform_keys(&:to_s) }
     end
 
-    # The route-map half of config.json. Rails is the proxy's "origin".
+    # The route-map half of config.json. This app is the proxy's "origin".
     def proxy_config
-      known = @lanes.keys + [ "rails" ]
+      known = @lanes.keys + [ name ]
       routes = @routes.map do |r|
         raise Error, "route #{r['path']}: unknown lane #{r['lane']}" unless known.include?(r["lane"])
         raise Error, "route #{r['path']}: paths start with / or *" unless r["path"].start_with?("/", "*")
         r["methods"] ? r.merge("methods" => r["methods"].map { |m| m.to_s.upcase }) : r
       end
-      { "origin" => "rails",
-        "lanes" => @lanes.merge("rails" => @rails_url).transform_values { |url| { "url" => url } },
+      lanes = @lanes.transform_values { |url| { "url" => url } }
+      { "origin" => name,
+        "lanes" => lanes.merge(name => { "url" => @rails_url, "capabilities" => CAPABILITIES }),
         "routes" => routes,
-        "pins" => PINS.map { |path| { "path" => path, "reason" => "rails" } },
+        "pins" => PINS.map { |path| { "path" => path, "reason" => name } },
+        "allow_force_lane" => allow_force_lane || nil, # conformance runs only; the proxy honours it from loopback
         "shadow" => shadow, "rate_limit" => rate_limit }.compact
     end
   end
@@ -57,15 +68,26 @@ module Laneshift
     end
   end
 
-  # GET /__laneshift/health, answered before host authorization, sessions and routing.
+  # The two mandatory capabilities, for an origin and a lane alike: GET /__laneshift/health (answered
+  # before host authorization, sessions and routing), and the proxy's request id and traceparent.
   class Health
     PATH = "/__laneshift/health".freeze
+    TRACEPARENT = /\A\h{2}-\h{32}-\h{16}-\h{2}\z/
 
     def initialize(app) = @app = app
 
     def call(env)
-      return @app.call(env) unless env["PATH_INFO"] == PATH
-      [ 200, { "content-type" => "application/json" }, [ '{"ok":true,"lane":"rails"}' ] ]
+      if env["PATH_INFO"] == PATH
+        return [ 200, { "content-type" => "application/json" }, [ JSON.generate(ok: true, lane: Laneshift.config.name) ] ]
+      end
+
+      # ActionDispatch::RequestId adopts X-Request-Id, so the proxy's id ends up in Rails' logs.
+      env["HTTP_X_REQUEST_ID"] = env["HTTP_X_LANESHIFT_REQUEST_ID"] if env["HTTP_X_LANESHIFT_REQUEST_ID"]
+      trace = env["HTTP_TRACEPARENT"]
+      logger = ::Rails.logger if defined?(::Rails.logger)
+      return @app.call(env) unless trace&.match?(TRACEPARENT) && logger.respond_to?(:tagged)
+
+      logger.tagged("traceparent=#{trace}") { @app.call(env) }
     end
   end
 

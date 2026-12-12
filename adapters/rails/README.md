@@ -24,6 +24,9 @@ laneshift-proxy --config storage/laneshift/config.json
 Export again after changing routes or `secret_key_base`, and restart the lanes (they read the keys at start;
 the proxy reloads by itself). Only the proxy should be able to reach Rails and the lanes.
 
+The app can also be a **lane** behind a Laravel origin (`Laneshift::Laravel`), reading Laravel's session and
+CSRF token: [DESIGN.md](DESIGN.md#rails-as-a-lane-next-to-a-laravel-origin).
+
 ## Go
 
 ```go
@@ -67,6 +70,9 @@ adapters/rails/demo/run.sh        # then open http://127.0.0.1:3920
 
 ```sh
 ruby test/config_test.rb
+ruby test/laravel_test.rb # Rails as a lane: what real Laravel produced (offline)
+(cd test/laravel && composer install) && REDIS_URL=redis://127.0.0.1:6379/0 ruby test/lane_live.rb  # through the proxy
+REDIS_URL=redis://127.0.0.1:6379/0 ruby test/laravel/vectors.rb   # regenerate laravel.json
 (cd go && go test ./...)
 (cd rust && cargo test)
 ruby test/writes.rb       # Rails' cache coder reads what the Go and Rust lanes write

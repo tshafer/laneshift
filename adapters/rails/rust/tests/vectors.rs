@@ -91,6 +91,7 @@ fn cache_store_session() {
 #[test]
 fn cache_entries() {
     let (_, v) = vectors("cookie");
+    assert_eq!(decode_entry(&B64.decode(text(&v["expired_entry"])).unwrap()).unwrap(), None, "expired");
     for (name, entry) in v["cache"].as_object().unwrap() {
         let raw = B64.decode(text(&entry["raw"])).unwrap();
         let got = decode_entry(&raw);

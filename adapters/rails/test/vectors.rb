@@ -17,6 +17,9 @@ STORE = (ENV["STORE"] || "cookie").to_sym
 REDIS_URL = ENV.fetch("REDIS_URL")
 NS = "lsvec-#{STORE}"
 
+# The vectors are read long after they are written: nothing in them may run out.
+FOREVER = 100 * 365 * 86_400
+
 class App < Rails::Application
   config.load_defaults 8.1
   config.eager_load = false
@@ -25,7 +28,7 @@ class App < Rails::Application
   config.logger = Logger.new(nil)
   config.cache_store = :redis_cache_store, { url: REDIS_URL, namespace: NS }
   if STORE == :cache
-    config.session_store :cache_store, key: "_app_session", expire_after: 3600
+    config.session_store :cache_store, key: "_app_session", expire_after: FOREVER
   else
     config.session_store :cookie_store, key: "_app_session"
   end
@@ -152,9 +155,11 @@ else
     "links" => [ shared = "dup", shared, [ shared ], 2.5, 2.5 ]
   }
   out["cache"] = values.to_h do |k, v|
-    Rails.cache.write(k, v, expires_in: 3600)
+    Rails.cache.write(k, v, expires_in: FOREVER)
     [ k, { "raw" => Base64.strict_encode64(redis.get("#{NS}:#{k}")), "json" => JSON.parse(JSON.generate([ v.is_a?(String) && v.encoding == Encoding::BINARY ? Base64.strict_encode64(v) : v.as_json ])).first } ]
   end
+  Rails.cache.write("gone", "old", expires_in: 1) # read now, long past by the time a test runs
+  out["expired_entry"] = Base64.strict_encode64(redis.get("#{NS}:gone"))
   Rails.cache.delete("counter")
   Rails.cache.increment("counter", 5)
   out["cache"]["counter"] = { "raw" => Base64.strict_encode64(redis.get("#{NS}:counter")), "json" => 5 }

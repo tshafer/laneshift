@@ -1,5 +1,7 @@
 "use strict";
-const LANES = ["rails", "rust", "go"];
+// the lane list is the server's route map, not this file's
+const LANES = [...document.querySelectorAll(".switch [data-lane]")].map((a) => a.dataset.lane);
+const ORIGIN = document.querySelector(".switch").dataset.origin;
 const HOW = {
   rails: "Rails 8 authentication",
   rust: "verified the signed cookie with the exported key, then found the sessions row",
@@ -9,7 +11,7 @@ const NAMES = { rails: "Rails", rust: "Rust", go: "Go" };
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
 const query = new URLSearchParams(location.search);
-let selected = "rails";
+let selected = ORIGIN;
 const wroteWith = query.get("wrote") && query.get("lane");
 
 async function ask(lane) {
@@ -37,7 +39,7 @@ function show(a) {
   text("a-runtime", a.body ? a.body.runtime : "");
   text("a-user", a.body ? a.body.user.email : "not signed in: reload to sign in");
   text("a-id", a.body ? a.body.user.id : "-");
-  text("a-how", a.body ? HOW[a.lane] : `answered ${a.status || "nothing"}`);
+  text("a-how", a.body ? HOW[a.lane] || "read the Rails session" : `answered ${a.status || "nothing"}`);
   text("a-header", a.by ? `X-Laneshift-Lane: ${a.by}` : "-");
   text("a-ms", `${a.ms} ms`);
   // who answered first, whatever order the runtime serialised in
@@ -51,7 +53,7 @@ function show(a) {
 }
 
 async function select(lane) {
-  selected = LANES.includes(lane) ? lane : "rails";
+  selected = LANES.includes(lane) ? lane : ORIGIN;
   for (const link of document.querySelectorAll("[data-lane]")) {
     if (link.dataset.lane === selected) link.setAttribute("aria-current", "true");
     else link.removeAttribute("aria-current");
@@ -76,12 +78,17 @@ $("forge").addEventListener("click", async () => {
   const lane = selected;
   const res = await fetch(`/${lane}/visit`, { method: "POST", redirect: "manual" });
   $("forge-out").className = res.status === 422 ? "ok" : "bad";
-  text("forge-out", res.status === 422 ? `${NAMES[lane]} refused it (422). Nothing was written.` : `unexpected status ${res.status}`);
+  text("forge-out", res.status === 422 ? `${NAMES[lane] || lane} refused it (422). Nothing was written.` : `unexpected status ${res.status}`);
 });
 
-if (NAMES[wroteWith]) {
+if (LANES.includes(wroteWith)) {
   $("wrote").hidden = false;
-  text("wrote", `${NAMES[wroteWith]} accepted ${wroteWith === "rails" ? "its own" : "Rails'"} token and wrote to Rails.cache`);
+  text("wrote", `${NAMES[wroteWith] || wroteWith} accepted ${wroteWith === ORIGIN ? "its own" : "Rails'"} token and wrote to Rails.cache`);
 }
 select(query.get("lane"));
 Promise.all(LANES.map(ask)).then((answers) => answers.forEach(row));
+fetch("/api/whoami", { redirect: "manual" }).then((res) => {
+  const lane = res.headers.get("x-laneshift-lane") || "nobody";
+  $("api-lane").className = `badge ${lane}`;
+  text("api-lane", lane);
+});
