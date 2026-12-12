@@ -122,12 +122,9 @@ case 'down_cache': // CacheBasedMaintenanceMode payload as `artisan down` stores
     cache_repo($a)->put($a['down_key'], $a['payload']); out(true); break;
 case 'down_cache_clear':
     out(cache_repo($a)->forget($a['down_key'])); break;
-case 'pennant_set': // real Pennant DatabaseDriver writes
-    $d = Fixture\pennant($a['db']);
-    foreach ($a['rows'] as $r) {
-        $scope = array_key_exists('user', $r) ? Fixture\User::firstOrCreate(['id' => $r['user']], ['name' => 'u'.$r['user']]) : ($r['scope'] ?? null);
-        $d->set($r['name'], $scope, $r['value']);
-    }
-    out(Illuminate\Support\Facades\DB::table('features')->get()->map(fn ($x) => [$x->name, $x->scope, $x->value])->all()); break;
+case 'flags_set': // what Laneshift\Flags::set() stores (ARCHITECTURE.md section 11): HSET <prefix>laneshift:flags name json
+    $r = redis_mgr($a)->connection();
+    foreach ($a['flags'] as $n => $v) { $r->hset('laneshift:flags', $n, json_encode($v)); }
+    out(true); break;
 default: fwrite(STDERR, "unknown cmd\n"); exit(2);
 }

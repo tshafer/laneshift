@@ -1,7 +1,7 @@
 //! Round 2 cross-language tests: values come from real Illuminate / Sanctum / Pennant running in PHP.
 mod common;
 use common::*;
-use laneshift::{flags::model_scope, maintenance::{self, Decision}, ratelimit::{clean_key, named_key}, sanctum, trace, Auth};
+use laneshift::{maintenance::{self, Decision}, ratelimit::{clean_key, named_key}, sanctum, trace, Auth};
 use serde_json::{json, Value as J};
 use std::time::Duration;
 
@@ -242,11 +242,16 @@ async fn down_ls(payload: Option<J>) -> laneshift::Laneshift {
     if let Some(p) = payload {
         std::fs::write(&file, serde_json::to_string_pretty(&p).unwrap()).unwrap();
     }
-    ls(json!({"maintenance": {"file": file.display().to_string()}})).await
+    ls(json!({"maintenance": {"file": file.display().to_string(), "bypass": true}})).await
 }
 
 #[tokio::test]
 async fn maintenance_up_down_and_response_shape() {
+    // Default config ignores `secret` (contract: bypass belongs to the proxy/PHP tier).
+    let file = tmp("down");
+    std::fs::write(&file, down_payload(json!({"secret": "s"})).to_string()).unwrap();
+    let strict = ls(json!({"maintenance": {"file": file.display().to_string()}})).await;
+    assert!(matches!(maintenance::check(&strict, "s", &HeaderMapExt::new()).await.unwrap(), Decision::Down { .. }));
     let none = HeaderMapExt::new();
     let up = down_ls(None).await;
     assert_eq!(maintenance::check(&up, "x", &none).await.unwrap(), Decision::Pass);
@@ -314,27 +319,18 @@ async fn maintenance_cache_driver_reads_what_php_stores() {
 }
 
 #[tokio::test]
-async fn feature_flags_read_pennant_rows() {
-    let path = tmp("sqlite");
-    std::fs::File::create(&path).unwrap();
-    let db = path.display().to_string();
-    let rows = php("pennant_set", json!({"db": db, "rows": [
-        {"name": "new-checkout", "scope": null, "value": true},
-        {"name": "new-checkout", "user": 2, "value": "variant-b"},
-        {"name": "legacy-export", "scope": null, "value": false},
-        {"name": "beta", "scope": "team-9", "value": true},
-    ]}));
-    assert!(rows.as_array().unwrap().contains(&json!(["new-checkout", "Fixture\\User|2", "\"variant-b\""])), "Pennant's own serialization: {rows}");
-    let l = ls(json!({"database": {"url": format!("sqlite://{db}")}})).await;
+async fn feature_flags_read_the_shared_redis_hash() {
+    let l = ls(json!({"redis": {"url": redis_url(), "prefix": format!("fl{}:", rid())}})).await;
+    php("flags_set", json!({"redis": redis_url(), "redis_prefix": l.config().redis.prefix, "flags": {
+        "on": true, "off": false, "pct": 25, "zero": 0, "beta": "variant-b", "empty": "", "obj": {"users": [1, 2]}, "nul": null}}));
     let f = l.flags().unwrap();
-    assert!(f.active("new-checkout", None).await.unwrap());
-    assert_eq!(f.value("new-checkout", Some(&model_scope("Fixture\\User", 2))).await.unwrap(), Some(json!("variant-b")));
-    assert!(f.active("new-checkout", Some("Fixture\\User|2")).await.unwrap(), "any non-false value is active");
-    assert!(!f.active("legacy-export", None).await.unwrap());
-    assert!(f.active("beta", Some("team-9")).await.unwrap());
-    assert_eq!(f.value("new-checkout", Some("Fixture\\User|3")).await.unwrap(), None, "no row: PHP never resolved it");
-    assert!(!f.active("missing", None).await.unwrap());
-    assert_eq!(f.all().await.unwrap().len(), 4);
+    for (name, want) in [("on", true), ("off", false), ("pct", true), ("zero", false), ("beta", true), ("empty", false), ("obj", true), ("nul", false), ("missing", false)] {
+        assert_eq!(f.active(name).await.unwrap(), want, "{name}");
+    }
+    assert_eq!(f.value("beta").await.unwrap(), Some(json!("variant-b")));
+    assert_eq!(f.value("obj").await.unwrap(), Some(json!({"users": [1, 2]})));
+    assert_eq!(f.value("missing").await.unwrap(), None);
+    assert_eq!(f.all().await.unwrap().len(), 8);
 }
 
 // ---------------------------------------------------------------- (13) tracing
@@ -446,5 +442,11 @@ mod axum_layers {
         let res = app.clone().oneshot(Request::get("/x").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!((res.status().as_u16(), res.headers()["retry-after"].to_str().unwrap()), (503, "42"));
         assert_eq!(app.oneshot(Request::get("/__laneshift/health").body(Body::empty()).unwrap()).await.unwrap().status(), 200);
+        let l = down_ls(Some(down_payload(json!({"status": 503})))).await;
+        let app = Router::new().route("/x", get(|| async { "up" })).layer(middleware::from_fn_with_state(l, maintenance_layer));
+        let res = app.oneshot(Request::get("/x").header("accept", "application/json").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(res.headers()["content-type"], "application/json");
+        let body = axum::body::to_bytes(res.into_body(), 1024).await.unwrap();
+        assert_eq!(&body[..], br#"{"message":"Service Unavailable"}"#);
     }
 }

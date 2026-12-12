@@ -266,7 +266,8 @@ async fn failures_retry_and_foreign_lanes() {
 
 #[test]
 fn health_payload() {
-    assert_eq!(laneshift::health_json(), json!({"ok": true, "lane": "rust"}));
+    let h = laneshift::health_json(); // ARCHITECTURE.md §12 adds `maintenance`
+    assert_eq!((&h["ok"], &h["lane"], h["maintenance"].is_boolean()), (&json!(true), &json!("rust"), true));
 }
 
 #[test]

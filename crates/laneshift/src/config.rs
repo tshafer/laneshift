@@ -11,7 +11,7 @@
 //!   "queue": {"failed_table": "failed_jobs", "retry_after": 60},
 //!   "sanctum": {"expiration": null, "track_last_used_at": true},
 //!   "maintenance": {"driver": "file", "file": "/abs/storage/framework/down"},
-//!   "flags": {"table": "features"} }
+//!   "flags": {"key": "laneshift:flags"} }
 //! ```
 use crate::{Error, Result};
 use serde::Deserialize;
@@ -86,22 +86,24 @@ pub struct MaintenanceCfg {
     pub driver: String,
     pub file: String,
     pub key: String,
+    /// Honor the `secret` bypass cookie like Laravel does. Off by default: ARCHITECTURE.md §12 leaves bypass to the proxy/PHP tier.
+    pub bypass: bool,
 }
 impl Default for MaintenanceCfg {
     fn default() -> Self {
-        Self { driver: "file".into(), file: "storage/framework/down".into(), key: "illuminate:foundation:down".into() }
+        Self { driver: "file".into(), file: "storage/framework/down".into(), key: "illuminate:foundation:down".into(), bypass: false }
     }
 }
 
-/// Feature flags: Laravel Pennant's `database` driver table.
+/// Feature flags hash (see `flags`): field name inside the Redis hash key `<redis.prefix><key>`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct FlagsCfg {
-    pub table: String,
+    pub key: String,
 }
 impl Default for FlagsCfg {
     fn default() -> Self {
-        Self { table: "features".into() }
+        Self { key: "laneshift:flags".into() }
     }
 }
 
@@ -160,6 +162,9 @@ impl Config {
         fill(&mut self.database.url, "DATABASE_URL");
         if self.previous_keys.is_empty() {
             self.previous_keys = env("APP_PREVIOUS_KEYS").map(|v| v.split(',').map(str::to_string).collect()).unwrap_or_default();
+        }
+        if let Some(f) = env("LANESHIFT_DOWN_FILE") {
+            self.maintenance.file = f;
         }
         if self.cipher.is_empty() {
             self.cipher = env("APP_CIPHER").unwrap_or_else(|| "AES-256-CBC".into());

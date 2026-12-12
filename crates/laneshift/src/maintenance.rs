@@ -7,6 +7,7 @@ use hmac::{Hmac, Mac};
 use http::HeaderMap;
 use sha2::Sha256;
 
+pub const DEFAULT_BODY: &str = "Service Unavailable";
 pub const COOKIE: &str = "laravel_maintenance";
 /// Never held back, so health checks keep working while the app is down.
 const ALWAYS: &[&str] = &["__laneshift/health"];
@@ -53,15 +54,28 @@ impl Down {
     }
 }
 
+fn strip(mut d: Down, bypass: bool) -> Down {
+    if !bypass {
+        d.secret = None;
+    }
+    d
+}
+
+/// Sync check for `/__laneshift/health`'s `maintenance` field: is the down file (`LANESHIFT_DOWN_FILE`) present?
+pub fn down_file_exists() -> bool {
+    let f = std::env::var("LANESHIFT_DOWN_FILE").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "storage/framework/down".into());
+    std::path::Path::new(&f).exists()
+}
+
 /// Current maintenance payload, if the app is down.
 pub async fn load(ls: &Laneshift) -> Result<Option<Down>> {
     let cfg = &ls.config().maintenance;
     if cfg.driver == "cache" {
         let v: Option<Value> = ls.cache()?.get(&cfg.key).await?;
-        return Ok(v.map(|v| Down::from_json(&v.to_json())));
+        return Ok(v.map(|v| strip(Down::from_json(&v.to_json()), cfg.bypass)));
     }
     match std::fs::read_to_string(&cfg.file) {
-        Ok(t) => Ok(Some(Down::from_json(&serde_json::from_str(&t)?))),
+        Ok(t) => Ok(Some(Down::from_json(&serde_json::from_str(&t)?)).map(|d| strip(d, cfg.bypass))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.into()),
     }
@@ -144,7 +158,7 @@ pub fn decide(down: &Down, path: &str, headers: &HeaderMap, now: i64) -> Decisio
     if let Some(r) = &down.refresh {
         headers.push(("Refresh", r.clone()));
     }
-    let body = down.template.clone().unwrap_or_else(|| "Service Unavailable".into());
+    let body = down.template.clone().unwrap_or_else(|| DEFAULT_BODY.into());
     Decision::Down { status: down.status, headers, body }
 }
 

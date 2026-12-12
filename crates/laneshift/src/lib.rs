@@ -96,7 +96,7 @@ impl Laneshift {
 
 /// Body for `GET /__laneshift/health`.
 pub fn health_json() -> serde_json::Value {
-    serde_json::json!({"ok": true, "lane": LANE})
+    serde_json::json!({"ok": true, "lane": LANE, "maintenance": maintenance::down_file_exists()})
 }
 
 #[cfg(feature = "axum")]
@@ -159,19 +159,30 @@ pub mod axum_support {
         res
     }
 
+    /// Laravel's `redirect()` is a 302.
+    fn found(to: &str) -> Response {
+        (StatusCode::FOUND, [(axum::http::header::LOCATION, to)]).into_response()
+    }
+
     /// Maintenance middleware: `from_fn_with_state(ls, laneshift::axum_support::maintenance_layer)`.
     pub async fn maintenance_layer(State(ls): State<Laneshift>, req: Request, next: Next) -> Response {
         let path = req.uri().path().to_string();
+        let accept = req.headers().get("accept").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
         match maintenance::check(&ls, &path, req.headers()).await {
             Ok(Decision::Pass) => next.run(req).await,
             Ok(Decision::Bypass { set_cookie }) => {
-                let mut r = axum::response::Redirect::to("/").into_response();
+                let mut r = found("/");
                 r.headers_mut().insert("set-cookie", HeaderValue::from_str(&set_cookie).unwrap());
                 r
             }
-            Ok(Decision::Redirect(to)) => axum::response::Redirect::to(&to).into_response(),
+            Ok(Decision::Redirect(to)) => found(&to),
             Ok(Decision::Down { status, headers, body }) => {
-                let mut r = (StatusCode::from_u16(status).unwrap_or(StatusCode::SERVICE_UNAVAILABLE), axum::response::Html(body)).into_response();
+                let code = StatusCode::from_u16(status).unwrap_or(StatusCode::SERVICE_UNAVAILABLE);
+                let wants_json = accept.contains("json");
+                let mut r = match (wants_json, body == maintenance::DEFAULT_BODY) {
+                    (true, true) => (code, Json(serde_json::json!({"message": body}))).into_response(),
+                    _ => (code, axum::response::Html(body)).into_response(),
+                };
                 for (k, v) in headers {
                     if let Ok(v) = HeaderValue::from_str(&v) {
                         r.headers_mut().insert(HeaderName::from_bytes(k.as_bytes()).unwrap(), v);
