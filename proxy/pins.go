@@ -65,7 +65,11 @@ func parsePins(data []byte) []Pin {
 func (c *Config) MatchPinned(method, path string) (Route, bool) {
 	for _, p := range c.Pins {
 		if (len(p.Methods) == 0 || p.Methods[strings.ToUpper(method)]) && p.re.MatchString(path) {
-			return Route{Pattern: p.Pattern, Lane: "php", Pinned: p.Reason}, true
+			pinned := Route{Pattern: p.Pattern, Lane: "php", Pinned: p.Reason}
+			if rt, ok := c.Match(method, path); ok { // the hidden rule's rate limit still applies (§30)
+				pinned.Limit = rt.Limit
+			}
+			return pinned, true
 		}
 	}
 	return c.Match(method, path)

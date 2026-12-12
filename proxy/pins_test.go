@@ -64,3 +64,14 @@ func TestBuiltinPinsSurviveNoExportAndBadExport(t *testing.T) {
 		}
 	}
 }
+
+func TestPinKeepsRateLimitOfHiddenRule(t *testing.T) {
+	c, err := ParseConfig([]byte(`{"lanes":{"rust":{"url":"http://r:1"}},"routes":[{"path":"/livewire/*","lane":"rust","rate_limit":{"max":3,"window":10}}]}`), "http://p:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt, ok := c.MatchPinned("POST", "/livewire/update")
+	if !ok || rt.Lane != "php" || rt.Pinned == "" || rt.Limit == nil || rt.Limit.Max != 3 {
+		t.Errorf("got %+v", rt)
+	}
+}
