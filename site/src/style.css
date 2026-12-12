@@ -118,9 +118,8 @@ section{padding:72px 0;border-top:1px solid var(--border)}
 .head h2{font-size:clamp(1.7rem,4vw,2.5rem);margin-top:12px}
 .head p{color:var(--muted-foreground);margin-top:14px;font-size:1.02rem}
 .head code,p code,li code,td code{font-size:.9em;background:var(--secondary);padding:1px 5px;border-radius:2px;border:1px solid var(--border)}
-.reveal{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease}
-.reveal.in{opacity:1;transform:none}
-html:not(.js) .reveal{opacity:1;transform:none}
+.reveal{transition:opacity .6s ease,transform .6s ease}
+.reveal.pre{opacity:0;transform:translateY(14px)}
 
 /* frame: bordered panel with titlebar */
 .frame{background:var(--card);border:1px solid var(--border);border-radius:3px;position:relative;min-width:0}
@@ -265,7 +264,7 @@ footer li{margin-bottom:8px;font-size:.9rem}footer a{text-decoration:none;color:
 footer p{color:var(--muted-foreground);font-size:.88rem;max-width:22rem;margin-top:12px}
 .legal{margin-top:36px;padding-top:18px;border-top:1px solid var(--border);font:11.5px var(--font-mono);color:var(--muted-foreground);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
 
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.reveal.pre{opacity:1;transform:none}}
 
 .cell{display:flex;flex-direction:column}.cell p{flex:1}
 .cell .go{display:flex;gap:16px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);font:500 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase}

@@ -8,7 +8,9 @@ import { crc32, hashEquals, randStr, sha256hex } from './kit/util'
 type Step = { ok: boolean; t: string }
 const USER_MODEL = 'App\\Models\\User'
 const mint = () => { const e = randStr(40); return { id: 1 + Math.floor(Math.random() * 90), entropy: e, crc: crc32(e).toString(16).padStart(8, '0') } }
-const tok = ref(mint())
+// fixed first token, so the server HTML and the first client render agree; the buttons mint random ones
+const first = 'kXVnzlhiWcryAeJDB9TQbqAhAr2eG043y16uiKEG'
+const tok = ref({ id: 15, entropy: first, crc: crc32(first).toString(16).padStart(8, '0') })
 const secret = computed(() => tok.value.entropy + tok.value.crc)
 const plain = computed(() => `${tok.value.id}|${secret.value}`)
 const rowHash = ref('')

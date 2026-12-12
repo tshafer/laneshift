@@ -16,6 +16,7 @@ export const ICONS = [
   ['scaffold', 'Lane scaffolding', 'tooling', FR(4, 4, 12, 12) + R(4, 4, 12, 12) + P('M8 20h12V8') + A('M10 7v6M7 10h6')],
   ['sessions', 'Sessions', 'auth', FR(3, 6, 18, 12) + R(3, 6, 18, 12, 2) + C(8.5, 11, 2) + P('M5.5 15.5c.6-1.6 4.4-1.6 5 0') + A('M14 10.5h4.5M14 13.5h3')],
   ['proxy', 'Proxy', 'routing', FR(8, 7, 8, 10) + R(8, 7, 8, 10) + P('M2 12h6M16 12h4.5') + A('M18.5 9.5l3 2.5-3 2.5')],
+  ['fallback', 'Fallback lane', 'routing', P('M3 6h10c4 0 4 6 8 6M3 12h18') + A('M3 18h10c4 0 4-6 8-6') + D(21, 12)],
   ['health', 'Health contract', 'routing', P('M2 12h5l1.8-4M13 16.5l1.8-4.5H22') + A('M8.8 8l4.2 8.5')],
   ['cache', 'Cache', 'state', F('M5 6c0 1.7 3.1 3 7 3s7-1.3 7-3-3.1-3-7-3-7 1.3-7 3z') + P('M5 6c0 1.7 3.1 3 7 3s7-1.3 7-3-3.1-3-7-3-7 1.3-7 3zM5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6') + A('M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3')],
   ['locks', 'Locks', 'state', FR(5, 11, 14, 10, 2) + R(5, 11, 14, 10, 2) + P('M8 11V8a4 4 0 0 1 8 0v3') + D(12, 15.5, 1.5) + A('M12 16.5v2')],

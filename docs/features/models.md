@@ -1,6 +1,6 @@
 # Model import
 
-<ClientOnly><ModelImport/></ClientOnly>
+<ModelImport/>
 
 ```bash
 php artisan laneshift:models

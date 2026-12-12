@@ -33,6 +33,7 @@ whatever the visitor picked; the header badge says why.
 | `/demo/canary` | yes | yes | yes | static shell (route from config), state read and written by /lane/*/canary/* |
 | `/demo/canary-live` | yes | yes | yes | static shell, state read and written by /lane/*/canary/* |
 | `/demo/contracts` | yes | yes | yes | static shell; lanes serve /demo/contracts/data from PHP output captured at export time |
+| `/demo/inertia/shell` | yes | yes | yes | the layout around /demo/inertia; the lanes put their own Inertia data and Vite tags in it |
 | `/demo/livewire` | yes | yes | yes | static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update |
 
 ## Rendered natively by every lane
@@ -75,6 +76,7 @@ whatever the visitor picked; the header badge says why.
 | Route | Methods | php | rust | go | Why it is pinned |
 |---|---|---|---|---|---|
 | `/lane/php/*` | any | yes | no | no | it IS the PHP lane API the session/cache pages compare against |
+| `/shared/account` | GET | yes | no | no | the header account links on the static docs and site: needs the Laravel session |
 | `/lane/boot` | GET | yes | no | no | creates the Laravel session and CSRF token a lane cannot mint |
 | `/demo/doctor/data` | GET | yes | no | no | needs artisan: runs `php artisan laneshift:doctor` |
 | `/demo/ops/*` | any | yes | no | no | needs artisan (`laneshift:suggest`, `laneshift:compose`) or PHP `Laneshift\Flags` (flag writes from the rust lane, forget) |

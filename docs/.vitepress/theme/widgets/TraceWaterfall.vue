@@ -35,7 +35,9 @@ const parseTp = (s: string) => { const m = TP.exec(s.trim()); if (!m || m[1] ===
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const scenario = ref('single'), inbound = ref(''), inboundRid = ref(''), sampled = ref(true)
 const lat = reactive({ proxy: 4, php: 40, rust: 12, go: 20 }), seed = ref<string[]>([]), preset = ref(''), announce = ref(''), copied = ref('')
-const fresh = () => { seed.value = Array.from({ length: 6 }, () => randHex(8)).concat([randHex(16), uuid()]) }; fresh()
+const fresh = () => { seed.value = Array.from({ length: 6 }, () => randHex(8)).concat([randHex(16), uuid()]) }
+// fixed first ids, so the server HTML and the first client render agree
+seed.value = ['32b4a4ef4c8cda29', '2d6fef724d23c2d9', '9f1c07be5a3d4e81', 'c5851d2e7b4211a8', '8a13829266c0679b', '41e6d0a97bf3c5d2', '4bf92f3577b34da6a3ce929d0e0e4736', '5e0a2c9e-7d41-4f6b-9c3a-1b8e2f74d650']
 const scenarios = [
   { id: 'single', label: 'single lane (rust)', hint: '' }, { id: 'chain', label: 'rust calls go', hint: '' },
   { id: 'shadow', label: 'shadow to php', hint: '' }, { id: 'malformed', label: 'malformed traceparent', hint: '' },

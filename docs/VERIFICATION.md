@@ -31,9 +31,9 @@ Re-run the live checks any time: `PORT=8190 PHP_PORT=8091 ./run.sh`, then `BASE=
 | CSRF, shared cache, Sanctum, tracing, maintenance, feature flags (Go and Rust), edge rate limit | pass |
 | `/lane/{php,rust,go}/{shop,shop/<slug>,cart}`: identical normalized HTML (`LaneParityTest`) | pass |
 
-## 3. Features (round 1 and 2; round 3 is features 21-28, see the docs sidebar)
+## 3. Features (rounds 1 and 2; round 3 is listed in the docs sidebar)
 
-Round 1 are the numbered docs pages; round 2 follow ARCHITECTURE §11-§20 (and the 8 round-2 cells on the site).
+Round 1 is the core docs pages; round 2 follow ARCHITECTURE §11-§20 (and the 8 round-2 cells on the site).
 
 | # | Feature | Demo page | Docs | Verified live |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ Round 1 are the numbered docs pages; round 2 follow ARCHITECTURE §11-§20 (and 
 - `demo/resources/views/layout.blade.php`: the shared header plus one demo sub-bar (union of every branch's pages, no duplicates); the merge had dropped `$lane`/`$sw` (every non-shop page threw). The Rust and Go lane layouts render the same header and sub-bar so the three lanes stay byte-identical.
 - `LaneParityTest`: a private `get()` collided with the base class; the cart POST had no `Referer`, so PHP flashed a message the lanes cannot show.
 - Rust lane feature flags read the dead Redis hash `laneshift:flags`; they now read the §18 cache entries PHP and Go use (was the only failing live check in the earlier run).
-- Docs: one page per feature (widget embed once), plain `<a>` links to `/demo/*` (they live outside VitePress's base), no duplicate sidebar entries. Site: duplicate `ROUND2` block merged, features 21-28 added.
+- Docs: one page per feature (widget embed once), plain `<a>` links to `/demo/*` (they live outside VitePress's base), no duplicate sidebar entries. Site: duplicate `ROUND2` block merged, round 3 cards added.
 - `composer.lock` brought in sync; `scripts/crawl.sh` ignores `${...}` template literals in inline scripts; `scripts/rename-org.sh` run (no `dply-io/laneshift` left).
 
 ## 5. Open

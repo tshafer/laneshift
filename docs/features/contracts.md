@@ -53,7 +53,7 @@ final class FindResponse
 
 Edit the contract on the left. The JSON Schema, Rust and Go on the right are produced by the same rules the PHP generator uses, and the last tab is `laneshift:contracts:diff` against the committed version. Remove a field and watch it turn red.
 
-<ClientOnly><ContractGenerator/></ClientOnly>
+<ContractGenerator/>
 
 ## What gets generated
 

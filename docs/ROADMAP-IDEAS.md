@@ -9,7 +9,7 @@ How to read it: section 1 is the situation, section 2 the ranked summary, sectio
 ## 1. Where things stand
 
 ### What exists (from the repo)
-Route map, proxy (shadow, canary + auto-rollback, response cache + tags, live console, SSE/WebSocket, edge rate limit, access log, bench), PHP commands (`install`, `doctor`, `make:lane`, `models`, `suggest`, `compose`, `dev`, `flags`, `canary`, `cache:forget`, `top`, `export-config`, `shadow:report`), shared sessions/CSRF/cache/locks/queue/Sanctum/rate limit/tracing/maintenance/flags, and (in flight) signed URLs, Crypt/Hash, validation, resources/pagination, storage, broadcasting, fallback lane (#31, feature 29), Inertia (`ws9-inertia`) and Livewire pins (`ws9-livewire`, feature 30).
+Route map, proxy (shadow, canary + auto-rollback, response cache + tags, live console, SSE/WebSocket, edge rate limit, access log, bench), PHP commands (`install`, `doctor`, `make:lane`, `models`, `suggest`, `compose`, `dev`, `flags`, `canary`, `cache:forget`, `top`, `export-config`, `shadow:report`), shared sessions/CSRF/cache/locks/queue/Sanctum/rate limit/tracing/maintenance/flags, and (in flight) signed URLs, Crypt/Hash, validation, resources/pagination, storage, broadcasting, fallback lane (#31), Inertia (`ws9-inertia`) and Livewire pins (`ws9-livewire`).
 
 ### Land round 3 first (this outranks every idea below)
 There are 14 open PRs, and the integration branch (`tshafer/ws10-integrate`, last commit "all finished PRs merged keep-both, does NOT compile yet") has not compiled. Several PRs were merged with "keep both sides" conflict resolution, and `d5e1c3c`/`545274c` already had to fix leftover conflict markers. Until `main` builds, runs `./run.sh` and passes `ws3-verify`'s crawl, new features stack more unverified code on a base nobody has seen green. Call this **Workstream 0** in section 5. It is not an "idea", but any ranking that puts new features above it would be dishonest.
@@ -41,7 +41,7 @@ What this means: "a Rust helper crate that reads Laravel sessions" is no longer 
 
 | Rank | ID | Idea | Effort | Risk | Needs |
 |---|---|---|---|---|---|
-| 1 | I-01 | **Pin-list for ecosystem packages** (Nova, Horizon, Telescope, Pulse, Cashier webhooks, Socialite, Fortify/Breeze/Jetstream, Filament) detected from `composer.lock`, wired into doctor/suggest | S | Low | Livewire pins (feature 30) |
+| 1 | I-01 | **Pin-list for ecosystem packages** (Nova, Horizon, Telescope, Pulse, Cashier webhooks, Socialite, Fortify/Breeze/Jetstream, Filament) detected from `composer.lock`, wired into doctor/suggest | S | Low | Livewire pins |
 | 2 | I-02 | **Doctor hardening**: prefix mismatch check, UTC check, `export-config --check` for CI, secure-defaults audit | S | Low | none |
 | 3 | I-03 | **"Will a lane even help?"** in `suggest`: SQL/external-call share of PHP time, middleware parity report per route | S/M | Low | shadow report |
 | 4 | I-04 | **PHP callbacks (reverse bridge)**: a lane enqueues named PHP handlers for mail, notifications, Scout indexing, observers/events | M | Medium | §7 |
@@ -92,7 +92,7 @@ Items 1 to 15 are the proposed round 4. Anything below 15 is "good, later". Sect
 - **Pitch:** Tell people when *not* to port a route, and what in PHP will not come with it.
 - **Who:** Everyone deciding what to migrate; this is the antidote to the "$180K for 20%" story.
 - **Evidence:** the rewrite-cost and 2.7x-vs-18x posts in section 1; Amdahl is on your side only for CPU-bound routes.
-- **How:** A tiny PHP middleware/listener (opt-in, `laneshift:profile on`) records per-route DB time, query count, outbound HTTP time via `DB::listen` and `Http` events, and appends to the shadow/profile JSONL. `Ranker` then shows "p95 410 ms, 82% SQL: a lane is unlikely to help; fix N+1 or try Octane". Same command lists each route's middleware and marks which ones laneshift mirrors (`auth:sanctum`, `throttle`, `web` session, maintenance) and which it does not (custom, `can:`, `verified`, `signed` is mirrored after feature 24). Contract: `suggest` JSON gains `sql_share`, `unmirrored_middleware`.
+- **How:** A tiny PHP middleware/listener (opt-in, `laneshift:profile on`) records per-route DB time, query count, outbound HTTP time via `DB::listen` and `Http` events, and appends to the shadow/profile JSONL. `Ranker` then shows "p95 410 ms, 82% SQL: a lane is unlikely to help; fix N+1 or try Octane". Same command lists each route's middleware and marks which ones laneshift mirrors (`auth:sanctum`, `throttle`, `web` session, maintenance) and which it does not (custom, `can:`, `verified`, `signed` is mirrored once signed URLs land). Contract: `suggest` JSON gains `sql_share`, `unmirrored_middleware`.
 - **Effort/risk:** S/M / Low. Profiling has overhead; sampled and off by default.
 - **Won't do:** Auto-port or auto-edit routes.
 
@@ -147,7 +147,7 @@ Items 1 to 15 are the proposed round 4. Anything below 15 is "good, later". Sect
 - **Pitch:** More than one instance per lane, removed from rotation before deploys.
 - **Who:** Anyone past one box; also the prerequisite for blue/green and K8s.
 - **Evidence:** `proxy/config.go` holds one URL per lane. Kubernetes does not give zero downtime without readiness probes ([overview](https://www.qovery.com/blog/how-to-achieve-zero-downtime-application-with-kubernetes)); Laravel apps commonly add drain-style readiness ([laravel-readiness](https://packagist.org/packages/nickaguilarh/laravel-readiness), [Laravel News](https://laravel-news.com/laravel-health-kubernetes-prometheus)).
-- **How:** `lanes.rust.urls: [...]` (keep `url` as shorthand), round-robin with passive and active health checks against `/__laneshift/health` (already required), `/__laneshift/ready` returning 503 while draining, `POST /__laneshift/drain/<lane>/<url>` on the console API. Fallback lane (feature 29) already has a health gate; reuse it. Contract: §1 and §19.
+- **How:** `lanes.rust.urls: [...]` (keep `url` as shorthand), round-robin with passive and active health checks against `/__laneshift/health` (already required), `/__laneshift/ready` returning 503 while draining, `POST /__laneshift/drain/<lane>/<url>` on the console API. The fallback lane already has a health gate; reuse it. Contract: §1 and §19.
 - **Effort/risk:** M / Medium: in-flight streams and WebSockets on a draining upstream.
 - **Won't do:** A service-discovery system; DNS-based discovery beyond resolving each URL.
 
@@ -259,7 +259,7 @@ Style follows the "Round 3 ownership" section of `ARCHITECTURE.md`: each stream 
 | Stream | Scope (ideas) | Owns | Machine | Depends on |
 |---|---|---|---|---|
 | **ws0-land** | Make `main` build and pass: fix integrate5, merge round-3 PRs in order, re-run ws3-verify | repo-wide, conflict resolution only | mac mini | none; blocks everything |
-| **ws12-guard** | I-01 pins from composer.lock, I-02 doctor hardening, I-20 `export-config --check`, I-25 doc + compose flag | `src/Commands/Doctor*`, `src/Pins/`, `src/Compose/` | laptop | ws0; feature 30 pins |
+| **ws12-guard** | I-01 pins from composer.lock, I-02 doctor hardening, I-20 `export-config --check`, I-25 doc + compose flag | `src/Commands/Doctor*`, `src/Pins/`, `src/Compose/` | laptop | ws0; Livewire pins |
 | **ws12-suggest** | I-03 profile + middleware report, I-15 port pack | `src/Suggest/`, `src/Shadow/`, `src/Commands/Suggest*`, `src/Commands/Port*` | laptop | ws0 |
 | **ws13-gen** | I-06 validator generator, I-13 models v2 | `src/Commands/Models*`, `src/Commands/MakeValidator*`, `stubs/` | laptop | ws0 |
 | **ws13-bridge** | I-04 PHP callbacks (contract section + PHP job + Rust and Go APIs) | `src/Bridge/`, `crates/laneshift/src/queue.rs`, `go/queue.go`, contract | mac mini | ws0 |
@@ -273,9 +273,9 @@ Suggested order: ws0, then ws12-guard, ws12-suggest and ws13-gen in parallel (al
 
 If only three things get built: **I-01 + I-02** (cheap, remove foot-guns), **I-03** (positions laneshift as the honest tool), **I-04** (turns "lane cannot do mail/observers/Scout" into "lane does the hot path, PHP does the rest").
 
-## 6. Contracts (feature 31) and I-05 / I-06 / I-08
+## 6. Contracts and I-05 / I-06 / I-08
 
-Feature 31 (`docs/features/contracts.md`) was built after this list and overlaps three of its ideas.
+Contracts (`docs/features/contracts.md`) was built after this list and overlaps three of its ideas.
 
 - **I-06 (FormRequest rules to lane validator) is the same idea inverted.** There, the PHP FormRequest is the source and a generator copies its rules to the lane. With a contract the rules live in the contract (`#[Field(rules: ...)]`, §26 strings), and the FormRequest is what gets *generated* (`app/Http/Requests/Contracts/*`), next to the Rust and Go validation. Nothing can drift because nothing is copied by hand. I-06 is still worth building as `laneshift:make:validator`: it imports a **legacy** FormRequest into a first draft of a contract, for routes that predate one.
 - **I-05 (conformance kit).** `laneshift:contracts:test` is a per-operation conformance suite: the same fixtures, sent to PHP and every lane over real HTTP via the forced-lane header (`X-Laneshift-Force-Lane`, only with `allow_force_lane`, loopback, no forwarding headers). That covers application behaviour of *our own* operations. I-05's black-box checks of the shared-state contract (sessions, cache keys, locks, queue, Sanctum, rate limit) are still needed; the runner and matrix output can be reused for them. I-07 (parity harness) reuses the same header and fixture format for routes that have no contract yet.

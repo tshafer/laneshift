@@ -1,6 +1,6 @@
 # Tracing and JSON logs
 
-<ClientOnly><TraceWaterfall/></ClientOnly>
+<TraceWaterfall/>
 
 One request, one id, one trace, across the proxy, the lane and whatever the lane calls next.
 

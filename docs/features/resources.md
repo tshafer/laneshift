@@ -4,7 +4,7 @@ A lane can answer in the JSON that a Laravel `JsonResource` and the three pagina
 
 ## Try it
 
-<ClientOnly><ResourcesPagination/></ClientOnly>
+<ResourcesPagination/>
 
 Page through the products and compare the three paginators.
 

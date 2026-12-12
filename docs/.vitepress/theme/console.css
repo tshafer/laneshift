@@ -38,7 +38,7 @@
   --vp-custom-block-tip-border: color-mix(in srgb, var(--signal) 30%, transparent);
   --vp-custom-block-tip-text: var(--foreground);
   --vp-custom-block-tip-code-bg: var(--vp-code-bg);
-  --vp-nav-height: 52px;
+  --vp-nav-height: var(--lsh-h, 52px);
   --vp-layout-top-height: 0px;
 }
 :root.dark { --shiki-dark-bg: var(--card); }
@@ -186,6 +186,7 @@ body { font-feature-settings: 'cv11', 'ss01'; }
   .VPDoc .content { padding: 0 56px 112px; }
   .VPDoc.has-aside .aside { width: 260px; }
   .VPDoc .aside-container { width: 260px; }
+  .VPDoc .aside { margin-left: auto; } /* stays right while the article is still streaming in, instead of jumping there */
 }
 @media (min-width: 1600px) {
   .VPDoc .content-container, .VPDoc.has-aside .content-container { max-width: min(1180px, 100%) !important; }

@@ -11,6 +11,8 @@
 .ls-ic{display:inline-block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 
 /* sidebar icons: per-href rules in sidebar.gen.css set --ls-d / --ls-l (dark / light) */
+.VPSidebar .ls-g{display:inline-block;width:16px;height:16px;margin-right:9px;vertical-align:-3px;background:var(--ls-l) center/contain no-repeat;opacity:.85}
+html.dark .VPSidebar .ls-g{background-image:var(--ls-d)}
 .VPSidebar a.link::before{content:'';display:none;flex:none;width:16px;height:16px;margin-right:9px;background:var(--ls-l) center/contain no-repeat;opacity:.85}
 html.dark .VPSidebar a.link::before{background-image:var(--ls-d)}
 .VPSidebar a.link.active::before,.VPSidebar a.link:hover::before{opacity:1}

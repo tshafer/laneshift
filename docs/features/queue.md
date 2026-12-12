@@ -1,6 +1,6 @@
 # Queue bridge
 
-<ClientOnly><QueueBridgeFlow/></ClientOnly>
+<QueueBridgeFlow/>
 
 Lanes push and consume jobs in Laravel's Redis queue format:
 

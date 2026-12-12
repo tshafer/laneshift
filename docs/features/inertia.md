@@ -1,6 +1,6 @@
 # Inertia protocol
 
-<ClientOnly><InertiaProtocol/></ClientOnly>
+<InertiaProtocol/>
 
 A Rust or Go lane can serve [Inertia](https://inertiajs.com) pages next to Laravel. It implements the server side of the protocol the way `inertiajs/inertia-laravel` **3.8** (the version in `demo/composer.lock`) does: `Middleware::handle`, `PropsResolver`, `Response::toResponse`. Where 3.8 differs from v1/v2, the installed source wins and the old behaviour is a switch. The lane reads the same Laravel session as PHP, so `errors`, `flash` and `clear history` set by PHP show up in a lane page and the reverse.
 
@@ -102,7 +102,7 @@ func users(req *laneshift.InertiaRequest) *laneshift.InertiaResponse {
 ```
 :::
 
-These are the names from ARCHITECTURE.md section 29 and may differ in small signature details until the lanes land; the behaviour does not.
+These are the names from ARCHITECTURE.md section 32 and may differ in small signature details until the lanes land; the behaviour does not.
 
 ## Not implemented
 

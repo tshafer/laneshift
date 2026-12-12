@@ -174,8 +174,13 @@ class ServeAllParityTest extends TestCase
                     // the docs' SharedHeader.vue renders #lsh and adds header.js after hydration
                     preg_match('#(shared/header|lane-switch)[\w-]*\.js|<header id="lsh"[^>]*vp-raw#', $r->body()) || $fail('no lane switch on this page');
                 }
-                if ($fixed === null && $p !== '/demo/inertia') { // each lane renders Inertia and names itself: FrameworkPagesParityTest compares props
+                if ($fixed === null) {
                     $body = $p === '/shared/demo-pages.json' ? json_encode($r->json()) : ($exported ? $this->norm($r->body()) : $r->body());
+                    if ($p === '/demo/inertia') { // same shell; each lane puts its own Inertia data and Vite tags in it (FrameworkPagesParityTest compares props)
+                        $body = preg_replace('#</figure>\s*</header>.*?<nav class="pnav"#s', '', $this->norm($r->body()), 1, $cut);
+                        $cut === 1 || $fail('no page shell');
+                        $body = preg_replace('#<script data-inertia-devtools-id[^>]*>.*?</script>#s', '', $body); // PHP adapter, debug only
+                    }
                     $lane === $this->origin() ? $baseline[$who][$path] = $body : ($baseline[$who][$path] ?? null) === $body || $fail('body differs from PHP');
                 }
                 if (str_starts_with($type, 'text/html') || str_starts_with($type, 'text/css')) {

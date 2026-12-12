@@ -39,6 +39,7 @@ class ServeMatrix
         '/demo/canary' => ['Round3Controller@canary', 'static shell (route from config), state read and written by /lane/*/canary/*'],
         '/demo/canary-live' => ['ProxyDemoController@canary', 'static shell, state read and written by /lane/*/canary/*'],
         '/demo/contracts' => ['ContractsDemoController@index', 'static shell; lanes serve /demo/contracts/data from PHP output captured at export time'],
+        '/demo/inertia/shell' => ['view inertia', 'the layout around /demo/inertia; the lanes put their own Inertia data and Vite tags in it'],
         '/demo/livewire' => ['routes/livewire.php', 'static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update'],
     ];
 
@@ -59,6 +60,7 @@ class ServeMatrix
     /** [path, methods, lane that answers, why] for what no lane can render. Order = first match in config/laneshift.php. */
     public const PINNED = [
         ['/lane/php/*', 'any', 'it IS the PHP lane API the session/cache pages compare against'],
+        ['/shared/account', 'GET', 'the header account links on the static docs and site: needs the Laravel session'],
         ['/lane/boot', 'GET', 'creates the Laravel session and CSRF token a lane cannot mint'],
         ['/demo/doctor/data', 'GET', 'needs artisan: runs `php artisan laneshift:doctor`'],
         ['/demo/ops/*', 'any', 'needs artisan (`laneshift:suggest`, `laneshift:compose`) or PHP `Laneshift\\Flags` (flag writes from the rust lane, forget)'],

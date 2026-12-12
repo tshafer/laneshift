@@ -58,14 +58,8 @@ fn csrf(c: &Ctx) -> Markup {
     html! { input type="hidden" name="_token" value=(c.token) autocomplete="off"; }
 }
 
-/// The shared site header, identical to demo/resources/views/layout.blade.php.
-const SHARED_HEADER: &str = r##"<header id="lsh" class="lsh"><div class="lsh-in"><a class="lsh-brand" href="/" title="laneshift home" aria-label="laneshift home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg><span>laneshift</span></a><nav class="lsh-nav" aria-label="laneshift"><a data-s="home" href="/">Home</a><a data-s="features" href="/#features">Features</a><a data-s="docs" href="/docs/">Docs</a><a data-s="demo" href="/demo/home"DEMOCUR>Demo</a><a data-s="shop" href="/shop"SHOPCUR>Shop</a><a class="lsh-gh-m" href="https://github.com/dply-io/laneshift">GitHub ↗</a></nav><span class="lsh-sp"></span><span class="lsh-tools">"##;
-const SHARED_HEADER_END: &str = r##"<button class="lsh-btn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)"><span aria-hidden="true">◐</span></button></span><a class="lsh-gh" href="https://github.com/dply-io/laneshift">GitHub ↗</a></div></header>"##;
-
-fn header(p: &str) -> String {
-    let cur = " aria-current=\"page\"";
-    SHARED_HEADER.replace("DEMOCUR", if p.is_empty() { "" } else { cur }).replace("SHOPCUR", if p.is_empty() { cur } else { "" })
-}
+/// The one shared site header; the account links go between its acct markers.
+const HEADER: &str = include_str!("../../../../site/public/shared/header.html");
 
 fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
     let n: i64 = c.cart.iter().map(|(_, q)| q).sum();
@@ -78,20 +72,20 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
                 meta name="csrf-token" content=(c.token);
                 meta name="color-scheme" content="dark light";
                 title { (e(title)) " · laneshift" }
-                (PreEscaped("<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>"))
+                (PreEscaped("<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('vitepress-theme-appearance');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>"))
                 link rel="stylesheet" href="/demo/demo.css";
                 link rel="stylesheet" href="/shared/header.css";
                 link rel="stylesheet" href="/shared/highlight.css";
             }
             body {
                 a class="skip" href="#main" { "Skip to content" }
-                (PreEscaped(header(c.p)))
+                (PreEscaped(HEADER.split("<!--acct-->").next().unwrap_or_default()))
                 @if let Some(email) = &c.email {
                     span class="who-am-i" { (e(email)) }
-                    form method="post" action="/logout" { (csrf(c)) button class="logout" type="submit" { "log out" } }
-                } @else { a class="logout" href="/login" { "log in" } }
-                a class="logout" href={ (c.p) "/cart" } { (e(&cart_label)) }
-                (PreEscaped(SHARED_HEADER_END))
+                    form method="post" action="/logout" { (csrf(c)) button class="lsh-btn logout" type="submit" { "log out" } }
+                } @else { a class="lsh-btn logout" href="/login" { "log in" } }
+                a class="lsh-btn logout" href={ (c.p) "/cart" } { (e(&cart_label)) }
+                (PreEscaped(HEADER.split("<!--/acct-->").nth(1).unwrap_or_default()))
                 main id="main" { (content) }
                 (footer(c))
                 script src="/demo/demo.js" {}

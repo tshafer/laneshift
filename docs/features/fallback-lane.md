@@ -2,7 +2,7 @@
 
 Today the route map sends a few routes to Rust or Go and **everything else to PHP**. The fallback lane makes "everything else" a setting: PHP, Rust or Go.
 
-<ClientOnly><FallbackLane/></ClientOnly>
+<FallbackLane/>
 
 ```
                       ┌─ route says lane: php ─────────────▶ php   (pinned: artisan pages, writes)

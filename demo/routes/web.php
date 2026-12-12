@@ -19,6 +19,7 @@ Route::get('/assets/{path}', fn (string $path) => app(DemoController::class)->si
 // Shared header assets (site/public/shared), reachable from every app on this origin.
 // The demo menu data, live (guards evaluated now); static hosts use the exported site/public/shared/demo-pages.json.
 Route::get('/shared/demo-pages.json', fn () => response()->json(\App\Support\DemoMenu::data()));
+Route::get('/shared/account', fn () => view('account')); // the header's account links, for the static docs and site
 Route::get('/shared/{path}', fn (string $path) => app(DemoController::class)->site('shared/'.$path))->where('path', '[A-Za-z0-9._\-]+');
 // Art (site/public/art): icon sprite, logos, emblems, social images.
 Route::get('/art/{path}', fn (string $path) => app(DemoController::class)->site('art/'.$path))->where('path', '[A-Za-z0-9._\-/]+');
@@ -177,4 +178,6 @@ Route::middleware(HandleInertiaDemo::class)->prefix('demo/inertia')->group(funct
     Route::get('/', [InertiaDemoController::class, 'index'])->name('demo.inertia');
     Route::post('/items', [InertiaDemoController::class, 'store']);
     Route::get('/start', [InertiaDemoController::class, 'start']);
+    // exported for the Rust and Go lanes (demo:export-pages): same layout, their Inertia tags go where the marker is
+    Route::get('/shell', fn () => view('inertia', ['tag' => '<!--ls-inertia-->']));
 });

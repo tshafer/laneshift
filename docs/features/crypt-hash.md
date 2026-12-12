@@ -4,7 +4,7 @@ Lanes can read and write Laravel's encrypted payloads and check its password has
 
 ## Try it
 
-<ClientOnly><CryptHash/></ClientOnly>
+<CryptHash/>
 
 Paste a payload or a hash. The widget parses them rather than computing them, because bcrypt and argon2id are intentionally expensive.
 

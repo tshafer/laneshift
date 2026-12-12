@@ -19,6 +19,9 @@ export const PAGES: Record<string, PageArt> = {
   'reference/helpers': { icon: 'helper-rust' },
   // features that exist today
   'features/route-map': f('route-map'),
+  // no hero art: sidebar icon only
+  'features/fallback-lane': { icon: 'fallback' },
+  'features/contracts': { icon: 'export-config' },
   'features/scaffolding': f('scaffold', 'scaffolding'),
   'features/sessions': f('sessions'),
   'features/proxy': f('proxy'),

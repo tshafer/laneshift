@@ -1,6 +1,6 @@
 # make:lane and suggest
 
-<ClientOnly><LaneScaffoldSuggest/></ClientOnly>
+<LaneScaffoldSuggest/>
 
 Two commands that answer "where do I start?" and "how do I start?".
 

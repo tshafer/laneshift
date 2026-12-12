@@ -22,12 +22,13 @@ const (
 )
 
 type inertiaDemo struct {
-	a  *app
-	in *laneshift.Inertia
+	a     *app
+	in    *laneshift.Inertia
+	pages *pages
 }
 
 func newInertiaDemo(a *app) *inertiaDemo {
-	d := &inertiaDemo{a: a}
+	d := &inertiaDemo{a: a, pages: newPages(a)}
 	var manifest map[string]struct {
 		File string   `json:"file"`
 		CSS  []string `json:"css"`
@@ -47,8 +48,7 @@ func newInertiaDemo(a *app) *inertiaDemo {
 			if e.File != "" {
 				fmt.Fprintf(&head, "<script type=\"module\" src=\"/build/%s\"></script>\n", e.File)
 			}
-			return "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Inertia · laneshift demo</title>\n" +
-				head.String() + "<script src=\"/shared/lane-switch.js\" defer></script>\n</head>\n<body>\n" + d.in.Tag(pageJSON) + "</body>\n</html>\n"
+			return head.String() + d.in.Tag(pageJSON) // goes into the exported shell (page)
 		},
 		// shared props: auth.user from the shared session, through the user hook
 		Share: func(req *laneshift.InertiaRequest, s *laneshift.Session) *laneshift.InertiaProps {
@@ -125,7 +125,20 @@ func (d *inertiaDemo) page(w http.ResponseWriter, r *http.Request) {
 		Set("stats", laneshift.InertiaDefer(func() any { return map[string]any{"by_lane": byLane} }, "default")).
 		Set("old", old).
 		Set("served_ms", float64(time.Since(t).Microseconds()/10)/100)
-	d.in.Send(w, req, d.in.Render(req, "Demo/Items", props))
+	resp := d.in.Render(req, "Demo/Items", props)
+	if strings.HasPrefix(resp.Headers.Get("Content-Type"), "text/html") { // a full page load, not an Inertia visit
+		var shell string
+		m := d.pages.load()
+		if m != nil {
+			shell, err = d.pages.render(r, m.Pages["/demo/inertia/shell"])
+		}
+		if m == nil || err != nil {
+			http.Error(w, "inertia page shell not exported: run php artisan demo:export-pages", http.StatusServiceUnavailable)
+			return
+		}
+		resp.Body = strings.Replace(shell, "<!--ls-inertia-->", resp.Body, 1)
+	}
+	d.in.Send(w, req, resp)
 }
 
 func orEmpty(l []map[string]any) []map[string]any {

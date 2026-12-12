@@ -13,7 +13,7 @@ function toggleTheme() {
   const el = document.documentElement
   const dark = (el.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark'
   el.dataset.theme = dark ? 'light' : 'dark'
-  try { localStorage.setItem('theme', el.dataset.theme) } catch {}
+  try { localStorage.setItem('vitepress-theme-appearance', el.dataset.theme) } catch {}
 }
 $$('#theme,#theme2').forEach(b => b.addEventListener('click', toggleTheme))
 
@@ -72,7 +72,6 @@ const LOGO = { 1: 'routes', 2: 'session', 3: 'f-auth', 4: 'f-csrf', 5: 'cache', 
 const logo = n => LOGO[n] ? `<svg class="dm-ico iso fl" viewBox="0 0 64 54" data-dmi="${LOGO[n]}" aria-hidden="true"><g class="ic"></g></svg>` : ''
 const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no">${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${logo(n)}<h3>${esc(t)}</h3><p>${esc(d)}</p>${featLinks(n)}</div>`
 const loadLogos = async () => {
-  if (!document.querySelector('link[data-fl]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'shared/demo-iso.css'; l.dataset.fl = 1; document.head.append(l) }
   try {
     const t = await (await fetch('art/demo-iso.svg')).text(), sym = {}
     for (const m of t.matchAll(/<symbol id="dmi-([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)) sym[m[1]] = m[2]
@@ -228,6 +227,7 @@ function drawPal() {
 }
 function go(c) { dlg.close(); if (!c) return toggleTheme(); if (c[1][0] === '#') location.hash = c[1]; else location.href = c[1] }
 function openPal() { pq.value = ''; sel = 0; drawPal(); dlg.showModal(); pq.focus() }
+document.documentElement.dataset.lshSearch = '' // the header's search opens this palette
 $('#cmd').addEventListener('click', openPal)
 addEventListener('keydown', e => {
   if (((e.metaKey || e.ctrlKey) && e.key === 'k') || (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName) && !dlg.open)) { e.preventDefault(); dlg.open ? dlg.close() : openPal() }
@@ -242,5 +242,7 @@ pl.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { e.
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close() })
 
 /* ---------- scroll reveals ---------- */
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }), { threshold: .12 })
-$$('.reveal').forEach(el => io.observe(el))
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.remove('pre'); io.unobserve(e.target) } }), { threshold: .12 })
+// a reload, back/forward or #anchor lands mid-page after this runs: hide nothing then
+const freshTop = !location.hash && performance.getEntriesByType('navigation')[0]?.type === 'navigate'
+if (freshTop) $$('.reveal').forEach(el => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); io.observe(el) } })

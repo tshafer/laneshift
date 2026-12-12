@@ -4,7 +4,7 @@ The proxy can keep a copy of a route's response in Redis and answer repeat reque
 
 ## Try it
 
-<ClientOnly><ResponseCache/></ClientOnly>
+<ResponseCache/>
 
 Load the cached catalog a few times and watch `X-Laneshift-Cache` go from `MISS` to `HIT`, then update a product and see the tag forgotten.
 
