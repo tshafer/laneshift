@@ -191,7 +191,7 @@ pub async fn maintenance_status(State(s): State<AppState>, h: HeaderMap, Query(q
         "probe": probe, "for_this_request": decision}))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct ProbeQ {
     path: Option<String>,
 }

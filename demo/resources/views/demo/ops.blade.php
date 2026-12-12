@@ -36,7 +36,7 @@
 <p class="sec-sub"><code>php artisan laneshift:suggest</code> ranks this app's routes by how safe and how valuable it would be to move them to a lane. Already-mapped routes are skipped.</p>
 @if (!$suggest_raw['available'])<p class="err">{{ $suggest_raw['output'] }}</p>@else
 <div class="card" style="overflow:auto"><table><tr><th>score</th><th>safe</th><th>value</th><th>route</th><th>why</th></tr>
-@forelse ($suggest as $r)<tr><td><strong>{{ $r['score'] ?? '-' }}</strong></td><td>{{ $r['safe'] ?? '-' }}</td><td>{{ $r['value'] ?? '-' }}</td><td><code>{{ $r['methods'] }} {{ $r['route'] }}</code></td><td>{{ isset($r['pinned']) ? 'pinned: Livewire (served by php)' : implode(', ', $r['why']) }}</td></tr>
+@forelse ($suggest as $r)<tr><td><strong>{{ $r['score'] ?? '-' }}</strong></td><td>{{ $r['safe'] ?? '-' }}</td><td>{{ $r['value'] ?? '-' }}</td><td><code>{{ $r['methods'] }} {{ $r['route'] }}</code></td><td>{{ isset($r['pinned']) ? 'pinned: Livewire (served by php)' : implode(', ', $r['why'] ?? []) }}</td></tr>
 @empty<tr><td colspan="5" class="mut">Nothing to suggest. {{ $suggest_raw['code'] ? $suggest_raw['output'] : '' }}</td></tr>@endforelse</table></div>@endif
 
 <h2>Scaffold a new lane</h2>
@@ -46,7 +46,7 @@
 <h2>Run it with Docker</h2>
 <p class="sec-sub"><code>php artisan laneshift:compose</code> previews the generated files.</p>
 <details class="card"><summary>docker-compose.laneshift.yml + Dockerfiles</summary>
-@if (!$compose['available'])<p class="err">{{ $compose['output'] }}</p>@else<pre>{{ $compose['output'] }}</pre>@endif</details>
+@if (!$compose['available'])<p class="err">{{ $compose['output'] }}</p>@else<pre data-hl="yaml">{{ $compose['output'] }}</pre>@endif</details>
 </x-demo-page>
 @endsection
 @push('scripts')<script>

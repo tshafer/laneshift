@@ -95,13 +95,34 @@
 .wg-live.sim { color: var(--warn); } .wg-live.sim i { display: none; }
 .wg-live .wg-pill { font-size: 10px; padding: 0 5px; }
 
-/* code highlighting (CodeOut) */
-.wg-code code .tk-c { color: var(--muted-foreground); font-style: italic; }
-.wg-code code .tk-s { color: var(--signal-ink); }
-.wg-code code .tk-k { color: var(--lane-rust); }
-.wg-code code .tk-t { color: var(--lane-go); }
-.wg-code code .tk-f { color: var(--lane-php); }
-.wg-code code .tk-v { color: var(--warn); }
-.wg-code code .tk-n { color: var(--warn); }
-.wg-code code .tk-p { color: var(--muted-foreground); }
-.wg-code code .tk-key { color: var(--lane-go); }
+/* code highlighting: CodeOut, CodeEdit and any v-html from hl() */
+.wg .tk-c { color: var(--muted-foreground); font-style: italic; }
+.wg .tk-s { color: var(--signal-ink); }
+.wg .tk-k { color: var(--lane-rust); }
+.wg .tk-t { color: var(--lane-go); }
+.wg .tk-f { color: var(--lane-php); }
+.wg .tk-v { color: var(--warn); }
+.wg .tk-n { color: var(--warn); }
+.wg .tk-p { color: var(--muted-foreground); }
+.wg .tk-key { color: var(--lane-go); }
+.wg .tk-add { color: var(--signal-ink); } .wg .tk-del { color: var(--destructive); }
+.wg-hl { margin: 0; display: inline; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: none; }
+pre.wg-hl, pre.wg-log, .wg-log pre { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 var(--font-mono); }
+
+/* CodeEdit: transparent textarea over a highlighted <pre>; both share font metrics and scroll */
+.wg-edit { border: 1px solid var(--edge); border-radius: 2px; background: var(--background); min-width: 0; }
+.wg-edit:focus-within { border-color: var(--signal-ink); box-shadow: var(--glow); }
+.wg-edit[data-bad] { border-color: var(--destructive); }
+.wg-edit-bar { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted-foreground); min-height: 30px; }
+.wg-edit-bar .st { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-edit-box { position: relative; display: grid; }
+.wg-edit-box pre, .wg-edit-box textarea { grid-area: 1 / 1; margin: 0; padding: 8px 10px 22px; border: 0; border-radius: 0; font: 12.5px/1.5 var(--font-mono); letter-spacing: 0; tab-size: 2; white-space: pre; overflow: auto; width: 100%; min-width: 0; }
+.wg-edit-box pre { pointer-events: none; color: var(--foreground); background: none; scrollbar-width: none; }
+.wg-edit-box pre::-webkit-scrollbar { display: none; }
+.wg-edit-box textarea { position: relative; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--foreground); resize: vertical; outline: none; min-height: 2.5em; }
+.wg-edit-box textarea::selection { background: color-mix(in srgb, var(--signal) 28%, transparent); -webkit-text-fill-color: transparent; }
+.wg-edit-box.soft pre, .wg-edit-box.soft textarea { white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
+.wg-edit-box.soft textarea { resize: none; }
+.wg-edit-box .er { color: transparent; }
+.wg-edit-box .er u { text-decoration: underline wavy var(--destructive); text-underline-offset: 3px; background: color-mix(in srgb, var(--destructive) 18%, transparent); }
+.vp-doc .wg-edit-box pre { background: none; padding: 8px 10px 22px; }

@@ -16,4 +16,4 @@
 
 <h2>The same report on the command line</h2>
 <p class="sec-sub"><code>php artisan laneshift:shadow:report</code></p>
-@if (!$cli['available'])<p class="err">{{ $cli['output'] }}</p>@else<details class="raw" open><summary>command output</summary><pre>{{ $cli['output'] }}</pre></details>@endif
+@if (!$cli['available'])<p class="err">{{ $cli['output'] }}</p>@else<details class="raw" open><summary>command output</summary><pre data-hl="log">{{ $cli['output'] }}</pre></details>@endif

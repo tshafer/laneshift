@@ -1,0 +1,11 @@
+/* token palette for data-hl blocks (shared/highlight.js): same tk-* names as the docs widgets, colours from the --t-* tokens */
+.tk-c { color: var(--t-c); font-style: italic; }
+.tk-s { color: var(--t-s); }
+.tk-k { color: var(--t-k); }
+.tk-t { color: var(--t-p); }
+.tk-f { color: var(--t-f); }
+.tk-v, .tk-n { color: var(--t-n); }
+.tk-p { color: var(--muted-foreground); }
+.tk-key { color: var(--t-f); }
+.tk-add { color: var(--signal-ink); }
+.tk-del { color: var(--destructive); }

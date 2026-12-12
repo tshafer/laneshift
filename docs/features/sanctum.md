@@ -1,4 +1,4 @@
-# 11. Sanctum token auth
+# Sanctum token auth
 
 <ClientOnly><SanctumTokenLab/></ClientOnly>
 

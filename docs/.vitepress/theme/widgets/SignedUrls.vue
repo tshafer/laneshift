@@ -137,7 +137,7 @@ const fmt = (t: number) => new Date(t * 1000).toISOString().replace('T', ' ').sl
     </div>
     <div style="display:grid;gap:6px">
       <label class="wg-label" for="su-req">incoming request URL (edit it, or tamper)</label>
-      <textarea id="su-req" v-model="request" class="wg-text" rows="3" spellcheck="false" />
+      <CodeEdit id="su-req" v-model="request" lang="query" rows="3" wrap />
       <div class="wg-row">
         <button class="wg-btn sm" @click="tamper.param">change a param</button>
         <button class="wg-btn sm" @click="tamper.path">change the path</button>

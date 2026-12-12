@@ -107,7 +107,7 @@ body { font-feature-settings: 'cv11', 'ss01'; }
 /* prose: 17px / 1.7, dimmer lime chips for inline code, long inline code wraps instead of overflowing */
 .vp-doc p, .vp-doc li { font-size: 17px; line-height: 1.7; }
 .vp-doc li > p { margin: 8px 0; }
-.vp-doc :not(pre) > code { color: color-mix(in srgb, var(--signal-ink) 78%, var(--foreground)); background: color-mix(in srgb, var(--signal) 5%, transparent); border: 1px solid color-mix(in srgb, var(--signal) 11%, transparent); border-radius: 2px; font-size: .84em; padding: 1px 5px; overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+.vp-doc :not(pre) > code { color: color-mix(in srgb, var(--signal-ink) 78%, var(--foreground)); background: color-mix(in srgb, var(--signal) 5%, transparent); border: 1px solid color-mix(in srgb, var(--signal) 11%, transparent); border-radius: 2px; font-size: .84em; padding: 1px 5px; overflow-wrap: break-word; white-space: normal; }
 .vp-doc td, .vp-doc th { font-size: 15px; line-height: 1.6; }
 .vp-doc table { display: table; width: 100%; border: 1px solid var(--border); border-collapse: collapse; }
 .vp-doc th { font: 500 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted-foreground); background: var(--card); }
@@ -209,3 +209,27 @@ body { font-feature-settings: 'cv11', 'ss01'; }
 /* wide tables scroll inside the page instead of stretching it (390px) */
 .VPDoc .container, .VPDoc .content, .VPDoc .content-container, .vp-doc { min-width: 0; max-width: 100%; }
 .vp-doc table { display: block; max-width: 100%; overflow-x: auto; }
+
+/* sidebar text always wraps (any width, including the mobile drawer), and the drawer is never wider than the screen */
+.VPSidebar .link .text, .VPSidebar .text { white-space: normal; overflow-wrap: break-word; min-width: 0; flex: 1 1 0; line-height: 1.35; }
+.VPSidebar a.link { display: flex !important; align-items: center; }
+@media (max-width: 959px) { .VPSidebar { width: min(320px, 88vw) !important; max-width: 88vw; } .VPSidebar .group { width: auto; } }
+
+/* code in tables never breaks mid-token: columns size to it and the table scrolls sideways if it must */
+.vp-doc td code, .vp-doc th code { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; }
+.vp-doc table { display: block; overflow-x: auto; }
+.vp-doc table td, .vp-doc table th { min-width: 0; }
+
+/* inline code: quiet, readable, never a lime chip; it follows the text colour so links and headings keep theirs */
+.vp-doc :not(pre) > code { color: color-mix(in srgb, var(--foreground) 92%, transparent); background: color-mix(in srgb, var(--foreground) 9%, transparent); border: 0; border-radius: 4px; padding: .1em .36em; font-size: .88em; font-weight: 450; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.vp-doc a > code, .vp-doc a:hover > code { color: inherit; }
+.vp-doc h1 > code, .vp-doc h2 > code, .vp-doc h3 > code { font-size: .86em; background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+
+/* the layout max width (1840px) is wider than many screens: VitePress's centring maths goes negative there and squeezes the sidebar to ~130px
+   and slides the content under it. Never let the sidebar be narrower than --vp-sidebar-width. */
+@media (min-width: 960px) {
+  .VPContent.has-sidebar { padding-left: max(var(--vp-sidebar-width), calc((100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width))) !important; }
+}
+@media (min-width: 1440px) {
+  .VPSidebar { width: max(var(--vp-sidebar-width), calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 + var(--vp-sidebar-width) - 32px)) !important; padding-left: max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2)) !important; }
+}

@@ -19,7 +19,7 @@ window.badge = (lane) => `<span class="badge ${esc(lane)}">answered by ${esc(lan
 window.show = function (el, r, extra = '') {
   if (typeof el === 'string') el = document.querySelector(el);
   let pretty = r.body; try { pretty = JSON.stringify(JSON.parse(r.body), null, 2); } catch (_) {}
-  el.innerHTML = `<div class="who">${badge(r.lane)} <span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${r.ms.toFixed(1)} ms</span><span class="mut">round trip</span> ${extra}</div><pre></pre>`;
+  el.innerHTML = `<div class="who">${badge(r.lane)} <span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${r.ms.toFixed(1)} ms</span><span class="mut">round trip</span> ${extra}</div><pre data-hl></pre>`;
   el.querySelector('pre').textContent = pretty.length > 6000 ? pretty.slice(0, 6000) + '\n…' : pretty;
 };
 window.esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -68,7 +68,7 @@ if ('IntersectionObserver' in window) {
   const fmt = (v) => v == null ? '–' : v < 10 ? v.toFixed(1) : v.toFixed(0);
   function paint() {
     const all = load();
-    hist.innerHTML = LANES.map((l) => `<span class="badge ${l}">${l}</span> <span title="last ${(all[l] || []).length} loads: ttfb (server render) ms">${(all[l] || []).map((e) => `${fmt(e.t)}<i class="mut">(${fmt(e.r)})</i>`).join(' ') || '<span class="mut">–</span>'}</span>`).join(' ');
+    hist.innerHTML = LANES.map((l) => `<span class="badge ${l}">${l}</span> <span title="last ${(all[l] || []).length} loads of this page with ${l}: first byte ms (server render ms)">${(all[l] || []).map((e) => `${fmt(e.t)}<i class="mut">(${fmt(e.r)})</i>`).join(' ') || '<span class="mut">–</span>'}</span>`).join(' ');
   }
   addEventListener('load', () => setTimeout(() => {
     const n = performance.getEntriesByType('navigation')[0]; if (!n || !LANES.includes(here)) return paint();
@@ -109,3 +109,30 @@ if ('IntersectionObserver' in window) {
     panel.dataset.ran = '1'; btn.disabled = false;
   };
 })();
+
+// the "?" button explains every number in the status bar
+(function () {
+  const b = document.getElementById('sb-help'), p = document.getElementById('sb-explain'); if (!b || !p) return;
+  b.onclick = () => { const open = p.hidden; p.hidden = !open; b.setAttribute('aria-expanded', open); };
+})();
+
+// Add to cart without leaving the page: bump the header's Cart (n) link and toast, so the change is noticed (all three lanes load this).
+document.addEventListener('submit', async (e) => {
+  const f = e.target;
+  if (!(f instanceof HTMLFormElement) || !/\/cart\/add$/.test(f.getAttribute('action') || '')) return;
+  const link = document.querySelector('.lsh-tools a.logout[href$="/cart"]');
+  if (!link || !window.fetch) return;
+  e.preventDefault();
+  try {
+    const r = await fetch(f.action, { method: 'POST', body: new URLSearchParams(new FormData(f)), credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    if (!r.ok) throw new Error(r.status);
+  } catch (_) { f.submit(); return; }
+  const n = (parseInt((link.textContent.match(/\((\d+)\)/) || [])[1], 10) || 0) + 1;
+  link.textContent = `Cart (${n})`;
+  link.classList.remove('cart-bump'); void link.offsetWidth; link.classList.add('cart-bump');
+  const name = f.closest('article,li,.card,div')?.querySelector('h2,h3,a')?.textContent?.trim();
+  let t = document.getElementById('cart-toast');
+  if (!t) { t = document.createElement('div'); t.id = 'cart-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.innerHTML = `<b>Added to cart</b>${name ? ' · ' + name.replace(/</g, '&lt;') : ''} <a href="${link.getAttribute('href')}">View cart (${n})</a>`;
+  t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500);
+});

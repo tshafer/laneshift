@@ -1,4 +1,4 @@
-# 9. Shadow requests
+# Shadow requests
 
 <ClientOnly><ShadowDiffLab/></ClientOnly>
 

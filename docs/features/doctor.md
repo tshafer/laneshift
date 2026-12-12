@@ -1,4 +1,4 @@
-# 10. Doctor
+# Doctor
 
 <ClientOnly><DoctorLab/></ClientOnly>
 

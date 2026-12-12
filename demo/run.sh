@@ -28,6 +28,7 @@ redis-cli -p "$REDIS_PORT" ping >/dev/null || { echo "could not start redis on $
 say "Laravel app"
 [ -f .env ] || cp .env.example .env
 composer install --no-interaction --quiet
+php artisan package:discover --quiet   # a stale bootstrap/cache/packages.php silently drops new packages (Inertia, Livewire)
 grep -q '^APP_KEY=.\+' .env || php artisan key:generate --quiet
 touch database/database.sqlite
 php artisan migrate --force --quiet

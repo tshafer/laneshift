@@ -1,4 +1,4 @@
-# 7. Queue bridge
+# Queue bridge
 
 <ClientOnly><QueueBridgeFlow/></ClientOnly>
 
