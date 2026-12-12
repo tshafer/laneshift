@@ -39,7 +39,16 @@ func (u Upload) FromMultipart(ctx context.Context, r *http.Request, field string
 	if mem <= 0 {
 		mem = 32 << 20
 	}
+	if u.MaxSize > 0 {
+		// Cap the body before parsing, or an oversize upload is fully buffered/spooled to disk before the
+		// size check below can reject it. The slack covers multipart framing and the other form fields.
+		r.Body = http.MaxBytesReader(nil, r.Body, u.MaxSize+1<<20)
+	}
 	if err := r.ParseMultipartForm(mem); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			return "", ErrTooLarge
+		}
 		return "", err
 	}
 	if r.MultipartForm != nil {

@@ -491,3 +491,16 @@ func TestUploadIgnoresClientContentType(t *testing.T) {
 		t.Errorf("allowlist (case-insensitive): %v", err)
 	}
 }
+
+// An oversize body is cut off while being read, not after it was fully parsed.
+func TestUploadMaxSizeCapsBody(t *testing.T) {
+	st := NewStorage(localCfg(t, "base64:"+strings.Repeat("QUFB", 11)+"QQ=="))
+	d, _ := st.Disk("pub")
+	r := multipartReq(t, "f", "big.bin", "application/octet-stream", make([]byte, 5<<20))
+	if _, err := (Upload{Disk: d, MaxSize: 1 << 20}).FromMultipart(context.Background(), r, "f"); err != ErrTooLarge {
+		t.Errorf("got %v, want ErrTooLarge", err)
+	}
+	if l, _ := d.List(context.Background(), ""); len(l) != 0 {
+		t.Errorf("nothing should be stored: %v", l)
+	}
+}
