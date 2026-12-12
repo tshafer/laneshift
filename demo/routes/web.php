@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\Round3Controller;
+use App\Http\Controllers\Round3GoController;
 use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +47,21 @@ Route::prefix('demo')->group(function () {
     Route::post('/edge/limiter/hit', [DemoController::class, 'edgeLimiterHit']);
     Route::post('/edge/limiter/clear', [DemoController::class, 'edgeLimiterClear']);
     Route::get('/bench', [DemoController::class, 'bench'])->name('demo.bench');
+    Route::get('/signed', [DemoController::class, 'signed'])->name('demo.signed');
+    Route::get('/crypt', [DemoController::class, 'crypt'])->name('demo.crypt');
+    Route::get('/validation', [DemoController::class, 'validation'])->name('demo.validation');
+    Route::get('/resources', [DemoController::class, 'resources'])->name('demo.resources');
+
+    // Laravel's side of features 24-27: the Go lane serves the same operations under /lane/go/...
+    Route::prefix('r3')->group(function () {
+        Route::get('/signed/make', [Round3GoController::class, 'signedMake']);
+        Route::get('/signed/dl/{id}', [Round3GoController::class, 'signedDownload'])->name('r3.signed.dl')->middleware('signed');
+        Route::post('/crypt', [Round3GoController::class, 'crypt']);
+        Route::post('/crypt/decrypt', [Round3GoController::class, 'decrypt']);
+        Route::post('/hash', [Round3GoController::class, 'hash']);
+        Route::post('/hash/check', [Round3GoController::class, 'hashCheck']);
+        Route::post('/validate', [Round3GoController::class, 'validate']);
+    });
 });
 
 // Round 3 (PHP side): canary, response cache with tag invalidation, live console

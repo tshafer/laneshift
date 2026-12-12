@@ -13,20 +13,20 @@ import (
 	"strings"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
-// round3 serves the demos of features 24-27: signed URLs, Crypt + Hash, validation, resources and
+// round3a serves the demos of features 24-27: signed URLs, Crypt + Hash, validation, resources and
 // pagination. Every reply carries X-Served-By: go and `"lane":"go"`. PHP has matching
 // endpoints under /demo/r3/... (Round3GoController), so the pages can cross-check both ways.
-type round3 struct {
+type round3a struct {
 	*app
 	signed *laneshift.Signed
 	crypt  *laneshift.Crypt
 	hash   *laneshift.Hash
 }
 
-func newRound3(a *app, cfg *laneshift.Config) (*round3, error) {
+func newRound3a(a *app, cfg *laneshift.Config) (*round3a, error) {
 	s, err := laneshift.NewSignedFromConfig(cfg)
 	if err != nil {
 		return nil, err
@@ -41,7 +41,7 @@ func newRound3(a *app, cfg *laneshift.Config) (*round3, error) {
 	if h.Cost > 12 {
 		h.Cost = 12
 	}
-	return &round3{app: a, signed: s, crypt: c, hash: h}, nil
+	return &round3a{app: a, signed: s, crypt: c, hash: h}, nil
 }
 
 // demoCryptKey is HMAC-SHA256(APP_KEY, "laneshift-demo-crypt"), in APP_KEY's base64: form.
@@ -55,7 +55,7 @@ func demoCryptKey(appKey string) string {
 	return "base64:" + base64.StdEncoding.EncodeToString(m.Sum(nil))
 }
 
-func (r *round3) routes(mux *http.ServeMux) {
+func (r *round3a) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /lane/go/signed/make", r.signedMake)
 	mux.Handle("GET /lane/go/signed/dl/{id}", r.signed.Middleware()(http.HandlerFunc(r.signedDownload)))
 	mux.HandleFunc("POST /lane/go/crypt", r.cryptEncrypt)
@@ -77,7 +77,7 @@ func readJSON(r *http.Request, v any) bool {
 
 // signedMake signs a link to the download route of `target` (php or go) for id, optionally
 // expiring after ttl seconds. Go can sign for PHP and PHP for Go: same key, same algorithm.
-func (r *round3) signedMake(w http.ResponseWriter, req *http.Request) {
+func (r *round3a) signedMake(w http.ResponseWriter, req *http.Request) {
 	q := req.URL.Query()
 	target := q.Get("target")
 	if target != "php" && target != "go" {
@@ -103,7 +103,7 @@ func (r *round3) signedMake(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, out)
 }
 
-func (r *round3) signedDownload(w http.ResponseWriter, req *http.Request) {
+func (r *round3a) signedDownload(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, map[string]any{"lane": "go", "ok": true, "id": req.PathValue("id"), "message": "signature valid"})
 }
 
@@ -118,7 +118,7 @@ func RequestBase(r *http.Request) string {
 	return u
 }
 
-func (r *round3) cryptEncrypt(w http.ResponseWriter, req *http.Request) {
+func (r *round3a) cryptEncrypt(w http.ResponseWriter, req *http.Request) {
 	var in struct {
 		Value string `json:"value"`
 	}
@@ -134,7 +134,7 @@ func (r *round3) cryptEncrypt(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, map[string]any{"lane": "go", "cipher": r.crypt.Cipher, "payload": p})
 }
 
-func (r *round3) cryptDecrypt(w http.ResponseWriter, req *http.Request) {
+func (r *round3a) cryptDecrypt(w http.ResponseWriter, req *http.Request) {
 	var in struct {
 		Payload string `json:"payload"`
 	}
@@ -150,7 +150,7 @@ func (r *round3) cryptDecrypt(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, map[string]any{"lane": "go", "value": v})
 }
 
-func (r *round3) hashMake(w http.ResponseWriter, req *http.Request) {
+func (r *round3a) hashMake(w http.ResponseWriter, req *http.Request) {
 	var in struct {
 		Plain string `json:"plain"`
 	}
@@ -166,7 +166,7 @@ func (r *round3) hashMake(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, map[string]any{"lane": "go", "hash": h, "needs_rehash": r.hash.NeedsRehash(h)})
 }
 
-func (r *round3) hashCheck(w http.ResponseWriter, req *http.Request) {
+func (r *round3a) hashCheck(w http.ResponseWriter, req *http.Request) {
 	var in struct {
 		Plain string `json:"plain"`
 		Hash  string `json:"hash"`
@@ -188,7 +188,7 @@ var demoRules = []laneshift.FieldRule{
 	{Field: "tags.*", Rules: "string|alpha_dash|max:12"},
 }
 
-func (r *round3) validate(w http.ResponseWriter, req *http.Request) {
+func (r *round3a) validate(w http.ResponseWriter, req *http.Request) {
 	var in any
 	dec := json.NewDecoder(http.MaxBytesReader(w, req.Body, 1<<20))
 	dec.UseNumber()
@@ -207,7 +207,7 @@ func (r *round3) validate(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, map[string]any{"lane": "go", "validated": out})
 }
 
-func (r *round3) countProducts(ctx context.Context) (int, error) {
+func (r *round3a) countProducts(ctx context.Context) (int, error) {
 	var n int
 	return n, r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM products`).Scan(&n)
 }
@@ -220,7 +220,7 @@ type productRow struct {
 	Stock int64  `json:"stock"`
 }
 
-func (r *round3) rows(ctx context.Context, where string, args ...any) ([]productRow, error) {
+func (r *round3a) rows(ctx context.Context, where string, args ...any) ([]productRow, error) {
 	ps, err := r.app.products(ctx, where, args...)
 	if err != nil {
 		return nil, err
@@ -234,7 +234,7 @@ func (r *round3) rows(ctx context.Context, where string, args ...any) ([]product
 
 // resources paginates the product table three ways (kind=length|simple|cursor) the way
 // Resource::collection(Product::paginate()) / simplePaginate / cursorPaginate answer in Laravel.
-func (r *round3) resources(w http.ResponseWriter, req *http.Request) {
+func (r *round3a) resources(w http.ResponseWriter, req *http.Request) {
 	q := req.URL.Query()
 	perPage, _ := strconv.Atoi(q.Get("per_page"))
 	if perPage < 1 || perPage > 50 {
