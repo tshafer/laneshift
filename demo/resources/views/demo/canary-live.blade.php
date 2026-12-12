@@ -7,7 +7,7 @@
 @unless ($canary)<p class="err">No canary route in <code>config/laneshift.php</code>.</p>@endunless
 
 <x-steps>
-<li><b>Choose the slice</b>Drag the slider and press Apply. PHP writes the number to Redis; the proxy sees it within 2 seconds.</li>
+<li><b>Choose the slice</b>Drag the slider and press Apply. Your lane writes the number to Redis; the proxy sees it within 2 seconds.</li>
 <li><b>Send 40 visitors</b>Each request is one dot that lands in the lane that answered it.</li>
 <li><b>Break the canary</b>Make the canary lane answer 500, send again, and watch the slice slide back to 0.</li>
 </x-steps>
@@ -19,7 +19,7 @@
 <h2>Choose the slice</h2>
 <p class="sec-sub">The bar shows what share of visitors goes to each lane right now.</p>
 <div id="pb-split" data-pct="{{ $canary['percent'] ?? 20 }}"></div>
-<div class="row"><input id="pct" type="range" min="0" max="100" value="{{ $canary['percent'] ?? 20 }}" style="flex:1;min-width:160px" aria-label="Canary percent"><span id="pctv" class="badge">{{ $canary['percent'] ?? 20 }}%</span><button id="apply">Apply (PHP writes Redis)</button></div>
+<div class="row"><input id="pct" type="range" min="0" max="100" value="{{ $canary['percent'] ?? 20 }}" style="flex:1;min-width:160px" aria-label="Canary percent"><span id="pctv" class="badge">{{ $canary['percent'] ?? 20 }}%</span><button id="apply">Apply (your lane writes Redis)</button></div>
 <div class="mut" id="state">…</div>
 
 <h2>Send 40 visitors</h2>
@@ -64,10 +64,12 @@ $('cl').onchange=()=>{CL=$('cl').value;history.replaceState(null,'','?lane='+CL)
 const paint=()=>{const t=(c.php+c.can)||1;$('nrust').textContent=c.php;$('ngo').textContent=c.can;$('nerr').textContent=c.err;
   $('brust').style.width=100*c.php/t+'%';$('bgo').style.width=100*c.can/t+'%';};
 $('pct').oninput=()=>$('pctv').textContent=$('pct').value+'%';
-async function state(){const j=await (await fetch('/demo/canary-live/state?lane='+CL)).json(), s=j.state;
+const HERE=$('sb-lane').textContent.trim();
+async function state(){const j=await (await fetch(`/lane/${HERE}/canary/state?path=${encodeURIComponent(PATH())}`,{cache:'no-store'})).json();
+  const s=j.live&&j.live.percent!==null?j.live:null;
   $('state').innerHTML=s?`Redis <code>${j.key.slice(-40)}</code>: percent <b>${s.percent}</b>${s.rolled_back_at?` · <span style="color:var(--bad)">rolled back ${new Date(s.rolled_back_at*1000).toLocaleTimeString()}: ${s.reason||''}</span>`:''}`:'No Redis state yet: the proxy uses the config value.';
   if(s&&s.rolled_back_at){$('toast').hidden=false;$('toasttext').textContent=s.reason||'';$('pct').value=s.percent;$('pctv').textContent=s.percent+'%';}else $('toast').hidden=true;}
-$('apply').onclick=async()=>{await fetch('/demo/canary-live/percent',{method:'POST',headers:H,body:JSON.stringify({percent:+$('pct').value,lane:CL})});
+$('apply').onclick=async()=>{await fetch(`/lane/${HERE}/canary/set`,{method:'POST',headers:H,body:JSON.stringify({path:PATH(),percent:+$('pct').value})});
   $('msg').textContent='percent written; the proxy reads it within 2 s';state();};
 $('send').onclick=async()=>{$('send').disabled=true;
   for(let i=0;i<40;i++){const r=await fetch(PATH()+'?i='+i,{cache:'no-store'});

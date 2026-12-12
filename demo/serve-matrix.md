@@ -26,6 +26,12 @@ whatever the visitor picked; the header badge says why.
 | `/demo/broadcast` | yes | yes | yes | static shell, JS calls /lane/*; the WebSocket receiver is rust or go (php has none) |
 | `/demo/sanctum` | yes | yes | yes | static shell, JS calls /lane/*/tokens |
 | `/demo/console` | yes | yes | yes | static shell |
+| `/demo/doctor` | yes | yes | yes | static shell; the artisan output is a PHP-pinned fragment (/demo/doctor/data) |
+| `/demo/ops` | yes | yes | yes | static shell; maintenance and flags use /lane/*, suggest and compose are a PHP-pinned fragment (/demo/ops/data) |
+| `/demo/routes` | yes | yes | yes | static shell (route table from config), lane health from /lane/*/info; proxy rules are a PHP-pinned fragment (/demo/routes/data) |
+| `/demo/bench` | yes | yes | yes | static shell; every lane serves docs/bench/results.json per request (/demo/bench/results.json) |
+| `/demo/canary` | yes | yes | yes | static shell (route from config), state read and written by /lane/*/canary/* |
+| `/demo/canary-live` | yes | yes | yes | static shell, state read and written by /lane/*/canary/* |
 | `/demo/contracts` | yes | yes | yes | static shell; lanes serve /demo/contracts/data from PHP output captured at export time |
 | `/demo/livewire` | yes | yes | yes | static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update |
 
@@ -70,9 +76,9 @@ whatever the visitor picked; the header badge says why.
 |---|---|---|---|---|---|
 | `/lane/php/*` | any | yes | no | no | it IS the PHP lane API the session/cache pages compare against |
 | `/lane/boot` | GET | yes | no | no | creates the Laravel session and CSRF token a lane cannot mint |
-| `/demo/doctor` | GET | yes | no | no | needs artisan: runs `php artisan laneshift:doctor` |
-| `/demo/ops*` | any | yes | no | no | needs artisan: `down`/`up`, `laneshift:suggest`, `laneshift:compose` |
-| `/demo/routes` | GET | yes | no | no | needs artisan: `laneshift:proxy` snippets, health fan-out |
+| `/demo/doctor/data` | GET | yes | no | no | needs artisan: runs `php artisan laneshift:doctor` |
+| `/demo/ops/*` | any | yes | no | no | needs artisan (`laneshift:suggest`, `laneshift:compose`) or PHP `Laneshift\Flags` (flag writes from the rust lane, forget) |
+| `/demo/routes/data` | GET | yes | no | no | needs artisan: `laneshift:proxy` snippets |
 | `/demo/shadow/data` | GET | yes | no | no | needs artisan: `laneshift:shadow:report` |
 | `/demo/contracts/matrix` | POST | yes | no | no | needs artisan: the PHP contract tester (`laneshift:contracts:test`) drives all three lanes |
 | `/demo/contracts/break` | POST | yes | no | no | needs artisan: the PHP differ (`laneshift:contracts:diff`) |
@@ -80,10 +86,9 @@ whatever the visitor picked; the header badge says why.
 | `/demo/livewire/counter` | GET | yes | no | no | Livewire renders the component and signs its state for this origin |
 | `/demo/events` | GET | yes | no | no | Eloquent LaneEvent list (JSON) |
 | `/demo/edge/*` | any | yes | no | no | access-log reader and PHP RateLimiter |
-| `/demo/canary*` | any | yes | no | no | Laneshift\Canary (PHP package) and live Redis state |
+| `/demo/canary-live/state` | GET | yes | no | no | PHP copy of the canary state; the pages use /lane/*/canary/state |
 | `/demo/rcache/*` | any | yes | no | no | tag invalidation through Laneshift\Cache (PHP package) |
 | `/demo/console/*` | any | yes | no | no | runs `php artisan laneshift:top` |
-| `/demo/bench` | GET | yes | no | no | reads docs/bench/results.json at request time (an exported copy could go stale) |
 | `/demo/*-rust` | GET | yes | no | no | redirects from the old page names; the lanes export pages, not redirects |
 | `/demo/rust-*` | GET | yes | no | no | redirects from the old page names, and the PHP file route /demo/rust-storage/file/* |
 | `/storage/*` | GET | yes | no | no | Laravel public disk |

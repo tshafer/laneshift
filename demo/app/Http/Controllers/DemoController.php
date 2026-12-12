@@ -61,22 +61,17 @@ class DemoController extends Controller
 
     public function routes()
     {
-        $health = [];
-        foreach (config('laneshift.lanes') as $name => $lane) {
-            try {
-                $r = Http::timeout(2)->get($lane['url'].'/__laneshift/health');
-                $health[$name] = ['ok' => $r->ok(), 'body' => $r->json(), 'url' => $lane['url']];
-            } catch (\Throwable $e) {
-                $health[$name] = ['ok' => false, 'body' => ['error' => $e->getMessage()], 'url' => $lane['url']];
-            }
-        }
-        $proxyConfig = storage_path('laneshift/config.json');
+        return view('demo.routes', ['routes' => config('laneshift.routes')]);
+    }
 
-        return view('demo.routes', [
-            'routes' => config('laneshift.routes'),
-            'health' => $health,
-            'exported' => File::exists($proxyConfig) ? File::get($proxyConfig) : null,
+    /** PHP-pinned fragment of the route map page: artisan output and the file the lanes read. */
+    public function routesData()
+    {
+        $exported = storage_path('laneshift/config.json');
+
+        return view('demo.partials.routes-data', [
             'snippets' => $this->artisan('laneshift:proxy'),
+            'exported' => File::exists($exported) ? File::get($exported) : null,
         ]);
     }
 
@@ -139,13 +134,17 @@ class DemoController extends Controller
         ]);
     }
 
-    public function ops(\Laneshift\Flags $flags)
+    public function ops()
+    {
+        return view('demo.ops');
+    }
+
+    /** PHP-pinned fragment of the ops page: the two sections only artisan can produce. */
+    public function opsData()
     {
         $suggest = $this->artisan('laneshift:suggest --json');
 
-        return view('demo.ops', [
-            'down' => \Laneshift\Maintenance::payload(),
-            'flags' => $flags->all(),
+        return view('demo.partials.ops-data', [
             'suggest' => $suggest['available'] ? array_values(array_filter(json_decode($suggest['output'], true) ?? [], fn ($r) => isset($r['score']))) : [], // pinned routes (Livewire) have no score
             'suggest_raw' => $suggest,
             'compose' => $this->artisan('laneshift:compose --stdout'),
@@ -175,7 +174,12 @@ class DemoController extends Controller
 
     public function doctor()
     {
-        return view('demo.doctor', ['cli' => $this->artisan('laneshift:doctor')]);
+        return view('demo.doctor');
+    }
+
+    public function doctorData()
+    {
+        return view('demo.partials.doctor-data', ['cli' => $this->artisan('laneshift:doctor')]);
     }
 
     public function events(Request $request)
@@ -277,9 +281,15 @@ class DemoController extends Controller
 
     public function bench()
     {
-        $path = realpath(base_path('../docs/bench/results.json')) ?: base_path('../docs/bench/results.json');
-        $data = File::exists($path) ? json_decode(File::get($path), true) : null;
+        return view('demo.bench');
+    }
 
-        return view('demo.bench', ['data' => is_array($data) ? $data : null, 'path' => $path, 'error' => File::exists($path) && ! is_array($data) ? json_last_error_msg() : null]);
+    /** The harness output, read per request; the Rust and Go lanes serve the same file (demo:export-pages manifest). */
+    public function benchResults()
+    {
+        $path = base_path('../docs/bench/results.json');
+        abort_unless(File::exists($path), 404);
+
+        return response()->file($path, ['Content-Type' => 'application/json']);
     }
 }

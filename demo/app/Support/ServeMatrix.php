@@ -32,6 +32,12 @@ class ServeMatrix
         '/demo/broadcast' => ['view demo.broadcast', 'static shell, JS calls /lane/*; the WebSocket receiver is rust or go (php has none)'],
         '/demo/sanctum' => ['view demo.sanctum', 'static shell, JS calls /lane/*/tokens'],
         '/demo/console' => ['Round3Controller@console', 'static shell'],
+        '/demo/doctor' => ['DemoController@doctor', 'static shell; the artisan output is a PHP-pinned fragment (/demo/doctor/data)'],
+        '/demo/ops' => ['DemoController@ops', 'static shell; maintenance and flags use /lane/*, suggest and compose are a PHP-pinned fragment (/demo/ops/data)'],
+        '/demo/routes' => ['DemoController@routes', 'static shell (route table from config), lane health from /lane/*/info; proxy rules are a PHP-pinned fragment (/demo/routes/data)'],
+        '/demo/bench' => ['DemoController@bench', 'static shell; every lane serves docs/bench/results.json per request (/demo/bench/results.json)'],
+        '/demo/canary' => ['Round3Controller@canary', 'static shell (route from config), state read and written by /lane/*/canary/*'],
+        '/demo/canary-live' => ['ProxyDemoController@canary', 'static shell, state read and written by /lane/*/canary/*'],
         '/demo/contracts' => ['ContractsDemoController@index', 'static shell; lanes serve /demo/contracts/data from PHP output captured at export time'],
         '/demo/livewire' => ['routes/livewire.php', 'static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update'],
     ];
@@ -54,9 +60,9 @@ class ServeMatrix
     public const PINNED = [
         ['/lane/php/*', 'any', 'it IS the PHP lane API the session/cache pages compare against'],
         ['/lane/boot', 'GET', 'creates the Laravel session and CSRF token a lane cannot mint'],
-        ['/demo/doctor', 'GET', 'needs artisan: runs `php artisan laneshift:doctor`'],
-        ['/demo/ops*', 'any', 'needs artisan: `down`/`up`, `laneshift:suggest`, `laneshift:compose`'],
-        ['/demo/routes', 'GET', 'needs artisan: `laneshift:proxy` snippets, health fan-out'],
+        ['/demo/doctor/data', 'GET', 'needs artisan: runs `php artisan laneshift:doctor`'],
+        ['/demo/ops/*', 'any', 'needs artisan (`laneshift:suggest`, `laneshift:compose`) or PHP `Laneshift\\Flags` (flag writes from the rust lane, forget)'],
+        ['/demo/routes/data', 'GET', 'needs artisan: `laneshift:proxy` snippets'],
         ['/demo/shadow/data', 'GET', 'needs artisan: `laneshift:shadow:report`'],
         ['/demo/contracts/matrix', 'POST', 'needs artisan: the PHP contract tester (`laneshift:contracts:test`) drives all three lanes'],
         ['/demo/contracts/break', 'POST', 'needs artisan: the PHP differ (`laneshift:contracts:diff`)'],
@@ -64,10 +70,9 @@ class ServeMatrix
         ['/demo/livewire/counter', 'GET', 'Livewire renders the component and signs its state for this origin'],
         ['/demo/events', 'GET', 'Eloquent LaneEvent list (JSON)'],
         ['/demo/edge/*', 'any', 'access-log reader and PHP RateLimiter'],
-        ['/demo/canary*', 'any', 'Laneshift\Canary (PHP package) and live Redis state'],
+        ['/demo/canary-live/state', 'GET', 'PHP copy of the canary state; the pages use /lane/*/canary/state'],
         ['/demo/rcache/*', 'any', 'tag invalidation through Laneshift\Cache (PHP package)'],
         ['/demo/console/*', 'any', 'runs `php artisan laneshift:top`'],
-        ['/demo/bench', 'GET', 'reads docs/bench/results.json at request time (an exported copy could go stale)'],
         ['/demo/*-rust', 'GET', 'redirects from the old page names; the lanes export pages, not redirects'],
         ['/demo/rust-*', 'GET', 'redirects from the old page names, and the PHP file route /demo/rust-storage/file/*'],
         ['/storage/*', 'GET', 'Laravel public disk'],
@@ -82,7 +87,7 @@ class ServeMatrix
     /** Paths the cross-lane test fetches (GET, HTML) under every fallback setting. */
     public static function testPaths(): array
     {
-        return array_merge(array_keys(self::PAGES), ['/demo/doctor', '/demo/routes', '/demo/ops', '/demo/bench', '/demo/canary', '/shop', '/cart', '/login', '/', '/demo/demo.css', '/demo/demo.js', '/docs/']);
+        return array_merge(array_keys(self::PAGES), ['/demo/doctor/data', '/demo/routes/data', '/demo/ops/data', '/demo/bench/results.json', '/shop', '/cart', '/login', '/', '/demo/demo.css', '/demo/demo.js', '/docs/']);
     }
 
     /** Lanes that implement the exported pages and the native shop. A new runtime joins here once it does. */

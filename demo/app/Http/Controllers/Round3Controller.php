@@ -20,10 +20,10 @@ class Round3Controller extends Controller
 
     public function canary(RouteMap $map, Request $request)
     {
-        $c = new Canary($map);
-        $route = $this->canaryRoute($c, $request);
+        // exported shell: both canary routes go in, the page's script picks one from ?lane=
+        $routes = collect((new Canary($map))->routes())->filter(fn ($r) => str_starts_with($r['path'], '/demo/canary-live/'))->keyBy(fn ($r) => $r['canary']['lane']);
 
-        return view('demo.canary', ['route' => $route, 'lane' => $route['canary']['lane'] ?? 'go', 'state' => $route ? $this->state($c, $route) : null]);
+        return view('demo.canary', ['route' => $routes['go'] ?? null, 'routes' => $routes->map(fn ($r) => ['path' => $r['path'], 'percent' => $r['canary']['percent']])]);
     }
 
     public function canaryAct(Request $request, RouteMap $map, string $action)

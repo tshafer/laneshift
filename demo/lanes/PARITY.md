@@ -125,6 +125,25 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 ## Known shape differences (not PHP's)
 - Rust `/s3/presign` needs a `path` query (400 without) and Go `/storage/s3` answered 500 in this stack; PHP answers 200 with both lanes' keys.
 
+# Ops pages on all three lanes (ws21-pages-ops)
+
+`/demo/{doctor,ops,routes,bench,canary,canary-live}` are exported shells (ServeMatrix::PAGES), so Rust and Go serve them; their
+scripts call `/lane/<the lane that served the page>/...`.
+
+| endpoint | php | rust | go |
+|---|---|---|---|
+| `GET /lane/<l>/canary/state?path=` | new | new | new |
+| `POST /lane/<l>/canary/{set,promote,rollback}` `{path,percent}` + `X-Laneshift-Demo: 1` | new | new | new |
+| `GET /lane/<l>/features`, `maintenance`; `POST maintenance/{down,up}` | existing | existing | existing |
+| `POST /lane/<l>/features` | existing | no (crate flags are read-only) | existing |
+| `GET /demo/bench/results.json` (read per request) | new | export manifest | export manifest |
+
+Same body from all three for canary state (`lane` aside). Timestamps are unix seconds whether PHP or the proxy wrote them.
+
+Still PHP, as pinned fragments the pages name on screen: `/demo/doctor/data` (`laneshift:doctor`), `/demo/ops/data`
+(`laneshift:suggest`, `laneshift:compose`), `/demo/routes/data` (`laneshift:proxy`), and from the Rust lane also flag writes
+(`/demo/ops/flags`). "Forget a flag" is PHP from every lane.
+
 ## Docs widget endpoints
 
 `POST /lane/{php,rust,go}/widgets/inertia` (runs the posted request through that lane's Inertia engine, writes nothing) and

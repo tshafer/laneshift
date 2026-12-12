@@ -39,7 +39,7 @@ class ServeAllParityTest extends TestCase
             ->map(fn ($f) => '/docs/'.preg_replace('#(^|/)index$#', '$1', Str::beforeLast($f->getRelativePathname(), '.html')));
         $this->assertGreaterThan(10, $docs->count(), 'docs are not built');
 
-        return $menu->merge(array_keys(ServeMatrix::PAGES))->merge(['/', '/site/', '/docs', '/login', '/shop', '/shop?q=a&page=2', '/cart'])
+        return $menu->merge(array_keys(ServeMatrix::PAGES))->merge(['/', '/site/', '/docs', '/login', '/shop', '/shop?q=a&page=2', '/cart', '/demo/bench/results.json'])
             ->merge($docs)->merge(['/shared/header.js', '/shared/lane-switch.js', '/shared/select.js', '/checkout', '/order/1'])->unique()->values()->all();
     }
 

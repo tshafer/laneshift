@@ -75,6 +75,7 @@ Artisan::command('demo:export-pages', function () {
         ['exact' => '/favicon.ico', 'file' => public_path('favicon.ico')],
         ['exact' => '/robots.txt', 'file' => public_path('robots.txt')],
         ['prefix' => '/assets/', 'dir' => "$site/assets"],
+        ['exact' => '/demo/bench/results.json', 'file' => "$root/docs/bench/results.json"],
         ['prefix' => '/shared/', 'dir' => "$site/shared"],
         ['prefix' => '/art/', 'dir' => "$site/art"],
         ['prefix' => '/build/', 'dir' => public_path('build')],
