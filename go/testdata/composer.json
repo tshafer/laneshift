@@ -1,0 +1,16 @@
+{
+  "name": "laneshift/go-test-fixtures",
+  "description": "Real Laravel components used by the Go cross-language tests (composer install in this dir).",
+  "require": {
+    "illuminate/cache": "^11.0 || ^12.0 || ^13.0",
+    "illuminate/cookie": "^11.0 || ^12.0 || ^13.0",
+    "illuminate/database": "^11.0 || ^12.0 || ^13.0",
+    "illuminate/encryption": "^11.0 || ^12.0 || ^13.0",
+    "illuminate/queue": "^11.0 || ^12.0 || ^13.0",
+    "illuminate/redis": "^11.0 || ^12.0 || ^13.0",
+    "illuminate/session": "^11.0 || ^12.0 || ^13.0",
+    "illuminate/support": "^11.0 || ^12.0 || ^13.0",
+    "predis/predis": "^2.0 || ^3.0"
+  },
+  "config": { "sort-packages": true }
+}

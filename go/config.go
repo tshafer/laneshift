@@ -1,0 +1,267 @@
+// Package laneshift is the Go lane helper for laneshift: it lets a Go HTTP
+// service sit behind a Laravel app on one domain and share its sessions,
+// auth, CSRF, cache, locks and queues. See ARCHITECTURE.md at the repo root.
+package laneshift
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// DefaultConfigPath is where `laneshift:export-config` writes the route map.
+const DefaultConfigPath = "storage/laneshift/config.json"
+
+// Lane is one backend lane (rust or go).
+type Lane struct {
+	URL string `json:"url"`
+}
+
+// Route maps a path glob to a lane. First match wins; PHP is the fallback.
+type Route struct {
+	Path    string   `json:"path"`
+	Lane    string   `json:"lane"`
+	Methods []string `json:"methods,omitempty"`
+	Shadow  bool     `json:"shadow,omitempty"`
+}
+
+// Shadow is the shadow-request sampling config.
+type Shadow struct {
+	Sample float64 `json:"sample"`
+	Report string  `json:"report"`
+}
+
+// Config is the exported route map plus optional runtime sections. The route
+// map part has exactly the shape of config/laneshift.php; the optional
+// "app", "redis", "session", "cache" and "queue" sections let a lane run
+// without any environment variables, and each field falls back to the same
+// environment variable Laravel reads.
+type Config struct {
+	Lanes  map[string]Lane `json:"lanes"`
+	Routes []Route         `json:"routes"`
+	Shadow Shadow          `json:"shadow"`
+
+	App     AppConfig     `json:"app"`
+	Redis   RedisConfig   `json:"redis"`
+	Session SessionConfig `json:"session"`
+	Cache   CacheConfig   `json:"cache"`
+	Queue   QueueConfig   `json:"queue"`
+}
+
+// AppConfig carries the encryption keys.
+type AppConfig struct {
+	Key          string   `json:"key"`           // APP_KEY (base64: prefix ok)
+	PreviousKeys []string `json:"previous_keys"` // APP_PREVIOUS_KEYS (comma separated in env)
+	Name         string   `json:"name"`          // APP_NAME, used for default cookie/prefix names
+}
+
+// RedisConfig describes the Redis connection.
+type RedisConfig struct {
+	URL      string `json:"url"` // REDIS_URL, or built from host/port/password/db
+	Host     string `json:"host"`
+	Port     string `json:"port"`
+	Password string `json:"password"`
+	DB       int    `json:"db"`
+	// Prefix is Laravel's database.redis.options.prefix (e.g. "myapp-database-"),
+	// prepended to queue keys. Cache and session keys use cache.prefix instead.
+	Prefix string `json:"prefix"`
+}
+
+// SessionConfig describes the Laravel session store.
+type SessionConfig struct {
+	Driver        string `json:"driver"`        // SESSION_DRIVER: redis | database
+	Cookie        string `json:"cookie"`        // SESSION_COOKIE
+	Table         string `json:"table"`         // sessions
+	Serialization string `json:"serialization"` // php | json
+	Guard         string `json:"guard"`         // auth guard name, default web
+	Lifetime      int    `json:"lifetime"`      // minutes; SESSION_LIFETIME, default 120 (database driver expiry)
+}
+
+// CacheConfig describes cache key naming.
+type CacheConfig struct {
+	Prefix string `json:"prefix"` // CACHE_PREFIX; default slug(APP_NAME)-cache-
+}
+
+// QueueConfig describes the Laravel queue bridge.
+type QueueConfig struct {
+	Connection  string `json:"connection"`   // recorded in failed_jobs.connection
+	FailedTable string `json:"failed_table"` // failed_jobs
+}
+
+var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slug(s, sep string) string {
+	s = strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(s), sep), sep)
+	return s
+}
+
+// LoadConfig reads and validates a config.json. An empty path uses
+// $LANESHIFT_CONFIG or storage/laneshift/config.json.
+func LoadConfig(p string) (*Config, error) {
+	if p == "" {
+		p = os.Getenv("LANESHIFT_CONFIG")
+	}
+	if p == "" {
+		p = DefaultConfigPath
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return nil, fmt.Errorf("laneshift: read config: %w", err)
+	}
+	return ParseConfig(raw)
+}
+
+// ParseConfig parses config JSON, applies env/default fallbacks and validates.
+func ParseConfig(raw []byte) (*Config, error) {
+	var c Config
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return nil, fmt.Errorf("laneshift: parse config: %w", err)
+	}
+	c.applyEnv()
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func envOr(cur, name string) string {
+	if cur != "" {
+		return cur
+	}
+	return os.Getenv(name)
+}
+
+func (c *Config) applyEnv() {
+	c.App.Key = envOr(c.App.Key, "APP_KEY")
+	c.App.Name = envOr(c.App.Name, "APP_NAME")
+	if c.App.Name == "" {
+		c.App.Name = "Laravel"
+	}
+	if len(c.App.PreviousKeys) == 0 {
+		for _, k := range strings.Split(os.Getenv("APP_PREVIOUS_KEYS"), ",") {
+			if k = strings.TrimSpace(k); k != "" {
+				c.App.PreviousKeys = append(c.App.PreviousKeys, k)
+			}
+		}
+	}
+	r := &c.Redis
+	r.URL = envOr(r.URL, "REDIS_URL")
+	r.Host = envOr(r.Host, "REDIS_HOST")
+	r.Port = envOr(r.Port, "REDIS_PORT")
+	r.Password = envOr(r.Password, "REDIS_PASSWORD")
+	if r.Prefix == "" {
+		if v, ok := os.LookupEnv("REDIS_PREFIX"); ok {
+			r.Prefix = v
+		} else {
+			r.Prefix = slug(c.App.Name, "-") + "-database-"
+		}
+	}
+	s := &c.Session
+	s.Driver = envOr(s.Driver, "SESSION_DRIVER")
+	if s.Driver == "" {
+		s.Driver = "database"
+	}
+	if s.Cookie == "" {
+		s.Cookie = os.Getenv("SESSION_COOKIE")
+	}
+	if s.Cookie == "" {
+		s.Cookie = slug(c.App.Name, "_") + "_session"
+	}
+	if s.Table == "" {
+		s.Table = "sessions"
+	}
+	if s.Serialization == "" {
+		s.Serialization = "php"
+	}
+	if s.Lifetime == 0 {
+		if n, err := strconv.Atoi(os.Getenv("SESSION_LIFETIME")); err == nil && n > 0 {
+			s.Lifetime = n
+		}
+	}
+	if s.Guard == "" {
+		s.Guard = "web"
+	}
+	if c.Cache.Prefix == "" {
+		if v, ok := os.LookupEnv("CACHE_PREFIX"); ok {
+			c.Cache.Prefix = v
+		} else {
+			c.Cache.Prefix = slug(c.App.Name, "-") + "-cache-"
+		}
+	}
+	if c.Queue.Connection == "" {
+		c.Queue.Connection = "redis"
+	}
+	if c.Queue.FailedTable == "" {
+		c.Queue.FailedTable = "failed_jobs"
+	}
+}
+
+// Validate checks the route map (the same rules as the PHP RouteMap).
+func (c *Config) Validate() error {
+	for name, l := range c.Lanes {
+		if name == "php" {
+			return errors.New("laneshift: 'php' is the implicit fallback lane and cannot be declared")
+		}
+		if !strings.HasPrefix(l.URL, "http://") && !strings.HasPrefix(l.URL, "https://") {
+			return fmt.Errorf("laneshift: lane %q needs an http(s) url", name)
+		}
+	}
+	for i, r := range c.Routes {
+		if r.Path == "" || !strings.HasPrefix(r.Path, "/") {
+			return fmt.Errorf("laneshift: route %d: path must start with '/'", i)
+		}
+		if r.Lane != "php" {
+			if _, ok := c.Lanes[r.Lane]; !ok {
+				return fmt.Errorf("laneshift: route %d: unknown lane %q", i, r.Lane)
+			}
+		}
+	}
+	return nil
+}
+
+// GlobMatch matches a route path glob where * matches any characters including '/'.
+func GlobMatch(pattern, p string) bool {
+	parts := strings.Split(pattern, "*")
+	if len(parts) == 1 {
+		return pattern == p
+	}
+	if !strings.HasPrefix(p, parts[0]) {
+		return false
+	}
+	p = p[len(parts[0]):]
+	last := parts[len(parts)-1]
+	for _, mid := range parts[1 : len(parts)-1] {
+		i := strings.Index(p, mid)
+		if i < 0 {
+			return false
+		}
+		p = p[i+len(mid):]
+	}
+	return strings.HasSuffix(p, last) && len(p) >= len(last)
+}
+
+// Match returns the lane for a request (first matching route wins; "php" otherwise).
+func (c *Config) Match(method, urlPath string) (lane string, route *Route) {
+	for i := range c.Routes {
+		r := &c.Routes[i]
+		if len(r.Methods) > 0 {
+			ok := false
+			for _, m := range r.Methods {
+				if strings.EqualFold(m, method) {
+					ok = true
+				}
+			}
+			if !ok {
+				continue
+			}
+		}
+		if GlobMatch(r.Path, urlPath) {
+			return r.Lane, r
+		}
+	}
+	return "php", nil
+}
