@@ -205,17 +205,62 @@ func TestSanctumMiddleware(t *testing.T) {
 	}
 }
 
-// A logged-in Laravel session is accepted before any bearer token (Sanctum's stateful guard).
+// A logged-in Laravel session is accepted like Sanctum's stateful guard: from a stateful frontend only,
+// and with CSRF proof on unsafe methods.
 func TestSanctumSessionFallback(t *testing.T) {
 	flush(t)
 	db, _ := sanctumDB(t)
 	out := makeSession(t, "redis", "", "php", 42)
 	s := NewSanctum(db)
 	s.Sessions = sessionManager(t, "redis", "")
-	at, err := s.Authenticate(reqWithCookie("GET", "/", out["cookie"].(string)))
+	req := func(method, origin string, csrf bool) *http.Request {
+		r := reqWithCookie(method, "/api/me", out["cookie"].(string))
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		if csrf {
+			r.Header.Set("X-CSRF-TOKEN", testToken)
+		}
+		return r
+	}
+	// Off until stateful domains are configured, even for a valid session cookie.
+	if _, err := s.Authenticate(req("GET", "https://spa.example.com", false)); err != ErrUnauthenticated {
+		t.Fatalf("fallback active without StatefulDomains: %v", err)
+	}
+	s.StatefulDomains = []string{"spa.example.com", "localhost:3000", "*.trusted.test"}
+	at, err := s.Authenticate(req("GET", "https://spa.example.com", false))
 	if err != nil || !at.Transient || at.TokenableID != "42" || !at.Can("whatever") {
 		t.Fatalf("%+v %v", at, err)
 	}
+	if _, err := s.Authenticate(req("GET", "http://localhost:3000", false)); err != nil {
+		t.Fatalf("host:port pattern: %v", err)
+	}
+	if _, err := s.Authenticate(req("GET", "https://a.trusted.test", false)); err != nil {
+		t.Fatalf("wildcard pattern: %v", err)
+	}
+	// Foreign or missing origin: the session cookie is ignored.
+	for _, o := range []string{"https://evil.example.net", "https://spa.example.com.evil.net", ""} {
+		if _, err := s.Authenticate(req("GET", o, false)); err != ErrUnauthenticated {
+			t.Fatalf("origin %q accepted: %v", o, err)
+		}
+	}
+	// Unsafe method needs CSRF proof.
+	if _, err := s.Authenticate(req("POST", "https://spa.example.com", false)); err != ErrUnauthenticated {
+		t.Fatalf("POST without CSRF accepted: %v", err)
+	}
+	if _, err := s.Authenticate(req("POST", "https://spa.example.com", true)); err != nil {
+		t.Fatalf("POST with CSRF: %v", err)
+	}
+	// Provider check: a token-model restriction refuses sessions unless the guard's model matches.
+	s.TokenableType = `App\Models\Admin`
+	if _, err := s.Authenticate(req("GET", "https://spa.example.com", false)); err != ErrUnauthenticated {
+		t.Fatalf("session accepted despite TokenableType: %v", err)
+	}
+	s.SessionTokenableType = `App\Models\Admin`
+	if _, err := s.Authenticate(req("GET", "https://spa.example.com", false)); err != nil {
+		t.Fatalf("matching provider refused: %v", err)
+	}
+	// Guests stay guests.
 	if _, err := s.Authenticate(bearer("")); err != ErrUnauthenticated {
 		t.Fatalf("guest accepted: %v", err)
 	}

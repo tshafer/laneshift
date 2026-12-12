@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -64,9 +65,16 @@ type Sanctum struct {
 	TokenableType string
 	// TrackLastUsed updates last_used_at on every authenticated request, like Sanctum (default true via NewSanctum).
 	TrackLastUsed bool
-	// Sessions enables the stateful fallback: a logged-in Laravel session counts as authenticated
-	// (Sanctum checks the `web` guard before the bearer token).
+	// Sessions enables the stateful (SPA) fallback: a logged-in Laravel session counts as
+	// authenticated, as with Sanctum's `web` guard check. Like EnsureFrontendRequestsAreStateful
+	// it only applies to requests whose Origin/Referer host matches StatefulDomains (empty = the
+	// fallback is off), and unsafe methods must also carry a valid CSRF token.
 	Sessions *SessionManager
+	// StatefulDomains mirrors config('sanctum.stateful'): host or host:port patterns, `*` wildcard.
+	StatefulDomains []string
+	// SessionTokenableType is the model class the session guard authenticates (the guard's provider
+	// model). When TokenableType is set the session fallback is refused unless they are equal.
+	SessionTokenableType string
 	// Location is the timezone timestamps are stored in (Laravel's app.timezone; default UTC).
 	Location *time.Location
 	// Placeholder renders bind parameters ("?" default, PgPlaceholder for PostgreSQL).
@@ -240,13 +248,8 @@ func (s *Sanctum) valid(t *AccessToken) bool {
 // Authenticate resolves the caller: a logged-in Laravel session first (when Sessions is set),
 // then the bearer token. It returns ErrUnauthenticated for anything else.
 func (s *Sanctum) Authenticate(r *http.Request) (*AccessToken, error) {
-	if s.Sessions != nil {
-		if sess := FromContext(r.Context()); sess != nil && sess.Authenticated() {
-			return &AccessToken{TokenableID: sess.UserID, Transient: true}, nil
-		}
-		if sess, err := s.Sessions.Load(r); err == nil && sess.Authenticated() {
-			return &AccessToken{TokenableID: sess.UserID, Transient: true}, nil
-		}
+	if at := s.sessionToken(r); at != nil {
+		return at, nil
 	}
 	tok := BearerToken(r)
 	if !validBearerShape(tok) {
@@ -269,6 +272,55 @@ func (s *Sanctum) Authenticate(r *http.Request) (*AccessToken, error) {
 		t.LastUsedAt = &n
 	}
 	return t, nil
+}
+
+// fromFrontend is Sanctum's EnsureFrontendRequestsAreStateful::fromFrontend: the Referer (else
+// Origin) host[:port] must match one of the stateful patterns.
+func (s *Sanctum) fromFrontend(r *http.Request) bool {
+	src := r.Header.Get("Referer")
+	if src == "" {
+		src = r.Header.Get("Origin")
+	}
+	if src == "" {
+		return false
+	}
+	u, err := url.Parse(src)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	for _, d := range s.StatefulDomains {
+		if d != "" && (GlobMatch(d, u.Host) || (u.Port() != "" && GlobMatch(d, u.Hostname()) && !strings.Contains(d, ":"))) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Sanctum) sessionToken(r *http.Request) *AccessToken {
+	if s.Sessions == nil || len(s.StatefulDomains) == 0 || !s.fromFrontend(r) {
+		return nil
+	}
+	if s.TokenableType != "" && s.SessionTokenableType != s.TokenableType {
+		return nil
+	}
+	sess := FromContext(r.Context())
+	if sess == nil {
+		var err error
+		if sess, err = s.Sessions.Load(r); err != nil {
+			return nil
+		}
+	}
+	if !sess.Authenticated() {
+		return nil
+	}
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+	default:
+		if !s.Sessions.VerifyCSRF(r, sess) {
+			return nil // cookie auth without CSRF proof is not accepted (falls through to bearer)
+		}
+	}
+	return &AccessToken{TokenableType: s.SessionTokenableType, TokenableID: sess.UserID, Transient: true}
 }
 
 const randAlnum = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
