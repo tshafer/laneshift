@@ -119,10 +119,22 @@ fn resolve(r: &Rule, rel: &str) -> Option<PathBuf> {
     cands.into_iter().map(|c| root.join(c)).find(|f| f.is_file())
 }
 
-fn file_response(f: &Path) -> Response {
+/// The policy all three lanes use: hashed Vite/VitePress output is immutable, everything else revalidates.
+fn cache_control(path: &str) -> &'static str {
+    if ["/assets/", "/docs/assets/", "/build/assets/"].iter().any(|p| path.starts_with(p)) { "public, max-age=31536000, immutable" } else { "no-cache, public" }
+}
+
+fn file_response(f: &Path, path: &str, req: &HeaderMap) -> Response {
     match std::fs::read(f) {
         Ok(b) => {
-            let mut r = b.into_response();
+            let modified = std::fs::metadata(f).and_then(|m| m.modified()).ok().map(|t| chrono::DateTime::<chrono::Utc>::from(t).format("%a, %d %b %Y %H:%M:%S GMT").to_string());
+            // exact-date match is enough: browsers echo Last-Modified back verbatim
+            let fresh = modified.is_some() && req.get(header::IF_MODIFIED_SINCE).and_then(|v| v.to_str().ok()) == modified.as_deref();
+            let mut r = if fresh { StatusCode::NOT_MODIFIED.into_response() } else { b.into_response() };
+            if let Some(v) = modified.and_then(|m| HeaderValue::from_str(&m).ok()) {
+                r.headers_mut().insert(header::LAST_MODIFIED, v);
+            }
+            r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(cache_control(path)));
             r.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(f)));
             r.headers_mut().insert("x-served-by", HeaderValue::from_static(LANE));
             r
@@ -172,11 +184,11 @@ pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers:
     }
     for r in &m.statics {
         if r.exact.as_deref() == Some(path) {
-            return file_response(Path::new(r.file.as_deref().unwrap_or("")));
+            return file_response(Path::new(r.file.as_deref().unwrap_or("")), path, &headers);
         }
         if let Some(rest) = r.prefix.as_deref().and_then(|p| path.strip_prefix(p)) {
             if let Some(f) = resolve(r, rest) {
-                return file_response(&f);
+                return file_response(&f, path, &headers);
             }
         }
     }

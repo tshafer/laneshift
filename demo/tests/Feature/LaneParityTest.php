@@ -59,7 +59,7 @@ class LaneParityTest extends TestCase
                 $r = $this->fetch($jar, "/lane/$l$page");
                 $this->assertSame(200, $r->status(), "$l $page");
                 $this->assertSame($l, $r->header('X-Served-By'), "$l $page served by");
-                $this->assertMatchesRegularExpression('/^render;dur=\d+(\.\d+)?$/', $r->header('Server-Timing'), "$l $page Server-Timing");
+                $this->assertMatchesRegularExpression('/^render;dur=\d+(\.\d+)?(, |$)/', $r->header('Server-Timing'), "$l $page Server-Timing");
                 $this->assertStringContainsString('no-store', $r->header('Cache-Control'), "$l $page cache");
                 $out[$l] = self::normalize($r->body());
             }

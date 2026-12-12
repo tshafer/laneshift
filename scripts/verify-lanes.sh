@@ -50,7 +50,7 @@ JSON=(-H 'Content-Type: application/json' -H "X-CSRF-TOKEN: $csrf")
 # ---- every /demo page is rendered by PHP (not counted towards a lane badge: the badge is about the feature) ----
 for v in "$HERE"/demo/resources/views/demo/*.blade.php; do
   n=$(basename "$v" .blade.php)
-  case $n in serve-all|shadow-data) continue;; esac   # fragments / POST-only, not pages
+  case $n in shadow-data) continue;; esac   # fragments / POST-only, not pages
   check GET "/demo/$n" php 200 '<h1'
 done
 check GET /demo/home php 200 '[Ll]aneshift'

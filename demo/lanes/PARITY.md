@@ -100,7 +100,7 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 | shadow | `GET /api/v2/products` (the replay target), `GET /lane/php/ping` | ok (existing) |
 | canary | `GET /lane/php/ping` (the 30 % canary target of `/lane/go/ping`) | ok (existing) |
 | canary-live | `GET/POST /lane/php/canary/failing?on=1\|0` and `GET /demo/canary-live/hit` (500s while failing) | ok |
-| fallback | `GET /lane/php/info`, `POST /demo/serve-all` | ok |
+| fallback | `GET /lane/php/info`; the header lane menu (cookie `laneshift_lane`) | ok |
 | rcache | `GET /lane/php/tagged` (cache entry in `config/laneshift.php`), `POST /lane/php/tagged/forget` | ok (MISS then HIT verified) |
 | bench | `GET /lane/php/ping`, `GET /lane/php/products` | ok (existing) |
 | console | `GET /lane/php/info`, `GET /lane/php/trace`, `GET /lane/php/logs` | ok |
@@ -130,3 +130,7 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 `POST /lane/{php,rust,go}/widgets/inertia` (runs the posted request through that lane's Inertia engine, writes nothing) and
 `GET /demo/widgets/probe` (matched by no route, so the fallback lane answers; `?down=1` makes rust/go answer 503).
 `GET /lane/php/widgets/{suggest,models}` are PHP only: they are artisan commands.
+
+## Fallback lane (whole site, per visitor)
+
+With the `laneshift_lane` cookie on `rust` or `go`, that lane answers every unrouted GET: the marketing site, the docs, `/shared/*`, `/art/*`, `/build/*`, the exported demo shells and `/shop`, `/shop/{slug}`, `/cart` (rendered natively). Same content types and cache policy in all three lanes. PHP-only routes are listed with reasons in `demo/serve-matrix.md`. Checked by `tests/Feature/ServeAllParityTest.php` (`LANESHIFT_TEST_BASE=...`).

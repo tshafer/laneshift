@@ -57,10 +57,15 @@ Artisan::command('demo:export-pages', function () {
     $site = "$root/site/dist";
     $manifest['static'] = [
         ['exact' => '/', 'file' => "$site/index.html"],
+        ['exact' => '/site', 'file' => "$site/index.html"],
+        ['exact' => '/docs', 'file' => "$root/docs/.vitepress/dist/index.html"],
         ['exact' => '/favicon.svg', 'file' => "$site/favicon.svg"],
         ['exact' => '/favicon.ico', 'file' => public_path('favicon.ico')],
         ['exact' => '/robots.txt', 'file' => public_path('robots.txt')],
         ['prefix' => '/assets/', 'dir' => "$site/assets"],
+        ['prefix' => '/shared/', 'dir' => "$site/shared"],
+        ['prefix' => '/art/', 'dir' => "$site/art"],
+        ['prefix' => '/build/', 'dir' => public_path('build')],
         ['prefix' => '/demo/', 'dir' => public_path('demo')],
         ['prefix' => '/site/', 'dir' => $site, 'index' => 'index.html'],
         ['prefix' => '/docs/', 'dir' => "$root/docs/.vitepress/dist", 'docs' => true],

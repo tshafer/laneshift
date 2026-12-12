@@ -198,6 +198,7 @@ class RouteMap
             'shadow' => ! empty($r['shadow']) ? true : null,
             'shadow_lane' => $r['shadow_lane'] ?? null,
             'rate_limit' => $r['rate_limit'] ?? null,
+            'pinned' => $r['pinned'] ?? null,
             'canary' => isset($r['canary']) ? self::canary($r['canary']) : null,
             'cache' => isset($r['cache']) ? array_filter([
                 'ttl' => $r['cache']['ttl'], 'vary' => array_values($r['cache']['vary'] ?? []), 'tags' => array_values($r['cache']['tags'] ?? []),
@@ -211,6 +212,7 @@ class RouteMap
         $fb = array_filter([
             'fallback_lane' => $this->fallbackLane() !== 'php' ? $this->fallbackLane() : null,
             'fallback_failover' => $this->config['fallback_failover'] ?? null,
+            'fallback_cookie' => $this->config['fallback_cookie'] ?? null,
         ]);
 
         return $top + $fb + [

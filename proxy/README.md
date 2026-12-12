@@ -11,7 +11,7 @@ Route-map reverse proxy with shadow requests (see ARCHITECTURE.md §1, §9).
 
 ## Fallback lane (feature 29)
 
-`fallback_lane` / `fallback_failover` in the config pick who serves requests no route matches (see ARCHITECTURE.md §29); the live override is the Redis string `<cache_prefix>laneshift:fallback`, re-read at most once a second. `--force` starts (and accepts reloads) even when the fallback lane's `/__laneshift/health` fails; without it an unhealthy non-PHP fallback is refused after about five seconds. `GET /__laneshift/fallback` reports the effective lane and the failover count.
+`fallback_lane` / `fallback_failover` in the config pick who serves requests no route matches (see ARCHITECTURE.md §29); the live override is the Redis string `<cache_prefix>laneshift:fallback`, re-read at most once a second. `--force` starts (and accepts reloads) even when the fallback lane's `/__laneshift/health` fails; without it an unhealthy non-PHP fallback is refused after about five seconds. With `fallback_cookie` set, a visitor's cookie picks their own fallback lane; `Server-Timing` mirrors the lane, pin and failover headers. `GET /__laneshift/fallback` reports the effective lane and the failover count.
 
 ## Round 2: streaming, tracing, rate limit, bench
 

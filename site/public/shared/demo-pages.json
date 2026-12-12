@@ -239,8 +239,8 @@
             "group": "safety",
             "title": "Fallback lane",
             "desc": "Serve everything with php, rust or go.",
-            "see": "Flip which lane answers every unmatched route; failover to PHP is automatic.",
-            "href": "/demo/routes#serve-all",
+            "see": "Pick your lane in the header: every unmatched route follows, for you only; failover to PHP is automatic.",
+            "href": "/demo/routes",
             "lanes": [
                 "php",
                 "rust",
@@ -473,6 +473,5 @@
             "docs": "features/doctor",
             "glyph": "doctor"
         }
-    ],
-    "serveAll": true
+    ]
 }
