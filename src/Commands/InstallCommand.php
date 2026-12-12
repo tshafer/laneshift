@@ -1,0 +1,39 @@
+<?php
+
+namespace Laneshift\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Filesystem\Filesystem;
+
+class InstallCommand extends Command
+{
+    protected $signature = 'laneshift:install {--force : Overwrite existing files}';
+
+    protected $description = 'Publish config/laneshift.php and scaffold lanes/rust and lanes/go';
+
+    public function handle(Filesystem $fs): int
+    {
+        $stubs = dirname(__DIR__, 2).'/stubs';
+        $files = [
+            dirname(__DIR__, 2).'/config/laneshift.php' => config_path('laneshift.php'),
+            "$stubs/rust/Cargo.toml" => base_path('lanes/rust/Cargo.toml'),
+            "$stubs/rust/src/main.rs" => base_path('lanes/rust/src/main.rs'),
+            "$stubs/go/go.mod" => base_path('lanes/go/go.mod'),
+            "$stubs/go/main.go" => base_path('lanes/go/main.go'),
+        ];
+        foreach ($files as $from => $to) {
+            if ($fs->exists($to) && ! $this->option('force')) {
+                $this->line("skip  $to (exists)");
+
+                continue;
+            }
+            $fs->ensureDirectoryExists(dirname($to));
+            $fs->copy($from, $to);
+            $this->info("wrote $to");
+        }
+        $fs->ensureDirectoryExists(storage_path('laneshift'));
+        $this->line('Next: add routes to config/laneshift.php, then `php artisan laneshift:dev`.');
+
+        return self::SUCCESS;
+    }
+}

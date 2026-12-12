@@ -1,0 +1,93 @@
+<?php
+
+namespace Laneshift\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Laneshift\Proxy\Generator;
+use Laneshift\RouteMap;
+use Throwable;
+
+class DoctorCommand extends Command
+{
+    protected $signature = 'laneshift:doctor';
+
+    protected $description = 'Check config, APP_KEY, session driver, tables, lane health and proxy sync';
+
+    private const TABLES = [
+        'failed_jobs' => ['uuid', 'connection', 'queue', 'payload', 'exception', 'failed_at'],
+        'migrations' => ['migration', 'batch'],
+        'jobs' => ['queue', 'payload', 'attempts', 'reserved_at', 'available_at', 'created_at'],
+        'sessions' => ['id', 'user_id', 'payload', 'last_activity'],
+    ];
+
+    private int $failures = 0;
+
+    public function handle(RouteMap $map): int
+    {
+        $errors = $map->validate();
+        $this->check(! $errors, 'config valid', implode('; ', $errors));
+        $this->check(strlen((string) config('app.key')) > 0, 'APP_KEY present', 'APP_KEY is empty; run `php artisan key:generate`');
+
+        $driver = config('session.driver');
+        $this->check(in_array($driver, ['redis', 'database'], true), "session driver '$driver' supported", "lanes can only read redis|database sessions, not '$driver'");
+
+        $needs = ['failed_jobs' => true, 'migrations' => true,
+            'jobs' => config('queue.default') === 'database', 'sessions' => $driver === 'database'];
+        foreach (self::TABLES as $table => $cols) {
+            if (! $needs[$table]) {
+                continue;
+            }
+            try {
+                $missing = Schema::hasTable($table) ? array_diff($cols, Schema::getColumnListing($table)) : ['(table)'];
+            } catch (Throwable $e) {
+                $missing = ['(db: '.$e->getMessage().')'];
+            }
+            $this->check(! $missing, "table $table", 'missing '.implode(', ', $missing));
+        }
+
+        if (! $errors) {
+            foreach ($map->lanes() as $name => $lane) {
+                $this->check(...$this->health($name, $lane['url']));
+            }
+            $this->syncChecks($map);
+        }
+        $this->line($this->failures ? "<error>{$this->failures} check(s) failed</error>" : '<info>All good</info>');
+
+        return $this->failures ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function health(string $name, string $url): array
+    {
+        $label = "lane $name health ($url)";
+        try {
+            $r = Http::timeout(2)->acceptJson()->get(rtrim($url, '/').'/__laneshift/health');
+            $ok = $r->ok() && $r->json('ok') === true && $r->json('lane') === $name;
+
+            return [$ok, $label, "unexpected response: HTTP {$r->status()} ".substr($r->body(), 0, 80)];
+        } catch (Throwable $e) {
+            return [false, $label, 'unreachable: '.$e->getMessage()];
+        }
+    }
+
+    private function syncChecks(RouteMap $map): void
+    {
+        $exported = ExportConfigCommand::defaultPath();
+        $this->check(is_file($exported) && file_get_contents($exported) === $map->exportJson(), 'exported config.json in sync',
+            'stale or missing; run `php artisan laneshift:export-config`');
+        foreach (Generator::FILES as $target => $file) {
+            $path = ProxyCommand::dir().'/'.$file;
+            if (is_file($path)) {
+                $this->check(file_get_contents($path) === Generator::generate($target, $map, config('laneshift.proxy.listen')),
+                    "$target rules in sync", "$path is stale; run `php artisan laneshift:proxy $target --write`");
+            }
+        }
+    }
+
+    private function check(bool $ok, string $label, string $hint = ''): void
+    {
+        $ok ? $this->line("<info>✔</info> $label") : $this->line("<error>✘</error> $label — $hint");
+        $this->failures += $ok ? 0 : 1;
+    }
+}
