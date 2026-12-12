@@ -7,6 +7,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Demo copy of the bridge job (the Go/Rust libs serialize this exact class name, with
@@ -33,6 +34,9 @@ class RunLaneJob implements ShouldQueue
 
             return;
         }
+        if ($this->handler === 'fulfil_order') {
+            $this->fulfilOrder((int) $this->payload['order_id']);
+        }
         LaneEvent::create([
             'origin' => (string) ($this->payload['origin'] ?? 'unknown'),
             'ran_in' => 'php',
@@ -40,5 +44,17 @@ class RunLaneJob implements ShouldQueue
             'payload' => $this->payload,
             'created_at' => now(),
         ]);
+    }
+
+    /** Same work as the Rust and Go handlers: add the order's lines up again and mark it fulfilled. */
+    private function fulfilOrder(int $id): void
+    {
+        $orders = DB::table('orders')->where('id', $id);
+        $orders->update(['picked_at_ms' => microtime(true) * 1000, 'worker' => 'php pid '.getmypid()]);
+        $o = DB::table('orders')->find($id);
+        $lines = json_decode($o->items, true);
+        $sum = array_sum(array_map(fn ($l) => $l['qty'] * $l['cents'], $lines));
+        $orders->update(['finished_at_ms' => microtime(true) * 1000, 'result' => json_encode(
+            ['order_id' => $id, 'lines_added_up' => count($lines), 'total_matches' => $sum === (int) $o->total_cents, 'status' => 'fulfilled'])]);
     }
 }

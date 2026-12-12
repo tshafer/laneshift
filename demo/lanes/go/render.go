@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -46,6 +47,8 @@ type pageData struct {
 	Product                     productView
 	Released                    string
 	Lines                       []cartLine
+	Total                       string
+	OrderID                     int
 }
 
 type productView struct {
@@ -56,6 +59,7 @@ type productView struct {
 type cartLine struct {
 	Product productView
 	Qty     int64
+	Total   string // line total
 }
 
 type renderer struct {
@@ -85,7 +89,7 @@ func canon(tag, q string, page int) string {
 
 func newRenderer(a *app) (*renderer, error) {
 	r := &renderer{app: a, pages: map[string]*template.Template{}}
-	for _, name := range []string{"shop_index", "shop_show", "cart"} {
+	for _, name := range []string{"shop_index", "shop_show", "cart", "checkout", "order"} {
 		t, err := template.New("layout").Funcs(template.FuncMap{"canon": canon}).ParseFS(tplFS, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -99,6 +103,8 @@ func (r *renderer) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+lanePrefix+"/shop", r.shopIndex)
 	mux.HandleFunc("GET "+lanePrefix+"/shop/{slug}", r.shopShow)
 	mux.HandleFunc("GET "+lanePrefix+"/cart", r.cart)
+	mux.HandleFunc("GET "+lanePrefix+"/checkout", r.checkout)
+	mux.HandleFunc("GET "+lanePrefix+"/order/{id}", r.order)
 }
 
 // entities makes html/template's escapes byte-identical to Blade's e(): " -> &quot;, ' -> &#039;, and + is not escaped.
@@ -263,11 +269,35 @@ func cartOf(s *laneshift.Session) []cartEntry {
 }
 
 func (r *renderer) cart(w http.ResponseWriter, req *http.Request) {
+	r.cartPage(w, req, "cart", &pageData{Title: "Cart", Switch: "/cart"})
+}
+
+func (r *renderer) checkout(w http.ResponseWriter, req *http.Request) {
+	r.cartPage(w, req, "checkout", &pageData{Title: "Checkout", Switch: "/checkout"})
+}
+
+// order is only the shell; /demo/checkout.js fills it from PHP, which checks the order is this session's.
+func (r *renderer) order(w http.ResponseWriter, req *http.Request) {
+	start := time.Now()
+	id, err := strconv.Atoi(req.PathValue("id"))
+	if err != nil || id < 0 {
+		http.NotFound(w, req)
+		return
+	}
+	if boot(w, req) {
+		return
+	}
+	r.render(w, req, start, "order", &pageData{Title: "Order", OrderID: id, Switch: "/order/" + strconv.Itoa(id)}, 200)
+}
+
+func money(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
+
+// cartPage renders the session cart, with line and grand totals in integer cents.
+func (r *renderer) cartPage(w http.ResponseWriter, req *http.Request, name string, d *pageData) {
 	start := time.Now()
 	if boot(w, req) {
 		return
 	}
-	d := &pageData{Title: "Cart", Switch: "/cart"}
 	if s := laneshift.FromContext(req.Context()); s != nil {
 		entries := cartOf(s)
 		qty := map[int64]int64{}
@@ -282,12 +312,18 @@ func (r *renderer) cart(w http.ResponseWriter, req *http.Request) {
 				http.Error(w, err.Error(), 500)
 				return
 			}
+			var total int64
 			for _, p := range ps {
-				d.Lines = append(d.Lines, cartLine{Product: view(p), Qty: qty[p.ID]})
+				v := view(p)
+				price, _ := strconv.ParseFloat(v.Price, 64)
+				line := qty[p.ID] * int64(math.Round(price*100))
+				total += line
+				d.Lines = append(d.Lines, cartLine{Product: v, Qty: qty[p.ID], Total: money(line)})
 			}
+			d.Total = money(total)
 		}
 	}
-	r.render(w, req, start, "cart", d, 200)
+	r.render(w, req, start, name, d, 200)
 }
 
 func toInt(v any) (int64, bool) {

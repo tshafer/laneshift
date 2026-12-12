@@ -169,3 +169,4 @@ tr:last-child td{border-bottom:0}
 .logout.cart-bump{animation:cart-bump .7s ease;border-color:var(--primary,#c6f432);color:var(--primary,#c6f432)}
 #cart-toast{position:fixed;top:64px;right:20px;z-index:99;max-width:340px;padding:10px 14px;font:500 12px var(--font-mono);color:var(--foreground);background:var(--card,#111);border:1px solid var(--primary,#c6f432);border-radius:4px;opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .2s,transform .2s}
 #cart-toast.show{opacity:1;transform:none;pointer-events:auto}#cart-toast b{color:var(--primary,#c6f432)}#cart-toast a{margin-left:6px;text-decoration:underline}
+.timeline{list-style:none;padding:0}.timeline li{overflow-wrap:anywhere}

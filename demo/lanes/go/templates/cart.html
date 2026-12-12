@@ -5,7 +5,7 @@
 {{else}} <p class="mut">Empty. <a href="{{.P}}/shop">Go shopping.</a></p>
 {{end}}
 {{if .Lines}}
-<div class="row"><form method="post" action="/checkout"><input type="hidden" name="_token" value="{{.CSRF}}" autocomplete="off"><button>Check out (queues a Laravel job)</button></form>
+<div class="row"><a class="btn" href="{{.P}}/checkout">Check out</a>
 <form method="post" action="/cart/clear"><input type="hidden" name="_token" value="{{.CSRF}}" autocomplete="off"><button class="alt">Clear</button></form></div>
 {{end}}
 {{end}}

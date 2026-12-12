@@ -106,6 +106,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	h.Queue().Handle("record_event", a.runJob)
+	h.Queue().Handle("fulfil_order", a.fulfilOrder)
 	go func() {
 		if err := h.Queue().Work("go"); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("queue worker stopped: %v", err)
@@ -280,6 +281,38 @@ func (a *app) runJob(ctx context.Context, j *laneshift.Job) error {
 	_, err := a.db.ExecContext(ctx, `INSERT INTO lane_events (origin, ran_in, kind, payload, created_at) VALUES (?,?,?,?,?)`,
 		orDefault(origin, "unknown"), "go", orDefault(kind, j.Handler), string(payload), time.Now().UTC().Format("2006-01-02 15:04:05"))
 	return err
+}
+
+// fulfilOrder does the same work as the PHP and Rust handlers: add the order's lines up again and mark it fulfilled.
+func (a *app) fulfilOrder(ctx context.Context, j *laneshift.Job) error {
+	var p struct {
+		OrderID int64 `json:"order_id"`
+	}
+	if err := j.Decode(&p); err != nil {
+		return err
+	}
+	now := func() float64 { return float64(time.Now().UnixMicro()) / 1000 }
+	if _, err := a.db.ExecContext(ctx, `UPDATE orders SET picked_at_ms = ?, worker = ? WHERE id = ?`, now(), "go pid "+strconv.Itoa(os.Getpid()), p.OrderID); err != nil {
+		return err
+	}
+	var items string
+	var total int64
+	if err := a.db.QueryRowContext(ctx, `SELECT items, total_cents FROM orders WHERE id = ?`, p.OrderID).Scan(&items, &total); err != nil {
+		return err
+	}
+	var lines []struct{ Qty, Cents int64 }
+	if err := json.Unmarshal([]byte(items), &lines); err != nil {
+		return err
+	}
+	var sum int64
+	for _, l := range lines {
+		sum += l.Qty * l.Cents
+	}
+	result, _ := json.Marshal(map[string]any{"order_id": p.OrderID, "lines_added_up": len(lines), "total_matches": sum == total, "status": "fulfilled"})
+	if _, err := a.db.ExecContext(ctx, `UPDATE orders SET finished_at_ms = ?, result = ? WHERE id = ?`, now(), string(result), p.OrderID); err != nil {
+		return err
+	}
+	return a.runJob(ctx, j) // the lane_events row the queue page lists
 }
 
 func (a *app) productsHandler(w http.ResponseWriter, r *http.Request) {

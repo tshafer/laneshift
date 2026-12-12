@@ -57,9 +57,19 @@ whatever the fallback is; their pages say `pinned to PHP: needs artisan` where a
 | `/demo/serve-all` | POST | yes | no | no | writes the fallback override through Laneshift\Fallback |
 | `/shop*` | any | yes | no | no | Blade + Eloquent paginator; lane renderers (ws4-render-rust/go) are not on main yet |
 | `/cart*` | any | yes | no | no | session write and Blade; same |
-| `/checkout` | POST | yes | no | no | dispatches a Laravel job |
+| `/checkout` | any | yes | no | no | review page; placing the order writes the database and the session |
+| `/order/*` | GET | yes | no | no | Blade; same |
 | `/login` | any | yes | no | no | validation, flash and auth guard |
 | `/logout` | POST | yes | no | no | auth guard |
+| `/demo/contracts*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
+| `/demo/crypt*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
+| `/demo/inertia*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
+| `/demo/livewire*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
+| `/demo/r3/*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
+| `/demo/resources*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
+| `/demo/rust-*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
+| `/demo/signed*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
+| `/demo/validation*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
 | `/shared/*` | GET | yes | no | no | the shared header, menu and art-token assets every page loads; PHP serves them from site/public so a fallback lane can never unstyle the site |
 | `/art/*` | GET | yes | no | no | the isometric art sprite the menu inlines; same reason |
 | `/up` | GET | yes | no | no | Laravel health route |
