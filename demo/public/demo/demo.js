@@ -136,3 +136,10 @@ document.addEventListener('submit', async (e) => {
   t.innerHTML = `<b>Added to cart</b>${name ? ' · ' + name.replace(/</g, '&lt;') : ''} <a href="${link.getAttribute('href')}">View cart (${n})</a>`;
   t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500);
 });
+
+// One order per click: a second submit of the checkout form would replace the order page with an error.
+document.addEventListener('submit', (e) => {
+  if (e.target.getAttribute('action') !== '/checkout') return;
+  if (e.target.dataset.sent) e.preventDefault();
+  e.target.dataset.sent = '1';
+});
