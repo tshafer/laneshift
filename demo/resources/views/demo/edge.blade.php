@@ -50,6 +50,7 @@
 <x-what>
 <p>The proxy is the one place every request passes, so streaming, tracing and limits live there once instead of in three apps. Each lane still sees the trace id and can add its own spans.</p>
 </x-what>
+<x-lane-views id="lv" path="" title="Ask every lane" />
 </x-demo-page>
 @endsection
 @push('scripts')<script>
@@ -104,7 +105,7 @@ async function phpview(){const j=await (await fetch('/demo/edge/limiter')).json(
 const post=(u)=>fetch(u,{method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]')?.content||''}}).then(r=>r.json());
 $('burst').onclick=async()=>{const tb=$('rtable');tb.innerHTML=tb.rows[0].outerHTML;
   for(let i=1;i<=8;i++){const r=await fetch('{{ $limitPath }}'),ok=r.status===200;
-    tb.insertAdjacentHTML('beforeend',`<tr><td>${i}</td><td><span class="badge ${ok?'ok':'bad'}">${r.status}</span></td><td>${esc(r.headers.get('x-served-by')||'lane '+(r.headers.get('x-laneshift-lane')||'?'))}</td><td>${esc(r.headers.get('x-ratelimit-remaining')??'')}</td><td>${esc(r.headers.get('retry-after')??'')}</td></tr>`);}
+    tb.insertAdjacentHTML('beforeend',`<tr><td>${i}</td><td><span class="badge ${ok?'ok':'bad'}">${r.status}</span></td><td>${esc(r.headers.get('x-laneshift-lane')||'?')}</td><td>${esc(r.headers.get('x-ratelimit-remaining')??'')}</td><td>${esc(r.headers.get('retry-after')??'')}</td></tr>`);}
   phpview();};
 $('phphit').onclick=async()=>{await post('/demo/edge/limiter/hit');phpview();};
 $('clear').onclick=async()=>{await post('/demo/edge/limiter/clear');phpview();};

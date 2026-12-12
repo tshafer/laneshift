@@ -1,0 +1,140 @@
+{
+  "bench": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "broadcast": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "cache": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "canary": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "canary-live": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "console": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "contracts": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "crypt": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "doctor": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "edge": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "export": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "fallback": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "inertia": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "livewire": [
+    "php"
+  ],
+  "models": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "ops": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "queue": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "rcache": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "resources": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "routes": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "sanctum": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "search": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "session": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "shadow": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "shop": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "signed": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "storage": [
+    "php",
+    "rust",
+    "go"
+  ],
+  "validation": [
+    "php",
+    "rust",
+    "go"
+  ]
+}

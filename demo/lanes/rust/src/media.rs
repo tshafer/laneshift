@@ -199,9 +199,26 @@ fn target(s: &AppState) -> (Broadcast, bool) {
     }
     (builtin(), true)
 }
-/// Per-boot random secret: only this process (sender and receiver) knows it.
+/// Receiver secret: `hex(hmac_sha256(raw APP_KEY, "laneshift-demo-broadcast"))`, the same in the PHP, Rust and Go lanes so any
+/// lane can send a genuine signed event to another's receiver. APP_KEY itself is never the secret. Random if APP_KEY is unusable.
+pub fn init_secret(app_key: &str) {
+    use base64::{engine::general_purpose::STANDARD as B64, Engine};
+    use hmac::{Hmac, Mac};
+    let k = app_key.trim();
+    let raw = match k.strip_prefix("base64:") {
+        Some(b) => B64.decode(b).unwrap_or_default(),
+        None => k.as_bytes().to_vec(),
+    };
+    if raw.is_empty() {
+        return;
+    }
+    let mut m = <Hmac<sha2::Sha256> as Mac>::new_from_slice(&raw).expect("hmac accepts any key length");
+    m.update(b"laneshift-demo-broadcast");
+    let hex: String = m.finalize().into_bytes().iter().map(|b| format!("{b:02x}")).collect();
+    let _ = S.set(hex);
+}
+static S: OnceLock<String> = OnceLock::new();
 fn secret() -> &'static str {
-    static S: OnceLock<String> = OnceLock::new();
     S.get_or_init(|| {
         use rand::{distributions::Alphanumeric, Rng};
         rand::thread_rng().sample_iter(Alphanumeric).take(32).map(char::from).collect()

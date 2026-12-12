@@ -96,10 +96,12 @@ class LaneParityController extends Controller
     {
         return response()->streamDownload(function () {
             $o = fopen('php://output', 'w');
-            fputcsv($o, ['id', 'name', 'slug', 'price', 'stock', 'featured', 'tags', 'released'], ',', '"', '');
+            // not fputcsv: it quotes any field with a space, and the rust and go lanes only quote , " and newlines (byte-identical exports)
+            $line = fn (array $f) => fwrite($o, implode(',', array_map(fn ($v) => strpbrk((string) $v, ",\"\r\n") === false ? $v : '"'.str_replace('"', '""', (string) $v).'"', $f))."\n");
+            $line(['id', 'name', 'slug', 'price', 'stock', 'featured', 'tags', 'released']);
             foreach (Product::orderBy('id')->lazy() as $p) {
-                fputcsv($o, [$p->id, $p->name, $p->slug, (string) $p->price, $p->stock, $p->featured ? 'true' : 'false',
-                    implode('|', $p->tags ?? []), $p->released_at->format('Y-m-d')], ',', '"', '');
+                $line([$p->id, $p->name, $p->slug, (string) $p->price, $p->stock, $p->featured ? 'true' : 'false',
+                    implode('|', $p->tags ?? []), $p->released_at->format('Y-m-d')]);
             }
             fclose($o);
         }, 'products.csv', ['Content-Type' => 'text/csv; charset=utf-8', 'X-Served-By' => 'php']);

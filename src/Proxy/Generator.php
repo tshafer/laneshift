@@ -31,7 +31,7 @@ class Generator
         foreach ($map->routes() as $i => $r) {
             $m = ! empty($r['methods']) ? "\n\tmethod ".implode(' ', array_map('strtoupper', $r['methods'])) : '';
             $out .= "\t@lane$i {\n\t\tpath {$r['path']}$m\n\t}\n";
-            $out .= "\thandle @lane$i {\n\t\treverse_proxy ".self::hostport($map->lanes()[$r['lane']]['url'])." {\n"
+            $out .= "\thandle @lane$i {\n\t\treverse_proxy ".self::hostport($r['lane'] === 'php' ? $map->phpUrl() : $map->lanes()[$r['lane']]['url'])." {\n"
                 ."\t\t\theader_up X-Laneshift-Lane {$r['lane']}\n\t\t\theader_up X-Laneshift-Request-Id {http.request.uuid}\n\t\t}\n\t}\n";
         }
         $out .= "\thandle {\n\t\treverse_proxy ".self::hostport($map->phpUrl())."\n\t}\n}\n";
