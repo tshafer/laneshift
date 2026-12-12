@@ -139,7 +139,9 @@ export function serialize(value) {
 }
 
 /**
- * @param redis   an ioredis-like client (getBuffer/set/del): redis sessions and the cache
+ * @param redis   an ioredis-like client (getBuffer/set/del): redis sessions and the cache. Its
+ *                keyPrefix must equal Laravel's database.redis.options.prefix
+ * @param prefix  Laravel's cache prefix, config('cache.prefix'); required with redis
  * @param readRow `(id) => ({ payload, last_activity })` from the sessions table, for the
  *                database driver
  */
@@ -150,9 +152,13 @@ export function createLaravel({
   guard = 'web',
   redis,
   readRow,
-  prefix = '',
+  prefix,
   lifetime = 120,
 }) {
+  // A wrong prefix reads nothing, so every user would look like a guest: never default it.
+  if (redis && typeof prefix !== 'string') {
+    throw new Error("createLaravel: pass Laravel's cache prefix (config('cache.prefix')) as prefix")
+  }
   const keys = [appKey, ...previousKeys].map(parseKey)
 
   /** EncryptCookies: the value is prefixed with an HMAC of the cookie name. */

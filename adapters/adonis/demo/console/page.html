@@ -25,7 +25,7 @@
         <dt>session</dt><dd>{{sessionId}}…</dd>
         <dt>session store</dt><dd>{{driver}}</dd>
       </dl>
-      <p class="note">AdonisJS created this session. Rust and Go verify its cookie with the same APP_KEY and read the same store.</p>
+      <p class="note">AdonisJS created this session. Every lane verifies its cookie with the same APP_KEY and reads the same store.</p>
     </section>
     <section class="card">
       <h2>Ask every runtime</h2>
@@ -36,7 +36,7 @@
       <p class="note">“Answered by” is the <code>X-Laneshift-Lane</code> header the proxy adds to each response.</p>
     </section>
     <section class="card wide">
-      <h2>One cache, three runtimes</h2>
+      <h2>One cache, every runtime</h2>
       <form class="row" id="write">
         <input id="value" maxlength="80" value="hello from {{lane}}" aria-label="Value to cache">
         <button>Write from <span class="lane-name">{{lane}}</span></button>

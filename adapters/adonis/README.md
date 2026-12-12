@@ -16,7 +16,7 @@ Open http://127.0.0.1:18620 and sign in (the form is filled in: `demo@example.co
 `secret-password`). The same page is then built by Node (AdonisJS), Rust or Go: the switcher
 at the top moves you (a proxy cookie, `laneshift_lane`), and `/console` keeps its URL. Each
 shows the same logged-in user and which runtime answered. Login and logout stay on AdonisJS. Write a value to the
-shared cache from one runtime and watch all three read it, or post without a CSRF token and
+shared cache from one runtime and watch every one read it, or post without a CSRF token and
 see it refused. Ctrl-C stops everything.
 
 It needs Node 24+, Go, Cargo, curl and redis. The first run installs packages and compiles
@@ -71,8 +71,8 @@ import { createLaravel } from 'laneshift-adonis/laravel'
 
 const laravel = createLaravel({
   appKey: env.get('LARAVEL_APP_KEY'),
-  redis: redis.connection().ioConnection, // keyPrefix = Laravel's redis prefix
-  prefix: 'laravel_cache:',               // Laravel's cache prefix
+  redis: redis.connection().ioConnection, // keyPrefix = database.redis.options.prefix
+  prefix: env.get('LARAVEL_CACHE_PREFIX'), // config('cache.prefix'); required, never guessed
 })
 
 const session = await laravel.session(request.header('cookie')) // null for guests

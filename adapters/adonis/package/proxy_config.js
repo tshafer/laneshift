@@ -5,7 +5,8 @@
  */
 export function toProxyConfig({ app_url: appUrl, lanes = {}, routes = [], ...rest }) {
   const origin = rest.origin ?? 'node'
-  const all = { ...lanes, [origin]: { url: appUrl } }
+  // The origin can do everything.
+  const all = { ...lanes, [origin]: { capabilities: ['*'], ...lanes[origin], url: appUrl } }
 
   for (const [name, lane] of Object.entries(all)) {
     if (!/^https?:\/\/[^/]+/.test(lane?.url ?? '')) {

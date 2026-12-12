@@ -19,7 +19,7 @@ const redis = (entries) => ({
   },
 })
 const app = (options) =>
-  createLaravel({ appKey: f.keys.current, previousKeys: [f.keys.old], ...options })
+  createLaravel({ appKey: f.keys.current, previousKeys: [f.keys.old], prefix: '', ...options })
 const header = (name) => `laravel_session=${f.cookies[name]}`
 
 test('reads real Laravel sessions from redis and database, php and json', async () => {
@@ -61,6 +61,10 @@ test('never guesses: a stored session it cannot read is an error', async () => {
     const lane = app({ redis: redis({ [f.sessionId]: value }) })
     await assert.rejects(lane.session(header('cbc')), UndecodableSession, value)
   }
+})
+
+test('the redis prefix is never guessed', () => {
+  assert.throws(() => createLaravel({ appKey: f.keys.current, redis: redis({}) }), /cache prefix/)
 })
 
 test('CSRF like VerifyCsrfToken', async () => {

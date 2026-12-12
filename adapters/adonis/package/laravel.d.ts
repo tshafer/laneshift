@@ -20,7 +20,7 @@ export interface LaravelOptions {
   }
   /** The database driver: one row of the sessions table */
   readRow?: (id: string) => Promise<{ payload: string; last_activity: number } | undefined | null>
-  /** Cache prefix (plus the redis prefix, if the client does not add it) */
+  /** config('cache.prefix'); required with redis (plus the redis prefix, if the client does not add it) */
   prefix?: string
   /** SESSION_LIFETIME in minutes */
   lifetime?: number

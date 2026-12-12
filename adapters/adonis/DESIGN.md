@@ -112,8 +112,11 @@ AdonisJS's own libraries; live: `demo/e2e.sh`.
 | `csrf-verify` (`_token`, `X-CSRF-TOKEN`, `X-XSRF-TOKEN`) | yes |
 | `cache` (get, put, forget; redis store) | yes |
 
-The export (made by the origin) carries each lane's `capabilities`; the proxy does not act on
-them yet.
+Go and Rust `cache` has no offline vector: it is proven live only, by `demo/e2e.sh` (written
+by AdonisJS's bentocache, read by both, tag deletion included).
+
+The export gives the origin `capabilities: ["*"]` and passes on each lane's declared list;
+the proxy does not act on them yet.
 
 On lane routes Adonis's own session, Shield and auth middleware must not run: they would set
 an `adonis-session` cookie and reject Laravel's tokens. `demo/start/kernel.ts` shows it.
@@ -140,6 +143,8 @@ Go and Rust next to AdonisJS:
 
 AdonisJS next to Laravel:
 
+- A session holding a PHP enum, reference or custom-serialized (`C:`) object: the whole
+  session is an error, even if only an unrelated key holds one.
 - `SESSION_ENCRYPT=true` (it errors), and the cookie, file and memcached session drivers.
 - Laravel's cache tags and locks; non-redis cache stores.
 - `AuthenticateSession`'s password-hash check, and Laravel 13's origin-based CSRF pass
