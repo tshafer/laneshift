@@ -14,3 +14,12 @@ Start with `php artisan laneshift:doctor`.
 | Shadow report is empty | Route lacks `shadow: true`, request is not GET/HEAD, sample is too low, or `report` path is not writable. |
 | Config change ignored by proxy | Invalid config is rejected and the previous one kept; check the proxy log. Send `SIGHUP` to force reload. |
 | Proxy health returns 503 | At least one lane's `/__laneshift/health` failed. |
+| `401` from a lane with a valid token | `tokenable_type` differs from the configured provider model (check `Relation::morphMap()`), the token expired, or the timezone is not UTC. See [Sanctum](/features/sanctum). |
+| `429` from `X-Served-By: proxy` | The edge `rate_limit` in the route map tripped. Raise it, or `redis-cli DEL` the `<prefix><hash>` key. |
+| Edge and PHP limits do not share a counter | The proxy's `--cache-prefix` is not the full Redis key prefix Laravel uses (connection prefix + `cache.prefix`). See [rate limiting](/features/rate-limit). |
+| A lane flag never turns on | The flag store is not Redis, the prefix differs, or you are using the crate's `Laneshift::flags()` (a different store). See [flags](/features/flags-maintenance). |
+| Lane answers while `php artisan down` | The lane has no maintenance middleware, or its down-file path is wrong (`LANESHIFT_DOWN_FILE`). |
+| `503` on health during `down` (Go) | Add `/__laneshift/*` to `Maintenance.Except`. |
+| SSE arrives in one burst | Something in front of the proxy buffers it, or PHP is not flushing (`ob_flush(); flush();`). See [streaming](/features/streaming). |
+| SSE or WebSocket drops after 5 minutes of silence | `--stream-idle-timeout`. Send keep-alives or raise the flag. |
+| No `trace_id` in lane logs | The lane has no tracing middleware; [`make:lane`](/features/make-lane) scaffolds do not include it. See [tracing](/features/tracing). |
