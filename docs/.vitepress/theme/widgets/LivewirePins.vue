@@ -54,11 +54,13 @@ const { st, call } = useLive()
 const isDemo = computed(() => set.value === 'demo')
 const got = ref<Record<string, { lane: string; why: string; status: number }>>({})
 const real = ref<Record<string, string>>({}) // Livewire's update and script URIs as this app prints them (they can carry a hashed prefix)
+const snapshot = ref('') // the page's own component, so the POST is a real (no-op) Livewire round trip
 async function discover() {
   const h = await call('/demo/livewire', { redirect: 'follow' })
   const path = (u?: string) => (u ? new URL(u, location.href).pathname : '')
   const js = path(h?.text.match(/src="([^"]*livewire[^"]*\.js[^"]*)"/)?.[1]), up = path(h?.text.match(/data-update-uri="([^"]+)"/)?.[1])
   real.value = { GET: js, POST: up }
+  snapshot.value = h ? new DOMParser().parseFromString(h.text, 'text/html').querySelector('[wire\\:snapshot]')?.getAttribute('wire:snapshot') ?? '' : ''
 }
 onMounted(async () => { if (await probe()) { set.value = 'demo'; await discover() } })
 const glob = (p: string) => p.replace(/\{[^}]+\}/g, '*')
@@ -86,9 +88,10 @@ const moved = computed(() => rows.value.filter((x) => x.r.kind === 'api' && !!x.
 const conflicts = computed(() => rules.value.filter((x) => x.lane !== 'php' && routes.value.some((r) => (r.kind === 'system' || r.kind === 'page' || (r.kind === 'embed' && listed.value)) && (globRe(x.path).test(sample(r.p)) || globRe(glob(r.p)).test(x.path.replace(/\*/g, 'x'))))))
 const stuck = computed(() => rows.value.filter(broken))
 
+async function sendAll() { for (const x of [...rows.value]) await send(x) }
 async function send(x: (typeof rows.value)[number]) {
   if (isDemo.value) {
-    const h = await call(x.r.p, x.r.m === 'POST' ? { json: { _token: await csrf(), components: [] }, headers: { 'X-Livewire': '' } } : { redirect: 'follow' })
+    const h = await call(x.r.p, x.r.m === 'POST' ? { json: { _token: await csrf(), components: [{ snapshot: snapshot.value, updates: {}, calls: [] }] }, headers: { 'X-Livewire': '1' } } : { redirect: 'follow' })
     if (!h) return
     const pin = h.headers['x-laneshift-pinned']
     got.value = { ...got.value, [x.r.m + x.r.p]: { lane: h.lane, status: h.status, why: pin ? `pinned: ${pin}` : 'route map / fallback' } }
@@ -130,7 +133,7 @@ const code = computed(() => [
       <label v-if="!isDemo" class="wg-check"><span class="wg-label">API rules →</span>
         <Select v-model="apiLane" aria-label="lane for the API rules"><option>php</option><option>rust</option><option>go</option></Select></label>
     </div>
-    <button v-if="isDemo" type="button" class="wg-btn sm primary" style="justify-self:start" @click="rows.reduce((p, x) => p.then(() => send(x)), Promise.resolve())">send all {{ rows.length }} for real</button>
+    <button v-if="isDemo" type="button" class="wg-btn sm primary" style="justify-self:start" @click="sendAll">send all {{ rows.length }} for real</button>
     <div v-else class="wg-row">
       <label class="wg-check"><input v-model="badRule" type="checkbox" /> add a rule that matches a Livewire route (mistake)</label>
       <label v-if="set === 'blade'" class="wg-check"><input v-model="listed" type="checkbox" /> page listed in <code>laneshift.pins</code></label>
