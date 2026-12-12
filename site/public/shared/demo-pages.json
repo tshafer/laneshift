@@ -17,7 +17,7 @@
         },
         {
             "key": "perf",
-            "label": "Performance",
+            "label": "Performance and observability",
             "blurb": "Cache it, measure it, watch it"
         },
         {
@@ -368,7 +368,7 @@
                 "go"
             ],
             "docs": "features/contracts",
-            "glyph": "validation"
+            "glyph": "export-config"
         },
         {
             "key": "resources",

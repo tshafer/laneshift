@@ -14,13 +14,9 @@
  *   match    extra path prefixes that count as "this page" (shop product pages, lane-prefixed urls)
  */
 return [
+    // the feature groups (shared with the header's Features menu and the docs sidebar) plus the demo-only Tools
     'groups' => [
-        'routing' => ['Routing and lanes', 'Which lane answers, and why'],
-        'state' => ['Auth and state', 'One login, one cache, one queue'],
-        'safety' => ['Safety and migration', 'Move a route without a big bang'],
-        'perf' => ['Performance', 'Cache it, measure it, watch it'],
-        'security' => ['Security and data', 'Laravel-compatible crypto, files and rules'],
-        'frameworks' => ['Frameworks', 'Inertia and Livewire next to the lanes'],
+        ...array_column(array_map(fn ($g) => [$g['key'], [$g['label'], $g['blurb']]], json_decode(file_get_contents(__DIR__.'/../../site/public/shared/features.json'), true)['groups']), 1, 0),
         'tools' => ['Tools', 'Operate and diagnose'],
     ],
 
@@ -52,7 +48,7 @@ return [
         ['key' => 'signed', 'group' => 'security', 'title' => 'Signed URLs', 'desc' => 'Same HMAC and expiry rules in every lane.', 'see' => 'A temporary signed URL made in PHP and verified by Go or Rust, and back.', 'href' => '/demo/signed', 'lanes' => ['php', 'rust', 'go'], 'docs' => 'features/signed-urls', 'glyph' => 'signed-urls'],
         ['key' => 'crypt', 'group' => 'security', 'title' => 'Crypt and Hash', 'desc' => 'Encrypt in one lane, decrypt in another.', 'see' => 'Crypt payloads and bcrypt hashes that every lane can open.', 'href' => '/demo/crypt', 'lanes' => ['php', 'rust', 'go'], 'docs' => 'features/crypt-hash', 'glyph' => 'crypt'],
         ['key' => 'validation', 'group' => 'security', 'title' => 'Validation', 'desc' => "Laravel's rules, messages and 422 JSON.", 'see' => 'The same form checked by PHP and by the lane; identical 422 bodies.', 'href' => '/demo/validation', 'lanes' => ['php', 'rust', 'go'], 'docs' => 'features/validation', 'glyph' => 'validation'],
-        ['key' => 'contracts', 'group' => 'safety', 'title' => 'Contracts', 'desc' => 'One PHP contract, three lanes, one test matrix.', 'see' => 'The billing contract, its generated Rust/Go/Schema, a live cross-lane matrix and a button that breaks the contract.', 'href' => '/demo/contracts', 'lanes' => ['php', 'rust', 'go'], 'docs' => 'features/contracts', 'glyph' => 'validation'],
+        ['key' => 'contracts', 'group' => 'safety', 'title' => 'Contracts', 'desc' => 'One PHP contract, three lanes, one test matrix.', 'see' => 'The billing contract, its generated Rust/Go/Schema, a live cross-lane matrix and a button that breaks the contract.', 'href' => '/demo/contracts', 'lanes' => ['php', 'rust', 'go'], 'docs' => 'features/contracts', 'glyph' => 'export-config'],
         ['key' => 'resources', 'group' => 'security', 'title' => 'Resources', 'desc' => 'Length, simple and cursor pagination.', 'see' => 'Paginated products from a lane, diffed against Eloquent.', 'href' => '/demo/resources', 'lanes' => ['php', 'rust', 'go'], 'docs' => 'features/resources', 'glyph' => 'resources'],
         ['key' => 'storage', 'group' => 'security', 'title' => 'Storage', 'desc' => 'Uploads, signed links and S3 from a lane.', 'see' => 'Upload an image through a lane; PHP lists and serves the same file.', 'href' => '/demo/storage', 'lanes' => ['php', 'rust', 'go'], 'docs' => 'features/storage', 'glyph' => 'storage'],
         ['key' => 'broadcast', 'group' => 'security', 'title' => 'Broadcasting', 'desc' => 'Pusher and Reverb events sent from any lane.', 'see' => 'A lane signs and sends an event; your browser gets it over a WebSocket.', 'href' => '/demo/broadcast', 'lanes' => ['php', 'rust', 'go'], 'docs' => 'features/broadcasting', 'glyph' => 'broadcasting'],

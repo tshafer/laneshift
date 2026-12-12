@@ -55,9 +55,6 @@ export const PAGES: Record<string, PageArt> = {
   'ROADMAP-IDEAS': { icon: 'suggest' },
 }
 
-// sidebar dropdown headers (config.mjs puts an .ls-g[data-i] marker in their text)
-export const GROUPS = ['route-map', 'sessions', 'shadow', 'bench', 'signed-urls', 'compose']
-
 // near-miss slugs from other workstreams resolve by their last path segment
 const ALIASES: Record<string, string> = {
   crypt: 'features/crypt-hash', hash: 'features/crypt-hash', encryption: 'features/crypt-hash', 'crypt-and-hash': 'features/crypt-hash',
