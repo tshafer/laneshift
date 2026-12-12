@@ -97,7 +97,7 @@ async fn lock_block_waits_for_release() {
 #[tokio::test]
 async fn flag_rules_match_the_contract() {
     let app = app_with(json!({"redis": {"url": redis_url(), "prefix": format!("hf{}:", rid())}})).await;
-    php("flags_set", json!({"redis": redis_url(), "redis_prefix": app.raw().config().redis.prefix, "flags": {
+    php("flags_set", json!({"redis": redis_url(), "redis_prefix": app.raw().config().redis.prefix, "cache_prefix": app.raw().config().cache.prefix, "flags": {
         "on": true, "off": false, "users": {"enabled": true, "percentage": 0, "users": ["5"]},
         "half": {"enabled": true, "percentage": 50}, "full": {"enabled": true, "percentage": 100},
         "dis": {"enabled": false, "percentage": 100}, "rustonly": {"enabled": true, "lanes": ["go"]}}}));

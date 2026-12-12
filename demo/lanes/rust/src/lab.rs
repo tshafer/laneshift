@@ -203,7 +203,7 @@ pub async fn flags(State(s): State<AppState>) -> Response {
     };
     let (all, banner) = (f.all().await, f.active("lane-banner").await);
     match (all, banner) {
-        (Ok(rows), Ok(banner)) => reply(200, json!({"lane": "rust", "banner": banner, "redis_hash": format!("{}{}", s.ls.config().redis.prefix, s.ls.config().flags.key),
+        (Ok(rows), Ok(banner)) => reply(200, json!({"lane": "rust", "banner": banner, "redis_hash": format!("{}laneshift:feature:*", s.ls.config().cache_key("")),
             "flags": rows.iter().map(|(n, v)| json!({"name": n, "value": v, "active": laneshift::flags::truthy(v)})).collect::<Vec<_>>()})),
         (Err(e), _) | (_, Err(e)) => fail(e),
     }

@@ -36,7 +36,7 @@ while [ -s "$queue" ] && [ "$n" -lt "$MAX" ]; do
   dir=${url%/*}/
   grep -oE '(href|src)="[^"]*"' "$T/body" | sed -E 's/^(href|src)="//;s/"$//;s/&amp;/\&/g' | while read -r l; do
     case $l in
-      ''|'#'*|mailto:*|tel:*|javascript:*|data:*) continue;;
+      ''|'#'*|mailto:*|tel:*|javascript:*|data:*|*'${'*|*'{{'*) continue;;   # ${..}: a JS template literal in an inline script, not a link
       http://localhost:*|http://127.0.0.1:*) l=/${l#*://*/};;
       http*|//*) continue;;                                      # external: not ours to judge
       /*) ;;

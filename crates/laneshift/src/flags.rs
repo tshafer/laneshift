@@ -1,14 +1,13 @@
-//! Shared feature flags (ARCHITECTURE.md §11): one Redis HASH `<redis.prefix>laneshift:flags`, field = flag name,
-//! value = JSON. PHP writes (`Laneshift\Flags`, `artisan laneshift:flags`); lanes only read.
+//! Shared feature flags (ARCHITECTURE.md §18): flag `<name>` is the cache entry `<cache_prefix>laneshift:feature:<name>`
+//! (PHP-serialized `['enabled', 'percentage', 'users', 'lanes']`, or a bare bool), names listed in `laneshift:feature-index`.
+//! PHP writes (`Laneshift\Flags`, `artisan laneshift:flags`); lanes only read.
 //! Truthy: `true`, a non-zero number, a non-empty string, an array/object. Missing, `false`, `0`, `""`, `null`: off.
-use crate::{Laneshift, Result};
-use redis::aio::ConnectionManager;
+use crate::{cache::Cache, Laneshift, Result};
 use serde_json::Value;
 
 #[derive(Clone)]
 pub struct Flags {
-    conn: ConnectionManager,
-    key: String,
+    cache: Cache,
 }
 
 pub fn truthy(v: &Value) -> bool {
@@ -21,26 +20,35 @@ pub fn truthy(v: &Value) -> bool {
     }
 }
 
+const PREFIX: &str = "laneshift:feature:";
+const INDEX: &str = "laneshift:feature-index";
+
 impl Flags {
     pub(crate) fn new(ls: &Laneshift) -> Result<Self> {
-        let c = ls.config();
-        Ok(Self { conn: ls.redis()?, key: format!("{}{}", c.redis.prefix, c.flags.key) })
+        Ok(Self { cache: ls.cache()? })
     }
 
-    /// The stored JSON value (`None` = no such flag). Unparseable values read as `None`.
+    /// The stored value as JSON (`None` = no such flag).
     pub async fn value(&self, name: &str) -> Result<Option<Value>> {
-        let raw: Option<Vec<u8>> = redis::cmd("HGET").arg(&self.key).arg(name).query_async(&mut self.conn.clone()).await?;
-        Ok(raw.and_then(|r| serde_json::from_slice(&r).ok()))
+        Ok(self.cache.get(&format!("{PREFIX}{name}")).await?.map(|v| v.to_json()))
     }
 
     pub async fn active(&self, name: &str) -> Result<bool> {
         Ok(self.value(name).await?.is_some_and(|v| truthy(&v)))
     }
 
-    /// Every flag, sorted by name.
+    /// Every flag in the index, sorted by name.
     pub async fn all(&self) -> Result<Vec<(String, Value)>> {
-        let raw: Vec<(String, Vec<u8>)> = redis::cmd("HGETALL").arg(&self.key).query_async(&mut self.conn.clone()).await?;
-        let mut out: Vec<_> = raw.into_iter().filter_map(|(k, v)| Some((k, serde_json::from_slice(&v).ok()?))).collect();
+        let names: Vec<String> = match self.cache.get(INDEX).await? {
+            Some(crate::Value::Array(kv)) => kv.iter().filter_map(|(_, v)| v.as_str().map(String::from)).collect(),
+            _ => vec![],
+        };
+        let mut out = vec![];
+        for n in names {
+            if let Some(v) = self.value(&n).await? {
+                out.push((n, v));
+            }
+        }
         out.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(out)
     }

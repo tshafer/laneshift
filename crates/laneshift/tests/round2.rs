@@ -319,9 +319,9 @@ async fn maintenance_cache_driver_reads_what_php_stores() {
 }
 
 #[tokio::test]
-async fn feature_flags_read_the_shared_redis_hash() {
+async fn feature_flags_read_the_shared_cache_entries() {
     let l = ls(json!({"redis": {"url": redis_url(), "prefix": format!("fl{}:", rid())}})).await;
-    php("flags_set", json!({"redis": redis_url(), "redis_prefix": l.config().redis.prefix, "flags": {
+    php("flags_set", json!({"redis": redis_url(), "redis_prefix": l.config().redis.prefix, "cache_prefix": l.config().cache.prefix, "flags": {
         "on": true, "off": false, "pct": 25, "zero": 0, "beta": "variant-b", "empty": "", "obj": {"users": [1, 2]}, "nul": null}}));
     let f = l.flags().unwrap();
     for (name, want) in [("on", true), ("off", false), ("pct", true), ("zero", false), ("beta", true), ("empty", false), ("obj", true), ("nul", false), ("missing", false)] {
