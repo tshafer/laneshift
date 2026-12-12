@@ -11,12 +11,19 @@ Artisan::command('demo:export-config', function () {
     $json = json_decode(file_get_contents($path), true);
     foreach ($json['routes'] as &$exported) {
         foreach (config('laneshift.routes') as $src) {
-            if (($src['path'] ?? null) === $exported['path'] && ($src['lane'] ?? null) === $exported['lane'] && isset($src['rate_limit'])) {
-                $exported['rate_limit'] = $src['rate_limit'];
+            if (($src['path'] ?? null) === $exported['path'] && ($src['lane'] ?? null) === $exported['lane']) {
+                foreach (['rate_limit', 'canary', 'cache'] as $key) {
+                    if (isset($src[$key])) {
+                        $exported[$key] = $src[$key];
+                    }
+                }
             }
         }
     }
     unset($exported);
+    if ($c = config('laneshift.console')) {
+        $json['console'] = $c;
+    }
     if ($rl = config('laneshift.rate_limit')) {
         $json['rate_limit'] = $rl;
     }

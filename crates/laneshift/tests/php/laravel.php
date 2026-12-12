@@ -122,9 +122,10 @@ case 'down_cache': // CacheBasedMaintenanceMode payload as `artisan down` stores
     cache_repo($a)->put($a['down_key'], $a['payload']); out(true); break;
 case 'down_cache_clear':
     out(cache_repo($a)->forget($a['down_key'])); break;
-case 'flags_set': // what Laneshift\Flags::set() stores (ARCHITECTURE.md section 11): HSET <prefix>laneshift:flags name json
-    $r = redis_mgr($a)->connection();
-    foreach ($a['flags'] as $n => $v) { $r->hset('laneshift:flags', $n, json_encode($v)); }
+case 'flags_set': // what Laneshift\Flags::set() stores (ARCHITECTURE.md section 18): cache `laneshift:feature:<name>` forever + the name index
+    $c = cache_repo($a);
+    foreach ($a['flags'] as $n => $v) { $c->forever('laneshift:feature:'.$n, $v); }
+    $c->forever('laneshift:feature-index', array_keys($a['flags']));
     out(true); break;
 default: fwrite(STDERR, "unknown cmd\n"); exit(2);
 }

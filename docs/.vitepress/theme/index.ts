@@ -11,6 +11,7 @@ import { registerWidgets } from './widgets/register'
 import './art/iso.css'
 import './art/art.css'
 import './art/sidebar.gen.css'
+import './shared-header.css'
 
 export default {
   extends: DefaultTheme,

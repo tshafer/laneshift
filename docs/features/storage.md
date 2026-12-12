@@ -56,3 +56,13 @@ The other calls are `Get`, `Delete`, `Size`, `List(dir)` and `URL(path)`.
 ## Tested against
 
 Local URLs, `url()` and path normalisation are compared with real Laravel and Flysystem output. S3 presigned URLs and header signing are compared with `aws-sdk-php`. The S3 operations (put, get, head, delete, paginated list, multipart) run against an in-process fake that re-derives every SigV4 signature itself; MinIO was not available when this was written.
+
+## Rust lane notes: uploads are not trusted
+
+`Upload::from_multipart` stores `<dir>/<40 random chars>.<ext>`. The extension and the stored `Content-Type` come from the file's **content** (png, jpg, gif, webp, pdf, zip, or `txt` for plain text; anything else gets none), never from the client's file name or header, so a `.php` or `.html` name cannot reach the disk. The caller still limits the body size and checks the type it wants (the demo accepts images only).
+
+## Signed local URLs
+
+`temporary_url` on a local disk appends `?expires=<unix>&signature=<hmac_sha256(url, APP_KEY)>`. `verify_signed_url` checks it against `APP_KEY` and `APP_PREVIOUS_KEYS` and returns `invalid` or `expired`. The URL a lane signs must be the one it later verifies, so give the disk an absolute `url` (the host is part of the signature, as in Laravel).
+
+Demo: `/demo/rust-storage` uploads through the Rust lane, lists the file from PHP and from Rust, and opens signed links (valid, tampered, expired).

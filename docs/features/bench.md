@@ -1,5 +1,7 @@
 # 14. Benchmarks
 
+<ClientOnly><BenchChart/></ClientOnly>
+
 `laneshift-bench` measures one endpoint implemented in every lane, through the proxy and (with `--direct`) straight at each lane, and writes `docs/bench/results.json`. The tables below are rendered from that file when the docs are built. Nothing on this page is typed by hand: re-run the tool, rebuild, and the numbers change.
 
 ## Run it

@@ -39,3 +39,35 @@ mux.Handle("POST /broadcasting/auth", bc.AuthHandler(func(r *http.Request, chann
 ## Tested against
 
 Event requests (query, signature and body) and channel auth responses are compared byte for byte with `pusher-php-server`. The end-to-end test runs `Event` against an HTTP server that verifies signatures with `VerifyEventRequest`; it does not run a real Reverb.
+
+## Rust lane notes
+
+What goes on the wire, byte for byte as the PHP SDK sends it:
+
+- body: `{"name":…,"data":"<JSON string>","channel":…}` (one channel) or `"channels":[…]` (several, split in chunks of 100), plus `"socket_id"` to exclude the sender. JSON is escaped like PHP's `json_encode` (`\/`, `\uXXXX`).
+- query: `auth_key, auth_timestamp, auth_version=1.0, body_md5`, then `auth_signature = hmac_sha256(secret, "POST\n/apps/{id}/events\n" + sorted "k=v&…")`.
+- channel names must match `[-a-zA-Z0-9_=@,.;]+` (164 chars max); socket ids look like `123.456`.
+
+`Broadcast::auth(channel, socket_id, user)` answers `/broadcasting/auth`: `{"auth":"<key>:<sig>"}`; presence channels add `channel_data` (`{"user_id":"7","user_info":{…}}`, signed with the socket id and channel). Public channels are refused, as in Laravel. Whether the user may join is your decision, not the library's.
+
+::: code-group
+```php [PHP]
+broadcast(new OrderShipped($order))->toOthers();
+```
+```rust [Rust]
+let b = ls.broadcast();
+b.event(&["private-orders.1"], "OrderShipped", &json!({"id": 1}), Some("123.456")).await?;
+let auth = b.auth("presence-room.1", &socket_id, Some(&PresenceUser { id: "7".into(), info: Some(json!({"name": "Ann"})) }))?;
+```
+```go [Go]
+b := ls.Broadcast()
+b.Event(ctx, []string{"private-orders.1"}, "OrderShipped", map[string]any{"id": 1}, "123.456")
+auth, _ := b.Auth("presence-room.1", socketID, &laneshift.PresenceUser{ID: "7", Info: map[string]any{"name": "Ann"}})
+```
+:::
+
+`prepare_event` returns the signed request without sending it (URL, body, `string_to_sign`, signature). `verify_request` and `verify_auth` are the server side, for tests or a small receiver.
+
+## Demo
+
+`/demo/rust-broadcast` shows the signed request and the delivery to your browser over WebSocket. No Reverb is installed in the demo, so the Rust lane hosts a small Pusher-protocol receiver (HTTP API with signature check, WebSocket with `connection_established`, public/private/presence subscribe and auth). The page prints which receiver answered. With `REVERB_*` set and `php artisan reverb:start` running, the same call goes to Reverb instead.

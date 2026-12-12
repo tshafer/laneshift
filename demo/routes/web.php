@@ -4,19 +4,38 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\Round3Controller;
+use App\Http\Controllers\MediaController;
+use App\Http\Controllers\Round3GoController;
 use App\Http\Controllers\ShopController;
+use App\Http\Middleware\ServerTiming;
 use Illuminate\Support\Facades\Route;
 
 // Shop (PHP lane)
 // / is the marketing site (site/dist); the demo's own home lives at /demo/home.
 Route::get('/', [DemoController::class, 'site']);
 Route::get('/assets/{path}', fn (string $path) => app(DemoController::class)->site('assets/'.$path))->where('path', '[A-Za-z0-9._\-/]+');
+// Shared header assets (site/public/shared), reachable from every app on this origin.
+Route::get('/shared/{path}', fn (string $path) => app(DemoController::class)->site('shared/'.$path))->where('path', '[A-Za-z0-9._\-]+');
 Route::get('/favicon.svg', fn () => app(DemoController::class)->site('favicon.svg'));
 // /demo itself is public/demo/ (static assets): php -S answers 404 for a bare directory, so home is /demo/home.
 Route::get('/demo/home', [DemoController::class, 'home'])->name('home');
-Route::get('/shop', [ShopController::class, 'index'])->name('shop');
-Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('product');
-Route::get('/cart', [ShopController::class, 'cart'])->name('cart');
+// Switchable pages (demo/render-pages.md): the same three are also served at /lane/php/..., and by the Rust and Go
+// lanes at /lane/rust/... and /lane/go/.... Server-Timing + no-store on all of them so timings are never cached.
+Route::middleware(ServerTiming::class)->group(function () {
+    Route::get('/shop', [ShopController::class, 'index'])->name('shop');
+    Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('product');
+    Route::get('/cart', [ShopController::class, 'cart'])->name('cart');
+    Route::get('/lane/php/shop', [ShopController::class, 'index']);
+    Route::get('/lane/php/shop/{slug}', [ShopController::class, 'show']);
+    Route::get('/lane/php/cart', [ShopController::class, 'cart']);
+});
+// Lanes without a session send visitors here once, so the shared session (and its CSRF token) exists; then back.
+Route::get('/lane/boot', function (\Illuminate\Http\Request $r) {
+    $r->session()->token();
+    $next = (string) $r->query('next', '/shop');
+
+    return redirect(preg_match('#^/lane/(rust|go)/[A-Za-z0-9/_.\-?&=%+]*$#', $next) ? $next.(str_contains($next, '?') ? '&' : '?').'booted=1' : '/shop');
+});
 Route::post('/cart/add', [ShopController::class, 'add'])->name('cart.add');
 Route::post('/cart/clear', [ShopController::class, 'clear'])->name('cart.clear');
 Route::post('/checkout', [ShopController::class, 'checkout'])->name('checkout');
@@ -46,6 +65,29 @@ Route::prefix('demo')->group(function () {
     Route::post('/edge/limiter/hit', [DemoController::class, 'edgeLimiterHit']);
     Route::post('/edge/limiter/clear', [DemoController::class, 'edgeLimiterClear']);
     Route::get('/bench', [DemoController::class, 'bench'])->name('demo.bench');
+    // round 3A: signed URLs, Crypt + Hash, validation, resources + pagination
+    Route::view('/signed-rust', 'demo.signed-rust')->name('demo.signed.rust');
+    Route::view('/crypt-rust', 'demo.crypt-rust')->name('demo.crypt.rust');
+    Route::view('/validation-rust', 'demo.validation-rust')->name('demo.validation.rust');
+    Route::view('/resources-rust', 'demo.resources-rust')->name('demo.resources.rust');
+    Route::get('/rust-storage', [MediaController::class, 'storage'])->name('demo.rust-storage');
+    Route::get('/rust-storage/file/{path}', [MediaController::class, 'file'])->where('path', 'uploads/[A-Za-z0-9._-]+');
+    Route::get('/rust-broadcast', [MediaController::class, 'broadcast'])->name('demo.rust-broadcast');
+    Route::get('/signed', [DemoController::class, 'signed'])->name('demo.signed');
+    Route::get('/crypt', [DemoController::class, 'crypt'])->name('demo.crypt');
+    Route::get('/validation', [DemoController::class, 'validation'])->name('demo.validation');
+    Route::get('/resources', [DemoController::class, 'resources'])->name('demo.resources');
+
+    // Laravel's side of features 24-27: the Go lane serves the same operations under /lane/go/...
+    Route::prefix('r3')->middleware('throttle:60,1')->group(function () {
+        Route::get('/signed/make', [Round3GoController::class, 'signedMake']);
+        Route::get('/signed/dl/{id}', [Round3GoController::class, 'signedDownload'])->name('r3.signed.dl')->middleware('signed');
+        Route::post('/crypt', [Round3GoController::class, 'crypt']);
+        Route::post('/crypt/decrypt', [Round3GoController::class, 'decrypt']);
+        Route::post('/hash', [Round3GoController::class, 'hash']);
+        Route::post('/hash/check', [Round3GoController::class, 'hashCheck']);
+        Route::post('/validate', [Round3GoController::class, 'validate']);
+    });
 });
 
 // Round 3 (PHP side): canary, response cache with tag invalidation, live console
@@ -80,6 +122,23 @@ Route::prefix('lane/php')->group(function () {
     Route::get('/search', [LaneController::class, 'search']);
     Route::get('/ping', [LaneController::class, 'ping']);
     Route::get('/sse', [LaneController::class, 'sse']);
+    Route::get('/storage/list', [MediaController::class, 'list']);
+    Route::post('/storage/put', [MediaController::class, 'put']);
+});
+
+// Round 3A: the PHP side of the signed / crypt / hash / validation / resource lane API
+Route::prefix('lane/php')->controller(\App\Http\Controllers\Round3aController::class)->group(function () {
+    Route::get('/signed/link', 'signedLink');
+    Route::get('/signed/download/{id}', 'signedDownload')->name('r3a.download')->middleware('signed');
+    Route::post('/signed/verify', 'signedVerify');
+    Route::post('/crypt/encrypt', 'cryptEncrypt');
+    Route::post('/crypt/decrypt', 'cryptDecrypt');
+    Route::post('/crypt/cookie', 'cookieSet');
+    Route::get('/crypt/cookie', 'cookieGet');
+    Route::post('/hash/make', 'hashMake');
+    Route::post('/hash/check', 'hashCheck');
+    Route::post('/validate', 'validateForm');
+    Route::get('/products/page', 'productsPage');
 });
 
 // Shadow-diffed endpoint: the proxy sends it to Rust and replays it to this action.
@@ -93,3 +152,11 @@ Route::get('/docs/{path?}', [DemoController::class, 'docs'])->where('path', '.*'
 
 // Every lane answers the health contract; the proxy aggregates it.
 Route::get('/__laneshift/health', fn () => response()->json(['ok' => true, 'lane' => 'php']));
+
+// Proxy features (round 3): canary rollback demo with the proxy console embedded.
+Route::prefix('demo/canary-live')->group(function () {
+    Route::get('/', [\App\Http\Controllers\ProxyDemoController::class, 'canary'])->name('demo.canary-live');
+    Route::get('/hit', fn () => response()->json(['lane' => 'php', 'ok' => true]));
+    Route::get('/state', [\App\Http\Controllers\ProxyDemoController::class, 'canaryState']);
+    Route::post('/percent', [\App\Http\Controllers\ProxyDemoController::class, 'canarySet']);
+});

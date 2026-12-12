@@ -48,6 +48,14 @@ const ROUND2 = {
   16: ['SSE and WebSocket', 'The proxy flushes event streams per write and tunnels WebSocket upgrades. Lanes need no change.'],
   18: ['Flags and maintenance', 'php artisan down and shared feature flags with percentage rollouts, honoured by every lane.'],
   19: ['Docker compose', 'laneshift:compose writes a compose file and Dockerfiles for PHP, Rust, Go and the proxy.'],
+  21: ['Canary rollout', 'Send a percentage of a route to another lane; the proxy rolls it back by itself when errors pass your limit.'],
+  22: ['Response cache', 'The proxy caches a route in Redis and any lane or PHP drops entries by tag.'],
+  23: ['Live console', 'Lane latency, route hits, canary and cache state in the browser, and as laneshift:top.'],
+  24: ['Signed URLs', 'Make and verify Laravel signed and temporary signed URLs in Rust and Go.'],
+  25: ['Crypt and Hash', 'Encrypter payloads and bcrypt/argon2id hashes that Laravel reads and writes.'],
+  26: ['Validation', 'Laravel rules and English messages, with the same 422 body.'],
+  27: ['Resources and pagination', 'JsonResource wrapping and the length, simple and cursor paginators.'],
+  28: ['Storage and broadcasting', 'Local and S3 disks, multipart uploads, and Pusher/Reverb events and auth.'],
 }
 const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${FEATURE_ICON[n] ? icon(FEATURE_ICON[n]) : ''}<h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
 $('#feat').innerHTML = FEATURES.map((f, i) => cell(i + 1, ...f)).join('')

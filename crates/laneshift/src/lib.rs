@@ -1,4 +1,5 @@
 //! laneshift: serve selected Laravel routes from Rust while sharing sessions, cache, locks and queues.
+pub mod broadcast;
 pub mod cache;
 pub mod config;
 pub mod crypt;
@@ -6,11 +7,17 @@ mod error;
 pub mod php;
 mod entities;
 pub mod flags;
+pub mod hash;
 pub mod maintenance;
 pub mod queue;
 pub mod ratelimit;
+pub mod rcache;
+pub mod resource;
 pub mod sanctum;
 pub mod session;
+pub mod signed;
+pub mod storage;
+pub mod validation;
 pub mod trace;
 
 pub use cache::{Cache, Guard, Lock};
@@ -19,8 +26,19 @@ pub use error::{Error, Result};
 pub use php::Value;
 pub use queue::{Job, Queue};
 pub use ratelimit::RateLimiter;
+pub use broadcast::Broadcast;
+pub use rcache::ResponseCache;
 pub use sanctum::{Auth, AccessToken};
+pub use storage::{Disk, Storage, Upload};
 pub use session::{verify_csrf, Session};
+pub use crypt::Crypt;
+pub use hash::Hash;
+pub use resource::Resource;
+pub use signed::{Signed, SignedError};
+pub use validation::{Validated, ValidationErrors, Validator};
+
+pub mod helpers;
+pub mod prelude;
 
 use sqlx::AnyPool;
 use std::sync::Arc;
@@ -60,6 +78,14 @@ impl Laneshift {
     pub fn config(&self) -> &Config {
         &self.0.config
     }
+    /// `Crypt::encrypt` / `encrypt_string` with this app's key(s) and cipher.
+    pub fn crypt(&self) -> crypt::Crypt {
+        crypt::Crypt(self.0.enc.clone())
+    }
+    /// Signed URLs keyed with `APP_KEY` (+ `APP_PREVIOUS_KEYS` when verifying).
+    pub fn signed(&self) -> Signed {
+        Signed::new(&self.0.config.app_key, &self.0.config.previous_keys)
+    }
     pub fn encrypter(&self) -> &crypt::Encrypter {
         &self.0.enc
     }
@@ -88,6 +114,16 @@ impl Laneshift {
     }
     pub fn flags(&self) -> Result<flags::Flags> {
         flags::Flags::new(self)
+    }
+    /// `Storage::disk($name)` from the exported `disks` config.
+    pub fn disk(&self, name: &str) -> Result<Disk> {
+        Storage::disk(&self.0.config, name)
+    }
+    pub fn broadcast(&self) -> Broadcast {
+        Broadcast::new(&self.0.config.broadcast)
+    }
+    pub fn response_cache(&self) -> Result<ResponseCache> {
+        ResponseCache::new(self)
     }
     pub fn queue(&self) -> Result<Queue> {
         Queue::new(self, LANE)

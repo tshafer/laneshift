@@ -1,5 +1,7 @@
 # 15. make:lane and suggest
 
+<ClientOnly><LaneScaffoldSuggest/></ClientOnly>
+
 Two commands that answer "where do I start?" and "how do I start?".
 
 ## `laneshift:make:lane`
