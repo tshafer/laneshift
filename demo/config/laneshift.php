@@ -17,6 +17,13 @@ return [
             'percent' => 20, 'lane' => 'go', 'sticky' => 'none',
             'rollback' => ['max_error_rate' => 0.3, 'min_requests' => 10, 'window_seconds' => 60],
         ]],
+        // The same canary with Rust on trial (the Canary pages' lane switcher picks which pair to drive).
+        ['path' => '/demo/canary-live/hit-rust', 'lane' => 'php', 'methods' => ['GET'], 'canary' => [
+            'percent' => 20, 'lane' => 'rust', 'sticky' => 'none',
+            'rollback' => ['max_error_rate' => 0.3, 'min_requests' => 10, 'window_seconds' => 60],
+        ]],
+        // Response cache: the Rust lane tags its own response, like /lane/go/tagged below (PHP's is /demo/rcache/catalog).
+        ['path' => '/lane/rust/tagged', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
         ['path' => '/lane/rust/ping', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]],
         ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'HEAD', 'POST']],
         ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
@@ -30,6 +37,8 @@ return [
         ['path' => '/lane/go/*', 'lane' => 'go', 'methods' => ['GET', 'HEAD', 'POST']],
         // Shadowed: Rust answers, the proxy replays to PHP and diffs.
         ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
+        // Shadowed: Go answers, the proxy replays to PHP and diffs (the Shadow page's second primary lane).
+        ['path' => '/api/v3/*', 'lane' => 'go', 'shadow' => true],
     ],
 
     // Contracts (§31B): PHP serves the #[Handles] classes of app/Contracts like any other lane; contracts/ is committed.

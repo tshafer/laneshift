@@ -79,11 +79,10 @@ func newMedia(r *round3, port string) *media {
 	m.pub, _ = st.Disk("public")
 	m.signed, _ = st.Disk("signed")
 	if m.builtin {
-		// Per-boot random secret and its own app id: only this process (sender and receiver) knows it.
-		sec := make([]byte, 16)
-		rand.Read(sec)
+		// Secret = hex(hmac_sha256(raw APP_KEY, "laneshift-demo-broadcast")), shared with the php and rust lanes; own app id.
+		sec := demoBroadcastSecret(r.cfg.App.Key)
 		lc := *r.cfg
-		lc.Broadcast = laneshift.BroadcastConfig{Driver: "reverb", AppID: "laneshift-demo-go", Key: "laneshift-key", Secret: hex.EncodeToString(sec),
+		lc.Broadcast = laneshift.BroadcastConfig{Driver: "reverb", AppID: "laneshift-demo-go", Key: "laneshift-key", Secret: sec,
 			Host: "127.0.0.1", Port: laneshift.FlexString(port), Scheme: "http"}
 		m.bc, _ = laneshift.NewBroadcast(&lc)
 	} else {
@@ -266,7 +265,7 @@ func (m *media) s3Presign(w http.ResponseWriter, req *http.Request) {
 	p := req.URL.Query().Get("path")
 	var u string
 	if err == nil {
-		u, err = d.TemporaryURL(req.Context(), p, time.Now().Add(300*time.Second))
+		u, err = d.TemporaryURL(req.Context(), p, time.Now().Truncate(time.Second).Add(300*time.Second))
 	}
 	if err != nil {
 		writeJSON(w, 422, map[string]any{"lane": "go", "error": err.Error()})
@@ -577,4 +576,18 @@ func (m *media) ws(w http.ResponseWriter, req *http.Request) {
 			m.hub.mu.Unlock()
 		}
 	}
+}
+
+func demoBroadcastSecret(appKey string) string {
+	raw := []byte(appKey)
+	if b, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(appKey, "base64:")); err == nil && strings.HasPrefix(appKey, "base64:") {
+		raw = b
+	}
+	if len(raw) == 0 { // no usable APP_KEY: random per boot
+		raw = make([]byte, 32)
+		rand.Read(raw)
+	}
+	m := hmac.New(sha256.New, raw)
+	m.Write([]byte("laneshift-demo-broadcast"))
+	return hex.EncodeToString(m.Sum(nil))
 }

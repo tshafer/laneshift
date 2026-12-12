@@ -173,16 +173,13 @@
             "group": "state",
             "title": "Sanctum tokens",
             "desc": "Mint a token, call a protected route.",
-            "see": "A personal access token with abilities, checked in Rust or in Go.",
-            "href": "/lane/rust/lab",
+            "see": "A personal access token with abilities, minted and checked in PHP, Rust or Go.",
+            "href": "/demo/sanctum",
             "lanes": [
+                "php",
                 "rust",
                 "go"
             ],
-            "variants": {
-                "rust": "/lane/rust/lab",
-                "go": "/lane/go/round2"
-            },
             "docs": "features/sanctum",
             "glyph": "sanctum"
         },
@@ -289,15 +286,12 @@
             "title": "Signed URLs",
             "desc": "Same HMAC and expiry rules in every lane.",
             "see": "A temporary signed URL made in PHP and verified by Go or Rust, and back.",
-            "href": "/demo/signed",
+            "href": "/demo/signed-rust",
             "lanes": [
-                "go",
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
-            "variants": {
-                "go": "/demo/signed",
-                "rust": "/demo/signed-rust"
-            },
             "docs": "features/signed-urls",
             "glyph": "signed-urls"
         },
@@ -307,15 +301,12 @@
             "title": "Crypt and Hash",
             "desc": "Encrypt in one lane, decrypt in another.",
             "see": "Crypt payloads and bcrypt hashes that every lane can open.",
-            "href": "/demo/crypt",
+            "href": "/demo/crypt-rust",
             "lanes": [
-                "go",
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
-            "variants": {
-                "go": "/demo/crypt",
-                "rust": "/demo/crypt-rust"
-            },
             "docs": "features/crypt-hash",
             "glyph": "crypt"
         },
@@ -325,16 +316,28 @@
             "title": "Validation",
             "desc": "Laravel's rules, messages and 422 JSON.",
             "see": "The same form checked by PHP and by the lane; identical 422 bodies.",
-            "href": "/demo/validation",
+            "href": "/demo/validation-rust",
             "lanes": [
-                "go",
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
-            "variants": {
-                "go": "/demo/validation",
-                "rust": "/demo/validation-rust"
-            },
             "docs": "features/validation",
+            "glyph": "validation"
+        },
+        {
+            "key": "contracts",
+            "group": "safety",
+            "title": "Contracts",
+            "desc": "One PHP contract, three lanes, one test matrix.",
+            "see": "The billing contract, its generated Rust/Go/Schema, a live cross-lane matrix and a button that breaks the contract.",
+            "href": "/demo/contracts",
+            "lanes": [
+                "php",
+                "rust",
+                "go"
+            ],
+            "docs": "features/contracts",
             "glyph": "validation"
         },
         {
@@ -343,15 +346,12 @@
             "title": "Resources",
             "desc": "Length, simple and cursor pagination.",
             "see": "Paginated products from a lane, diffed against Eloquent.",
-            "href": "/demo/resources",
+            "href": "/demo/resources-rust",
             "lanes": [
-                "go",
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
-            "variants": {
-                "go": "/demo/resources",
-                "rust": "/demo/resources-rust"
-            },
             "docs": "features/resources",
             "glyph": "resources"
         },
@@ -363,13 +363,10 @@
             "see": "Upload an image through a lane; PHP lists and serves the same file.",
             "href": "/demo/rust-storage",
             "lanes": [
+                "php",
                 "rust",
                 "go"
             ],
-            "variants": {
-                "rust": "/demo/rust-storage",
-                "go": "/demo/storage"
-            },
             "docs": "features/storage",
             "glyph": "storage"
         },
@@ -381,7 +378,9 @@
             "see": "Rust signs and sends an event; your browser gets it over a WebSocket.",
             "href": "/demo/rust-broadcast",
             "lanes": [
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/broadcasting",
             "glyph": "broadcasting"
