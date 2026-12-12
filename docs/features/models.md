@@ -1,5 +1,7 @@
 # 8. Model import
 
+<ClientOnly><ModelImport/></ClientOnly>
+
 ```bash
 php artisan laneshift:models
 ```

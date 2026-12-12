@@ -1,5 +1,7 @@
 # 7. Queue bridge
 
+<ClientOnly><QueueBridgeFlow/></ClientOnly>
+
 Lanes push and consume jobs in Laravel's Redis queue format:
 
 | Key | Contents |
