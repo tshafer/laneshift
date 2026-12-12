@@ -43,7 +43,7 @@ async function liveAuth(kind: 'login' | 'logout') {
   await csrfTok(lv.call, true); await refresh()
 }
 onMounted(() => { lv.call('/lane/php/session').then((h) => h && refresh()) })
-const liveCurl = computed(() => `# the same cookie jar works against every lane\ncurl -c jar -b jar ${stackBase()}/lane/php/session\ncurl -b jar ${stackBase()}/lane/rust/session   # same session_id, user_id, csrf_token\ncurl -b jar ${stackBase()}/lane/go/session\ncurl -b jar -X POST -H "X-CSRF-TOKEN: <csrf_token>" ${stackBase()}/lane/rust/csrf`)
+const liveCurl = computed(() => `# the same cookie jar works against every lane\ncurl -c jar -b jar ${stackBase() || location.origin}/lane/php/session\ncurl -b jar ${stackBase() || location.origin}/lane/rust/session   # same session_id, user_id, csrf_token\ncurl -b jar ${stackBase() || location.origin}/lane/go/session\ncurl -b jar -X POST -H "X-CSRF-TOKEN: <csrf_token>" ${stackBase() || location.origin}/lane/rust/csrf`)
 
 const parseKey = (k: string) => unb64(k.replace(/^base64:/, ''))
 async function hmacSha1(key: Uint8Array, data: string) {

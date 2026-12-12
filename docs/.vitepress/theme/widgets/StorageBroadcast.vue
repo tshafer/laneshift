@@ -13,16 +13,17 @@ const isLive = computed(() => lv.st.value.mode !== 'simulated')
 const lr = ref<{ lane: string; req: string; status: number; ms: number; body: string } | null>(null), who = ref('')
 const show = (h: any, body?: string) => { if (h) lr.value = { lane: h.lane, req: `${h.method} ${h.url}`, status: h.status, ms: h.ms, body: (body ?? (h.json ? JSON.stringify(h.json, null, 2) : h.text)).slice(0, 1400) } }
 const bare = () => pu.value.channels.split(',')[0].trim() || 'demo-room'
+const rustChan = () => 'demo.' + bare().replace(/^(private|presence)-/, '').replace(/[^A-Za-z0-9_-]/g, '-')
 const goChan = () => 'demo-' + bare().replace(/^(private|presence)-/, '').replace(/[^A-Za-z0-9._-]/g, '-')
 async function liveS3() { show(await lv.call('/lane/rust/s3/presign?path=' + encodeURIComponent(s3.value.key))) }
 async function liveUpload() {
-  const t = await csrf(lv.call), fd = new FormData(); fd.append('file', new Blob([`laneshift docs widget ${new Date().toISOString()}\n`], { type: 'text/plain' }), 'widget.txt')
+  const t = await csrf(lv.call), fd = new FormData(); fd.append('file', new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))], { type: 'image/png' }), 'widget.png')
   show(await lv.call('/lane/rust/upload', { method: 'POST', body: fd, headers: { 'X-CSRF-TOKEN': t, 'X-Laneshift-Demo': '1' } }))
 }
 async function liveList() { show(await lv.call('/lane/rust/uploads?ttl=60')) }
 async function liveSend(l: 'rust' | 'go') {
   let data: unknown = pu.value.data; try { data = JSON.parse(pu.value.data) } catch { /* string */ }
-  const h = l === 'rust' ? await post(lv.call, 'rust', '/broadcast', { channel: bare(), event: pu.value.event, message: pu.value.data, socket_id: pu.value.socket || null })
+  const h = l === 'rust' ? await post(lv.call, 'rust', '/broadcast', { channel: rustChan(), event: pu.value.event, message: pu.value.data, socket_id: pu.value.socket || null })
     : await post(lv.call, 'go', '/broadcast/event', { channel: goChan(), event: pu.value.event, data })
   show(h)
   const rx = await lv.call(l === 'rust' ? '/lane/rust/broadcast/log' : '/lane/go/broadcast/received')
@@ -141,8 +142,8 @@ const trunc = (h: string) => h.slice(0, 16) + '…'
 
     <div v-if="isLive" class="wg-row" aria-label="real calls">
       <span class="wg-label">real call</span>
-      <template v-if="section === 's3'"><button type="button" class="wg-btn primary" @click="liveS3">presign on rust: /s3/presign?path={{ s3.key }}</button><button type="button" class="wg-btn" @click="liveUpload">upload a file (rust)</button><button type="button" class="wg-btn" @click="liveList">list uploads + signed urls</button></template>
-      <template v-else-if="section === 'event'"><button type="button" class="wg-btn primary" data-lane="rust" @click="liveSend('rust')">Broadcast::event from rust → {{ bare() }}</button><button type="button" class="wg-btn" data-lane="go" @click="liveSend('go')">from go → {{ goChan() }}</button></template>
+      <template v-if="section === 's3'"><button type="button" class="wg-btn primary" @click="liveS3">presign on rust: /s3/presign?path={{ s3.key }}</button><button type="button" class="wg-btn" @click="liveUpload">upload a 1×1 png (rust)</button><button type="button" class="wg-btn" @click="liveList">list uploads + signed urls</button></template>
+      <template v-else-if="section === 'event'"><button type="button" class="wg-btn primary" data-lane="rust" @click="liveSend('rust')">Broadcast::event from rust → {{ rustChan() }}</button><button type="button" class="wg-btn" data-lane="go" @click="liveSend('go')">from go → {{ goChan() }}</button></template>
       <template v-else><button type="button" class="wg-btn" @click="liveLogin">log in as demo user</button><button type="button" class="wg-btn primary" data-lane="rust" @click="liveAuthCall('rust')">Broadcast::auth on rust</button><button type="button" class="wg-btn" data-lane="go" @click="liveAuthCall('go')">on go</button><span v-if="who" class="wg-hint">{{ who }}</span></template>
     </div>
     <div v-if="isLive && lr" class="wg-log" style="max-height:none" aria-label="real response"><div><LanePill :lane="lr.lane as any" /> {{ lr.req }} → <b :class="lr.status < 400 ? 'wg-ok' : 'wg-bad'">{{ lr.status }}</b> <span class="wg-dim">{{ lr.ms }}ms · X-Laneshift-Lane: {{ lr.lane }}</span></div><pre style="margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ lr.body }}</pre></div>

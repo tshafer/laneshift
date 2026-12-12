@@ -21,7 +21,7 @@ async function liveFlag() {
   const out: Rd[] = [{ ...short(w), text: 'POST /lane/go/features ' + JSON.stringify(body) + ' → ' + short(w).text }]
   if (w.status === 422) liveNote.value = 'the demo lanes only manage the flags new-checkout and dark-banner: ' + (w.json?.error ?? '')
   else liveNote.value = ''
-  const r = await lv.call('/lane/rust/flags'); if (r) out.push({ ...short(r), text: 'GET /lane/rust/flags → ' + JSON.stringify((r.json?.flags ?? []).filter((x: any) => x.name === name.value)) })
+  const r = await lv.call('/lane/rust/flags'); if (r) out.push({ ...short(r), text: 'GET /lane/rust/flags (lists the lane-banner flag hash, not new-checkout) → ' + JSON.stringify(r.json?.flags ?? []) })
   const g = await lv.call('/lane/go/features'); if (g) out.push({ ...short(g), text: 'GET /lane/go/features → ' + JSON.stringify((g.json?.flags ?? []).filter((x: any) => x.name === name.value)) })
   rdFlag.value = out
 }
