@@ -2,23 +2,23 @@
 @section('title','Crypt and Hash')
 @section('content')
 <h1>Crypt and Hash</h1>
-<p class="lead">Laravel's <code>Encrypter</code> (AES-256-CBC with HMAC, or GCM) and <code>Hash</code> (bcrypt, argon2id), in Rust. Whatever one lane produces, the other reads: payloads, encrypted cookies, password hashes.</p>
+<p class="lead">Laravel's <code>Encrypter</code> (AES-256-CBC with HMAC, or GCM) and <code>Hash</code> (bcrypt, argon2id), in PHP, Rust and Go. Whatever one lane produces, the other reads: payloads, encrypted cookies, password hashes.</p>
 
 <h2>1. Encrypt in one lane, decrypt in the other</h2>
-<div class="row"><input id="text" value="meet me at the loading dock" size="30" aria-label="Text"> encrypt in <select id="encl"><option>rust</option><option>php</option></select>
- decrypt in <select id="decl"><option>php</option><option>rust</option></select> <button id="enc">Encrypt, then decrypt</button></div>
+<div class="row"><input id="text" value="meet me at the loading dock" size="30" aria-label="Text"> encrypt in <select id="encl"><option>rust</option><option>go</option><option>php</option></select>
+ decrypt in <select id="decl"><option>php</option><option>rust</option><option>go</option></select> <button id="enc">Encrypt, then decrypt</button></div>
 <div class="lanecols"><div id="eout" class="card out"></div><div id="dout" class="card out"></div></div>
 
 <h2>2. An encrypted cookie, round trip with PHP</h2>
-<p class="mut">The cookie is <code>lane_note</code>. PHP's <code>EncryptCookies</code> middleware encrypts what PHP sets and decrypts what arrives; the Rust lane does the same by hand with <code>encrypt_cookie</code> / <code>decrypt_cookie</code> (HMAC name prefix included). The browser only ever holds ciphertext.</p>
-<div class="row"><input id="note" value="set by the browser's favourite lane" size="30" aria-label="Cookie value"> set it with <select id="cset"><option>rust</option><option>php</option></select>
- read it with <select id="cget"><option>php</option><option>rust</option></select> <button id="ck">Set, then read</button> <button id="ckx" class="alt">Corrupt the cookie, then read</button></div>
+<p class="mut">The cookie is <code>lane_note</code>. PHP's <code>EncryptCookies</code> middleware encrypts what PHP sets and decrypts what arrives; the Rust and Go lanes do the same by hand with <code>encrypt_cookie</code> / <code>EncryptCookie</code> (HMAC name prefix included). The browser only ever holds ciphertext.</p>
+<div class="row"><input id="note" value="set by the browser's favourite lane" size="30" aria-label="Cookie value"> set it with <select id="cset"><option>rust</option><option>go</option><option>php</option></select>
+ read it with <select id="cget"><option>php</option><option>rust</option><option>go</option></select> <button id="ck">Set, then read</button> <button id="ckx" class="alt">Corrupt the cookie, then read</button></div>
 <div class="lanecols"><div id="cs" class="card out"></div><div id="cg" class="card out"></div></div>
 <div class="card"><strong>What the browser stores</strong> <span class="mut">(document.cookie cannot see it: HttpOnly, so this is the Set-Cookie value the lane reported)</span><pre id="craw">-</pre></div>
 
 <h2>3. Password hashes</h2>
-<div class="row"><input id="pw" value="correct horse battery staple" size="28" aria-label="Password"> hash in <select id="hl"><option>rust</option><option>php</option></select>
- check in <select id="hc"><option>php</option><option>rust</option></select> <button id="hs">Hash, then check</button></div>
+<div class="row"><input id="pw" value="correct horse battery staple" size="28" aria-label="Password"> hash in <select id="hl"><option>rust</option><option>go</option><option>php</option></select>
+ check in <select id="hc"><option>php</option><option>rust</option><option>go</option></select> <button id="hs">Hash, then check</button></div>
 <div class="lanecols"><div id="hout" class="card out"></div><div id="cout" class="card out"></div></div>
 @endsection
 @push('scripts')<script>

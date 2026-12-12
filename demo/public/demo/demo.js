@@ -1,4 +1,5 @@
-// Calls a URL on the real origin and reports which lane answered (X-Served-By header set by the lane itself).
+// Calls a URL on the real origin and reports which lane answered. The lane is read from X-Laneshift-Lane, which the
+// proxy sets from the route it actually forwarded to; never from the response body, which a lane writes about itself.
 window.lane = async function (url, opts = {}) {
   const csrf = document.querySelector('meta[name=csrf-token]').content;
   const init = { method: 'GET', credentials: 'same-origin', ...opts, headers: { Accept: 'application/json', ...(opts.headers || {}) } };
@@ -11,7 +12,7 @@ window.lane = async function (url, opts = {}) {
   try { res = await fetch(url, init); text = await res.text(); }
   catch (e) { out = { ok: false, lane: 'unreachable', status: 0, ms: performance.now() - t, body: String(e), data: null }; lastCall(out, init.method, url); return out; }
   let data = null; try { data = JSON.parse(text); } catch (_) {}
-  out = { ok: res.ok, status: res.status, lane: res.headers.get('X-Served-By') || (data && data.lane) || 'unknown', ms: performance.now() - t, body: text, data };
+  out = { ok: res.ok, status: res.status, lane: res.headers.get('X-Laneshift-Lane') || 'unknown', ms: performance.now() - t, body: text, data };
   lastCall(out, init.method, url);
   return out;
 };
@@ -29,6 +30,16 @@ function lastCall(r, method, url) {
   const el = document.getElementById('sb-last'); if (!el) return;
   el.innerHTML = `<span class="mut">last call</span> <span class="badge ${esc(r.lane)}">${esc(r.lane)}</span> <b>${esc(method)} ${esc(String(url).split('?')[0])}</b> <span class="ms">${r.ms.toFixed(1)} ms</span>`;
 }
+
+// status bar: which lane really answered this page. Navigation responses expose no headers to script, so ask the
+// same URL again with HEAD and read X-Laneshift-Lane from that answer (the proxy routes it exactly as it routed the page).
+(function () {
+  const b = document.getElementById('sb-lane'); if (!b) return;
+  fetch(location.pathname + location.search, { method: 'HEAD', credentials: 'same-origin' }).then((r) => {
+    const l = r.headers.get('X-Laneshift-Lane') || 'unknown';
+    b.textContent = l; b.className = 'badge ' + l; b.title = 'X-Laneshift-Lane: ' + l + ' (HEAD ' + location.pathname + ')';
+  }).catch(() => { b.className = 'badge'; b.textContent = 'unknown'; });
+})();
 
 // status bar: how this page itself was delivered (Navigation Timing)
 addEventListener('load', () => setTimeout(() => {

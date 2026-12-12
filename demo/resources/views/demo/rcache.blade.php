@@ -11,7 +11,7 @@
 @push('scripts')<script>
 get.onclick=async()=>{const t=performance.now();const res=await fetch('/demo/rcache/catalog',{headers:{Accept:'application/json'}});const body=await res.text();const ms=performance.now()-t;
  const c=res.headers.get('X-Laneshift-Cache')||'(none: proxy cache not active)';
- cat.innerHTML=`<div class="who"><span class="badge ${c==='HIT'?'ok':'bad'}">${esc(c)}</span> ${c==='HIT'?'<span class="badge go">served by the proxy</span>':badge(res.headers.get('X-Served-By')||'php')} <span class="ms">${ms.toFixed(1)} ms</span></div><pre></pre>`;
+ cat.innerHTML=`<div class="who"><span class="badge ${c==='HIT'?'ok':'bad'}">${esc(c)}</span> ${c==='HIT'?'<span class="badge">served from the proxy cache</span> ':''}${badge(res.headers.get('X-Laneshift-Lane')||'?')} <span class="ms">${ms.toFixed(1)} ms</span></div><pre></pre>`;
  cat.querySelector('pre').textContent=JSON.stringify(JSON.parse(body),null,2);};
 upd.onclick=async()=>show('#upd-out',await lane('/demo/rcache/product',{method:'POST',json:{}}),'<span class="mut">tag products forgotten</span>');
 </script>@endpush

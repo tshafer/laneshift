@@ -62,7 +62,7 @@ const auth=async ch=>show('#auth-out',await lane('/lane/go/broadcast/auth',{meth
 $('auth').onclick=()=>auth($('authch').value); $('authp').onclick=()=>auth('presence-room.1');
 
 $('tg').onclick=async()=>{const t=performance.now(); const res=await fetch('/lane/go/tagged',{credentials:'same-origin'}); const text=await res.text();
-  const r={ok:res.ok,status:res.status,lane:res.headers.get('X-Served-By')||'unknown',ms:performance.now()-t,body:text};
+  const r={ok:res.ok,status:res.status,lane:res.headers.get('X-Laneshift-Lane')||'unknown',ms:performance.now()-t,body:text};
   show('#tg-out',r,`<span class="mut">X-Laneshift-Cache: <b>${esc(res.headers.get('X-Laneshift-Cache')||'(absent: the proxy has no response cache for this route)')}</b></span>`);};
 $('fg').onclick=async()=>show('#tg-out',await lane('/lane/go/tagged/forget',{method:'POST',headers:D}));
 </script>@endpush
