@@ -1,4 +1,4 @@
-# 16. SSE and WebSocket passthrough
+# SSE and WebSocket passthrough
 
 <ClientOnly><StreamProxy/></ClientOnly>
 

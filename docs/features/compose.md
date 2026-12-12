@@ -1,4 +1,4 @@
-# 19. Docker compose
+# Docker compose
 
 <ClientOnly><ComposeGenerator/></ClientOnly>
 

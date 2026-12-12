@@ -1,4 +1,4 @@
-# 31. Contracts and lane attributes
+# Contracts and lane attributes
 
 Write down what one HTTP operation accepts and returns **once**, in PHP. laneshift generates the Rust and Go types, the validation, the error answers and the handler hooks from it, and checks that PHP, Rust and Go really answer the same way.
 

@@ -1,4 +1,4 @@
-# 4. Proxy rules
+# Proxy rules
 
 <ClientOnly><ProxyRulesGenerator/></ClientOnly>
 

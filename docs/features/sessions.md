@@ -1,4 +1,4 @@
-# 3. Shared sessions, auth, CSRF
+# Shared sessions, auth, CSRF
 
 <ClientOnly><SessionCookieLab/></ClientOnly>
 
