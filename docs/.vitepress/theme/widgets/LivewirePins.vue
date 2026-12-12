@@ -60,7 +60,9 @@ async function discover() {
   const path = (u?: string) => (u ? new URL(u, location.href).pathname : '')
   const js = path(h?.text.match(/src="([^"]*livewire[^"]*\.js[^"]*)"/)?.[1]), up = path(h?.text.match(/data-update-uri="([^"]+)"/)?.[1])
   real.value = { GET: js, POST: up }
-  snapshot.value = h ? new DOMParser().parseFromString(h.text, 'text/html').querySelector('[wire\\:snapshot]')?.getAttribute('wire:snapshot') ?? '' : ''
+  // the demo page fetches the component as a fragment (PHP renders and signs it), so the snapshot is there
+  const c = await call('/demo/livewire/counter')
+  snapshot.value = c ? new DOMParser().parseFromString(c.text, 'text/html').querySelector('[wire\\:snapshot]')?.getAttribute('wire:snapshot') ?? '' : ''
 }
 // online there is only this stack (GETs plus a no-op Livewire round trip, so it is sent on load); the made-up route sets are static hosting
 onMounted(async () => { if (await probe()) { set.value = 'demo'; await discover(); await sendAll() } })
