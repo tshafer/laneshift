@@ -12,10 +12,7 @@ class Round3Controller extends Controller
 {
     public function canary(RouteMap $map)
     {
-        $c = new Canary($map);
-        $route = $c->routes()[0] ?? null;
-
-        return view('demo.canary', ['route' => $route, 'state' => $route ? $this->state($c, $route) : null]);
+        return view('demo.canary', ['route' => (new Canary($map))->routes()[0] ?? null]);
     }
 
     public function canaryAct(Request $request, RouteMap $map, string $action)

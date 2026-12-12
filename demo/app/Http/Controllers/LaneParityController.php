@@ -14,8 +14,10 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Laneshift\Canary;
 use Laneshift\Flags;
 use Laneshift\Maintenance;
+use Laneshift\RouteMap;
 
 /**
  * The PHP lane's side of every /lane/<lane>/... endpoint the Rust and Go lanes serve beyond the base set in LaneController
@@ -360,6 +362,44 @@ class LaneParityController extends Controller
     }
 
     // ---- canary + response cache ------------------------------------------------------------------
+
+    /** The canary route `path` names (default: the first one, the route /demo/canary shows). */
+    private function canaryRoute(Canary $c, string $path): ?array
+    {
+        return $path === '' ? ($c->routes()[0] ?? null) : collect($c->routes())->firstWhere('path', $path);
+    }
+
+    private function canaryBody(Canary $c, array $route): JsonResponse
+    {
+        return $this->j(['path' => $route['path'], 'key' => Canary::redisKey($route), 'config' => $route['canary'],
+            'live' => $c->state($route), 'effective' => $c->effective($route)]);
+    }
+
+    public function canaryState(Request $r, RouteMap $map)
+    {
+        $c = new Canary($map);
+        $route = $this->canaryRoute($c, (string) $r->query('path'));
+
+        return $route ? $this->canaryBody($c, $route) : $this->j(['error' => 'no such canary route'], 404);
+    }
+
+    public function canaryAct(Request $r, RouteMap $map, string $action)
+    {
+        if ($e = $this->guard($r)) {
+            return $e;
+        }
+        $c = new Canary($map);
+        if (! $route = $this->canaryRoute($c, (string) $r->input('path'))) {
+            return $this->j(['error' => 'no such canary route'], 404);
+        }
+        $percent = $r->input('percent');
+        if ($action === 'set' && (! is_numeric($percent) || $percent < 0 || $percent > 100)) {
+            return $this->j(['error' => 'percent must be 0-100'], 422);
+        }
+        $action === 'set' ? $c->set($route, (int) $percent) : $c->{$action}($route);
+
+        return $this->canaryBody($c, $route);
+    }
 
     public static function canaryFailing(): bool
     {

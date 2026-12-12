@@ -1,4 +1,5 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
+mod canary;
 mod contracts;
 mod contracts_impl;
 mod inertia_demo;
@@ -157,6 +158,8 @@ async fn main() {
         .merge(laneshift::axum_support::health_router())
         .route("/lane/rust/lab", get(lab::page))
         .route("/lane/rust/info", get(parity::info))
+        .route("/lane/rust/canary/state", get(canary::state))
+        .route("/lane/rust/canary/{action}", post(canary::act))
         .route("/lane/rust/features", get(parity::features))
         .route("/lane/rust/maintenance/down", post(parity::down))
         .route("/lane/rust/maintenance/up", post(parity::up))

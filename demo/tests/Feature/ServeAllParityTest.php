@@ -81,7 +81,7 @@ class ServeAllParityTest extends TestCase
         $this->switchTo('php', $guest);
         $this->login($user);
         $baseline = ['guest' => $this->fetchAll($guest), 'user' => $this->fetchAll($user)];
-        $servable = array_merge(array_keys(ServeMatrix::PAGES), ['/', '/demo/demo.css', '/demo/demo.js', '/docs/']);
+        $servable = array_merge(array_keys(ServeMatrix::PAGES), ['/demo/bench/results.json', '/', '/demo/demo.css', '/demo/demo.js', '/docs/']);
 
         foreach (['rust', 'go'] as $lane) {
             $this->switchTo($lane, $guest);

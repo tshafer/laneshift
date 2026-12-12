@@ -20,6 +20,12 @@ whatever the fallback is; their pages say `pinned to PHP: needs artisan` where a
 | `/demo/edge` | yes | yes | yes | static shell, JS calls /demo/edge/* and the lanes |
 | `/demo/rcache` | yes | yes | yes | static shell |
 | `/demo/console` | yes | yes | yes | static shell |
+| `/demo/doctor` | yes | yes | yes | static shell; the artisan output is a PHP-pinned fragment (/demo/doctor/data) |
+| `/demo/ops` | yes | yes | yes | static shell; maintenance and flags use /lane/*, suggest and compose are a PHP-pinned fragment (/demo/ops/data) |
+| `/demo/routes` | yes | yes | yes | static shell (route table from config), health from /lane/*/info; proxy rules are a PHP-pinned fragment (/demo/routes/data) |
+| `/demo/bench` | yes | yes | yes | static shell; every lane serves docs/bench/results.json per request (/demo/bench/results.json) |
+| `/demo/canary` | yes | yes | yes | static shell (route from config), state read and written by /lane/*/canary/* |
+| `/demo/canary-live` | yes | yes | yes | static shell, state read and written by /lane/*/canary/* |
 
 ## Static pass-through
 
@@ -44,16 +50,15 @@ whatever the fallback is; their pages say `pinned to PHP: needs artisan` where a
 |---|---|---|---|---|---|
 | `/lane/php/*` | any | yes | no | no | it IS the PHP lane API the session/cache pages compare against |
 | `/lane/boot` | GET | yes | no | no | creates the Laravel session and CSRF token a lane cannot mint |
-| `/demo/doctor` | GET | yes | no | no | needs artisan: runs `php artisan laneshift:doctor` |
-| `/demo/ops*` | any | yes | no | no | needs artisan: `down`/`up`, `laneshift:suggest`, `laneshift:compose` |
-| `/demo/routes` | GET | yes | no | no | needs artisan: `laneshift:proxy` snippets, health fan-out |
+| `/demo/doctor/data` | GET | yes | no | no | needs artisan: runs `php artisan laneshift:doctor` |
+| `/demo/ops/*` | any | yes | no | no | needs artisan (`laneshift:suggest`, `laneshift:compose`) or PHP `Laneshift\Flags` (flag writes from the rust lane, forget) |
+| `/demo/routes/data` | GET | yes | no | no | needs artisan: `laneshift:proxy` snippets |
 | `/demo/shadow/data` | GET | yes | no | no | needs artisan: `laneshift:shadow:report` |
 | `/demo/events` | GET | yes | no | no | Eloquent LaneEvent list (JSON) |
 | `/demo/edge/*` | any | yes | no | no | access-log reader and PHP RateLimiter |
-| `/demo/canary*` | any | yes | no | no | Laneshift\Canary (PHP package) and live Redis state |
+| `/demo/canary-live/state` | GET | yes | no | no | PHP copy of the canary state; the pages use /lane/*/canary/state |
 | `/demo/rcache/*` | any | yes | no | no | tag invalidation through Laneshift\Cache (PHP package) |
 | `/demo/console/*` | any | yes | no | no | runs `php artisan laneshift:top` |
-| `/demo/bench` | GET | yes | no | no | reads docs/bench/results.json at request time (an exported copy could go stale) |
 | `/demo/serve-all` | POST | yes | no | no | writes the fallback override through Laneshift\Fallback |
 | `/shop*` | any | yes | no | no | Blade + Eloquent paginator; lane renderers (ws4-render-rust/go) are not on main yet |
 | `/cart*` | any | yes | no | no | session write and Blade; same |

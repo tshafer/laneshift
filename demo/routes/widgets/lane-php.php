@@ -45,6 +45,8 @@ Route::prefix('lane/php')->group(function () use ($noCsrf) {
     Route::post('/maintenance/up', [P::class, 'up'])->withoutMiddleware($noCsrf);
 
     // canary + response cache
+    Route::get('/canary/state', [P::class, 'canaryState']);
+    Route::post('/canary/{action}', [P::class, 'canaryAct'])->whereIn('action', ['set', 'promote', 'rollback'])->withoutMiddleware($noCsrf);
     Route::get('/canary/failing', [P::class, 'failingGet']);
     Route::post('/canary/failing', [P::class, 'failingSet'])->withoutMiddleware($noCsrf);
     Route::get('/tagged', [P::class, 'tagged'])->withoutMiddleware([

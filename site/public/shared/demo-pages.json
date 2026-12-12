@@ -52,7 +52,9 @@
             "see": "Type a path and watch the table pick a lane, then a real request confirms it.",
             "href": "/demo/routes",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/route-map",
             "glyph": "route-map"
@@ -208,8 +210,9 @@
             "see": "A slider moves 10% of a route to Go; watch the split, then roll it back.",
             "href": "/demo/canary",
             "lanes": [
-                "go",
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/canary",
             "glyph": "canary"
@@ -222,8 +225,9 @@
             "see": "Move the slider, break the lane on purpose, watch the automatic rollback.",
             "href": "/demo/canary-live",
             "lanes": [
-                "go",
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/canary",
             "glyph": "health"
@@ -265,9 +269,9 @@
             "see": "The same endpoint through the proxy in three lanes: req/s and latency, on this machine.",
             "href": "/demo/bench",
             "lanes": [
-                "go",
+                "php",
                 "rust",
-                "php"
+                "go"
             ],
             "docs": "features/bench",
             "glyph": "bench"
@@ -453,7 +457,9 @@
             "see": "artisan down hits every lane; feature flags shared with them; which routes to move next.",
             "href": "/demo/ops",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/flags-maintenance",
             "glyph": "flags"
@@ -466,7 +472,9 @@
             "see": "Green and red checks for config, sessions, tables, lanes and proxy rules.",
             "href": "/demo/doctor",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/doctor",
             "glyph": "doctor"

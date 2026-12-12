@@ -121,4 +121,6 @@ func (p *parity) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /lane/go/rcache/product", p.demoPost(p.updateProduct))
 	mux.HandleFunc("GET /lane/go/info", p.info)
 	mux.HandleFunc("GET /lane/go/flags", p.listFeatures)
+	mux.HandleFunc("GET /lane/go/canary/state", p.canaryState)
+	mux.HandleFunc("POST /lane/go/canary/{action}", p.demoPost(p.canaryAct))
 }

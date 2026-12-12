@@ -25,6 +25,12 @@ class ServeMatrix
         '/demo/edge' => ['DemoController@edge', 'static shell, JS calls /demo/edge/* and the lanes'],
         '/demo/rcache' => ['Round3Controller@rcache', 'static shell'],
         '/demo/console' => ['Round3Controller@console', 'static shell'],
+        '/demo/doctor' => ['DemoController@doctor', 'static shell; the artisan output is a PHP-pinned fragment (/demo/doctor/data)'],
+        '/demo/ops' => ['DemoController@ops', 'static shell; maintenance and flags use /lane/*, suggest and compose are a PHP-pinned fragment (/demo/ops/data)'],
+        '/demo/routes' => ['DemoController@routes', 'static shell (route table from config), health from /lane/*/info; proxy rules are a PHP-pinned fragment (/demo/routes/data)'],
+        '/demo/bench' => ['DemoController@bench', 'static shell; every lane serves docs/bench/results.json per request (/demo/bench/results.json)'],
+        '/demo/canary' => ['Round3Controller@canary', 'static shell (route from config), state read and written by /lane/*/canary/*'],
+        '/demo/canary-live' => ['ProxyDemoController@canary', 'static shell, state read and written by /lane/*/canary/*'],
     ];
 
     public const STATIC = [
@@ -42,16 +48,15 @@ class ServeMatrix
     public const PINNED = [
         ['/lane/php/*', 'any', 'it IS the PHP lane API the session/cache pages compare against'],
         ['/lane/boot', 'GET', 'creates the Laravel session and CSRF token a lane cannot mint'],
-        ['/demo/doctor', 'GET', 'needs artisan: runs `php artisan laneshift:doctor`'],
-        ['/demo/ops*', 'any', 'needs artisan: `down`/`up`, `laneshift:suggest`, `laneshift:compose`'],
-        ['/demo/routes', 'GET', 'needs artisan: `laneshift:proxy` snippets, health fan-out'],
+        ['/demo/doctor/data', 'GET', 'needs artisan: runs `php artisan laneshift:doctor`'],
+        ['/demo/ops/*', 'any', 'needs artisan (`laneshift:suggest`, `laneshift:compose`) or PHP `Laneshift\\Flags` (flag writes from the rust lane, forget)'],
+        ['/demo/routes/data', 'GET', 'needs artisan: `laneshift:proxy` snippets'],
         ['/demo/shadow/data', 'GET', 'needs artisan: `laneshift:shadow:report`'],
         ['/demo/events', 'GET', 'Eloquent LaneEvent list (JSON)'],
         ['/demo/edge/*', 'any', 'access-log reader and PHP RateLimiter'],
-        ['/demo/canary*', 'any', 'Laneshift\Canary (PHP package) and live Redis state'],
+        ['/demo/canary-live/state', 'GET', 'PHP copy of the canary state; the pages use /lane/*/canary/state'],
         ['/demo/rcache/*', 'any', 'tag invalidation through Laneshift\Cache (PHP package)'],
         ['/demo/console/*', 'any', 'runs `php artisan laneshift:top`'],
-        ['/demo/bench', 'GET', 'reads docs/bench/results.json at request time (an exported copy could go stale)'],
         ['/demo/serve-all', 'POST', 'writes the fallback override through Laneshift\Fallback'],
         ['/shop*', 'any', 'Blade + Eloquent paginator; lane renderers (ws4-render-rust/go) are not on main yet'],
         ['/cart*', 'any', 'session write and Blade; same'],
@@ -68,7 +73,7 @@ class ServeMatrix
     /** Paths the cross-lane test fetches (GET, HTML) under every fallback setting. */
     public static function testPaths(): array
     {
-        return array_merge(array_keys(self::PAGES), ['/demo/doctor', '/demo/routes', '/demo/ops', '/demo/bench', '/demo/canary', '/shop', '/cart', '/login', '/', '/demo/demo.css', '/demo/demo.js', '/docs/']);
+        return array_merge(array_keys(self::PAGES), ['/demo/doctor/data', '/demo/routes/data', '/demo/ops/data', '/demo/bench/results.json', '/shop', '/cart', '/login', '/', '/demo/demo.css', '/demo/demo.js', '/docs/']);
     }
 
     public static function markdown(array $laneProbe = []): string
