@@ -108,4 +108,6 @@
 
 .wg-code code .tk-p { color: var(--muted-foreground); }
 /* .vp-doc p (0,1,1) beats .wg-hint (0,1,0): without this a hint paragraph gets VitePress's body line-height and margins */
-.vp-doc .wg p.wg-hint { margin: 4px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
+.vp-doc .wg p.wg-hint { margin: 4px 0 0; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.vp-doc .wg .wg-log li { margin: 0; line-height: 1.5; }
+.vp-doc .wg .wg-log li, .vp-doc .wg .wg-log code { font-size: 12px; }

@@ -95,6 +95,7 @@ class InertiaWidget extends Middleware
 
             return Inertia::render('Users/Index', self::props())->toResponse($request);
         });
+        $res->prepare($request); // what the kernel does: adds Content-Type to 409s and redirects
         app()->instance('request', $outer);
 
         $headers = [];

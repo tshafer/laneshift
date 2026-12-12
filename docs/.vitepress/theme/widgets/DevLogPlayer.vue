@@ -38,7 +38,7 @@ async function tail() {
   const ids = new Set<string>()
   for (const p of ['/search?q=a', '/api/v2/products', '/lane/rust/products', '/lane/go/products', '/lane/php/products', '/demo/session']) {
     const h = await call(p, { redirect: 'follow' })
-    if (h?.headers['x-laneshift-request-id']) ids.add(h.headers['x-laneshift-request-id'])
+    if (h?.headers['x-laneshift-request-id']) ids.add(h.headers['x-laneshift-request-id'].split(',')[0])
   }
   if (ids.size) {
     await new Promise((r) => setTimeout(r, 500)) // let the proxy and lanes write their lines

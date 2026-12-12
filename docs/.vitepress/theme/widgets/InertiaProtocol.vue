@@ -74,7 +74,8 @@ async function run() {
     const r = h.json
     const diff = [
       r.status !== want.status ? 'status' : '',
-      ...['content-type', 'x-inertia', 'x-inertia-location', 'x-inertia-redirect', 'x-inertia-version', 'location'].filter((k) => want.headers[k] !== r.headers[k]),
+      r.status === 200 && want.headers['content-type'] !== r.headers['content-type'] ? 'content-type' : '', // lanes send no body, so no content-type, on 409s and redirects
+      ...['x-inertia', 'x-inertia-location', 'x-inertia-redirect', 'x-inertia-version', 'location'].filter((k) => want.headers[k] !== r.headers[k]),
       want.page && canon(pageOf(r.body)) !== canon(pageOf(want.body)) ? 'page' : '',
     ].filter(Boolean)
     out.push({ lane, status: r.status, headers: r.headers, body: r.body, diff })
