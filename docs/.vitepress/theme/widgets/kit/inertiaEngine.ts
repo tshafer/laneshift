@@ -1,6 +1,6 @@
 // Plain module (not a component, the register glob ignores .ts): the inertia-laravel 3.8 rules from
 // Middleware::handle, PropsResolver, Response::toResponse, ported to JS. Verified against tests/Fixtures/inertia/*.json
-// by docs/.vitepress/theme/widgets/kit/inertiaEngine.check.mjs. Same names as ARCHITECTURE.md section 29.
+// by docs/.vitepress/theme/widgets/kit/inertiaEngine.check.mjs. Same names as ARCHITECTURE.md section 32.
 export type Spec = any
 export type Session = { errors?: Record<string, Record<string, string[]>>; old?: any; flash?: any; clear_history?: boolean; preserve_fragment?: boolean }
 export type Cfg = { component: string; version?: string | null; shared?: Record<string, Spec>; props?: Record<string, Spec> | any[]; encrypt_history?: boolean; respond?: { redirect?: string; location?: string; empty?: boolean }; page_mode?: 'script' | 'attribute'; root_id?: string; with_all_errors?: boolean; origin?: string }

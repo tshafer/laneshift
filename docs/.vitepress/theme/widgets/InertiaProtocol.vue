@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Feature 29. The inertia-laravel 3.8 rules (Middleware::handle + PropsResolver + Response::toResponse) in kit/inertiaEngine.ts,
+// Feature 32. The inertia-laravel 3.8 rules (Middleware::handle + PropsResolver + Response::toResponse) in kit/inertiaEngine.ts,
 // checked against tests/Fixtures/inertia/*.json. Rust and Go lanes implement the same rules (laneshift::inertia / laneshift.NewInertia).
 import { computed, ref } from 'vue'
 import { handle, type Cfg, type Req } from './kit/inertiaEngine'

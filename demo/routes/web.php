@@ -185,7 +185,7 @@ Route::prefix('demo/canary-live')->group(function () {
     Route::post('/percent', [\App\Http\Controllers\ProxyDemoController::class, 'canarySet']);
 });
 
-// Inertia (feature 29): the same page served by PHP here, and by the Rust and Go lanes at /lane/{rust,go}/inertia.
+// Inertia (feature 32): the same page served by PHP here, and by the Rust and Go lanes at /lane/{rust,go}/inertia.
 Route::middleware(HandleInertiaDemo::class)->prefix('demo/inertia')->group(function () {
     Route::get('/', [InertiaDemoController::class, 'index'])->name('demo.inertia');
     Route::post('/items', [InertiaDemoController::class, 'store']);
