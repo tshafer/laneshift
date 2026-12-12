@@ -1,24 +1,27 @@
 @extends('layout')
 @section('title','Signed URLs')
 @section('content')
-<h1>Signed URLs</h1>
-<p class="lead">A link signed by one lane is verified by another. The signature is Laravel's own: <code>hmac_sha256(url, APP_KEY)</code> over the URL with its query sorted and <code>expires</code> included. PHP signs with <code>URL::temporarySignedRoute</code>; Rust signs with <code>Signed::make</code>. Both verify with the same rules (<code>hasValidSignature</code>), including <code>APP_PREVIOUS_KEYS</code>.</p>
+<x-pb.page title="Signed URLs (Rust)" dio="signed-urls" :lanes="['rust','php']" mod="pb-crypto" eyebrow="demo / security" :badges="['rust','php']"
+  :terms="['signed URL' => 'A link with a stamp (the <code>signature</code>) built from the link and a secret. Change the link and the stamp no longer fits.', 'HMAC-SHA256' => 'The recipe for the stamp: <code>hmac_sha256(url, APP_KEY)</code> over the URL with its query sorted.', 'APP_PREVIOUS_KEYS' => 'Older secrets still accepted, so rotating the key does not break links already handed out.', 'verifier' => 'The lane that checks the stamp. Any lane can, because they share the secret.']">
+  <x-slot:promise>PHP and Rust stamp links the same way, so either can check the other's work. Sign a download link, verify it in a lane of your choice, then change the file name and see it refused.</x-slot:promise>
 
-<h2>1. Sign a download link</h2>
-<div class="row">signer: <select id="signer"><option>rust</option><option>php</option></select>
- file: <input id="fname" value="report.txt" size="14" aria-label="File name"> valid for <input id="ttl" type="number" value="20" min="1" max="3600" style="width:5em" aria-label="Seconds"> s
- <button id="sign">Sign</button></div>
-<div id="signed" class="card out"><span class="mut">nothing signed yet</span></div>
-
-<h2>2. Verify it</h2>
-<div class="row">verifier: <select id="verifier"><option>php</option><option>rust</option></select>
- <button id="verify">Verify the link</button> <button id="tamper" class="alt">Change the file name, then verify</button> <button id="dl" class="alt">Open the real download route</button></div>
-<div id="vout" class="card out"><span class="mut">sign a link first</span></div>
-
-<h2>3. Matrix: every signer against every verifier</h2>
-<div class="row"><button id="matrix">Run all four (and a tampered link each)</button></div>
-<div class="card"><table id="mtable"><tr><th>Signed by</th><th>Verified by</th><th>Untouched</th><th>Tampered</th></tr></table></div>
-<p class="mut">Expired links fail too: sign one for 3 seconds, wait, verify. The download route behind <code>/lane/php/signed/download/{id}</code> uses Laravel's <code>signed</code> middleware; <code>/lane/rust/signed/download/{id}</code> checks the same thing in Rust. Both answer 403 for a bad or expired signature.</p>
+  <x-pb.step title="Sign a download link" say="PHP signs with <code>URL::temporarySignedRoute</code>; Rust signs with <code>Signed::make</code>. The result is the same kind of link.">
+    <div class="row">signer: <select id="signer"><option>rust</option><option>php</option></select>
+     file: <input id="fname" value="report.txt" size="14" aria-label="File name"> valid for <input id="ttl" type="number" value="20" min="1" max="3600" style="width:5em" aria-label="Seconds"> s
+     <button id="sign">Sign</button></div>
+    <div id="signed" class="card out"><span class="mut">nothing signed yet</span></div>
+  </x-pb.step>
+  <x-pb.step title="Verify it, then tamper" say="Both lanes follow the same rules (<code>hasValidSignature</code>). Changing the file name breaks the stamp, so the second button should shake red.">
+    <div class="row">verifier: <select id="verifier"><option>php</option><option>rust</option></select>
+     <button id="verify">Verify the link</button> <button id="tamper" class="alt">Change the file name, then verify</button> <button id="dl" class="alt">Open the real download route</button></div>
+    <div id="vout" class="card out"><span class="mut">sign a link first</span></div>
+  </x-pb.step>
+  <x-pb.step title="Every signer against every verifier" say="Four combinations, each with an untouched and a tampered link. The grid should read valid, then rejected, on every row.">
+    <div class="row"><button id="matrix">Run all four (and a tampered link each)</button></div>
+    <div class="card"><table id="mtable"><tr><th>Signed by</th><th>Verified by</th><th>Untouched</th><th>Tampered</th></tr></table></div>
+    <p class="pb-hint">Expired links fail too: sign one for 3 seconds, wait, verify. <code>/lane/php/signed/download/{id}</code> uses Laravel's <code>signed</code> middleware; the Rust route checks the same thing. Both answer 403.</p>
+  </x-pb.step>
+</x-pb.page>
 @endsection
 @push('scripts')<script>
 let link = null;

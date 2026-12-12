@@ -1,13 +1,23 @@
 @extends('layout')
 @section('title','Signed URLs')
 @section('content')
-<h1>Signed URLs</h1>
-<p class="lead">Laravel's <code>URL::temporarySignedRoute</code> is an HMAC-SHA256 of the URL with <code>APP_KEY</code>. The Go lane signs and verifies the same way, so a link made in one lane opens in the other. Make a link, open it, then change a character and see the 403.</p>
-<div class="row">signed by <select id="by" aria-label="Signing lane"><option>go</option><option>php</option></select> for <select id="to" aria-label="Target lane"><option>go</option><option>php</option></select>
- id <input id="id" value="7" size="4" aria-label="Id"> expires in <select id="ttl" aria-label="Expiry"><option value="0">never</option><option value="60" selected>60 s</option><option value="2">2 s</option></select> <button id="mk">Make link</button></div>
-<div id="made" class="card out"></div>
-<div class="row"><input id="u" size="70" aria-label="Signed URL" placeholder="the link appears here"> <button id="open">Open it</button> <button id="tamper" class="alt">Tamper then open</button></div>
-<div id="opened" class="card out"></div>
+<x-pb.page title="Signed URLs" dio="signed-urls" :lanes="['go','php']" mod="pb-crypto" eyebrow="demo / security" :badges="['go','php']"
+  :terms="['signed URL' => 'A link with a stamp (the <code>signature</code>) built from the link itself plus a secret. Change the link and the stamp no longer fits.', 'HMAC-SHA256' => 'The recipe for the stamp: a one-way mix of the URL and <code>APP_KEY</code>.', 'APP_KEY' => 'The app\'s secret. PHP and Go both know it, so each can make and check the other\'s stamps.', '403' => 'The answer for &ldquo;not allowed&rdquo;. A bad or expired signature gets one.']">
+  <x-slot:promise>A link made by one lane opens in the other, and it only works untouched. Make one, open it, then change a single character and watch it get refused.</x-slot:promise>
+
+  <x-pb.step title="Make a signed link" say="Choose which lane stamps the link, which lane it points at, and how long it lives. A 2 second life is fun: wait, then open it.">
+    <div class="row">signed by <select id="by" aria-label="Signing lane"><option>go</option><option>php</option></select> for <select id="to" aria-label="Target lane"><option>go</option><option>php</option></select>
+     id <input id="id" value="7" size="4" aria-label="Id"> expires in <select id="ttl" aria-label="Expiry"><option value="0">never</option><option value="60" selected>60 s</option><option value="2">2 s</option></select> <button id="mk">Make link</button></div>
+    <div id="made" class="card out"></div>
+  </x-pb.step>
+  <x-pb.step title="Open it, untouched" say="The lane recomputes the stamp and compares. A match means the link is genuine and the page is served.">
+    <div class="row"><input id="u" size="70" aria-label="Signed URL" placeholder="the link appears here"> <button id="open">Open it</button></div>
+  </x-pb.step>
+  <x-pb.step title="Tamper, then open" say="This flips one character of the signature before opening. Expect a shake and a <code>403</code>.">
+    <div class="row"><button id="tamper" class="alt">Tamper then open</button></div>
+    <div id="opened" class="card out"></div>
+  </x-pb.step>
+</x-pb.page>
 @endsection
 @push('scripts')<script>
 const v=id=>document.getElementById(id).value;
