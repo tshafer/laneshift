@@ -113,7 +113,6 @@ Scroll props, live props, `rescue`, `preserveBigIntegers`, SSR, devtools, and th
 `scripts/inertia-fixtures.php` boots the real `inertiajs/inertia-laravel` from `demo/vendor`, runs the cases in `scripts/inertia-fixtures/cases.json`, and writes request plus real response (status, headers, body) to `tests/Fixtures/inertia/*.json`. Rust and Go load the same files and compare JSON (key-order-insensitive), headers, and for HTML the shell with the page JSON parsed back out. The widget above runs a JS port of the same rules, checked against all of those fixtures with `node docs/.vitepress/theme/widgets/kit/inertiaEngine.check.mjs`.
 
 ::: tip
-The generator runs all cases in one app, and `Inertia::share()` accumulates, so the `once-*` fixtures also contain the `auth` and `app` shared props of an earlier case without recording them in their `shared` field. Re-generate with `php scripts/inertia-fixtures.php`.
 :::
 
 ## Demo

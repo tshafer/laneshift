@@ -122,6 +122,7 @@ $out = $root.'/tests/Fixtures/inertia';
 $keep = ['content-type', 'x-inertia', 'vary', 'x-inertia-location', 'x-inertia-version', 'x-inertia-redirect', 'location'];
 foreach (json_decode(file_get_contents(__DIR__.'/inertia-fixtures/cases.json'), true) as $case) {
     $app["session"]->forgetDrivers();
+    Inertia::flushShared();
     Fx::$case = $case;
     Preload::$session = $case['request']['session'] ?? [];
     $rq = $case['request'];

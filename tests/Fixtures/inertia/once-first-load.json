@@ -31,6 +31,6 @@
             "vary": "X-Inertia",
             "x-inertia": "true"
         },
-        "body": "{\"component\":\"Dash\",\"props\":{\"errors\":{},\"auth\":{\"user\":{\"id\":1,\"name\":\"Demo\"}},\"app\":\"laneshift\",\"plans\":[1,2],\"lang\":\"en\"},\"url\":\"\\/dash\",\"version\":\"v1\",\"sharedProps\":[\"errors\",\"auth\",\"app\"],\"onceProps\":{\"plans-key\":{\"prop\":\"plans\",\"expiresAt\":null},\"lang\":{\"prop\":\"lang\",\"expiresAt\":null}}}"
+        "body": "{\"component\":\"Dash\",\"props\":{\"errors\":{},\"plans\":[1,2],\"lang\":\"en\"},\"url\":\"\\/dash\",\"version\":\"v1\",\"sharedProps\":[\"errors\"],\"onceProps\":{\"plans-key\":{\"prop\":\"plans\",\"expiresAt\":null},\"lang\":{\"prop\":\"lang\",\"expiresAt\":null}}}"
     }
 }

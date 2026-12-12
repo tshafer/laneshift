@@ -5,13 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 const { handle } = await import('./inertiaEngine.ts')
 const dir = join(dirname(fileURLToPath(import.meta.url)), '../../../../../tests/Fixtures/inertia')
-let bad = 0, n = 0, leaked = {}
-// scripts/inertia-fixtures.php runs every case in one app, and Inertia::share() accumulates: later cases (once-*) inherit the
-// shared props of earlier ones without recording them. Mirror that here (cases run in cases.json order, which is not file order).
+let bad = 0, n = 0
 const order = JSON.parse(readFileSync(join(dir, '../../../scripts/inertia-fixtures/cases.json'), 'utf8')).map((c) => c.name + '.json')
 for (const f of order) {
   const c = JSON.parse(readFileSync(join(dir, f), 'utf8'))
-  leaked = { ...leaked, ...(c.shared ?? {}) }; c.shared = leaked
   const exp = c.response, got = handle(c, c.request)
   const errs = []
   if (got.status !== exp.status) errs.push(`status ${got.status} != ${exp.status}`)
