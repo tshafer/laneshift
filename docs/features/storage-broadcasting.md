@@ -1,13 +1,19 @@
-# 28. Storage and Broadcasting
+---
+search: false
+head:
+  - - meta
+    - http-equiv: refresh
+      content: 0; url=/docs/features/storage
+  - - link
+    - rel: canonical
+      href: /docs/features/storage
+---
 
-Lanes read `disks` and `broadcast` from the exported config. `Storage::disk(name)` covers local and S3 disks (`temporary_url` is an S3 SigV4 presign; local disks get a signed URL per [feature 24](/features/signed-urls)); `Broadcast::event` and `Broadcast::auth` speak Pusher's protocol exactly like Laravel's `PusherBroadcaster`, so Reverb and Pusher both work.
+<script setup>
+import { onMounted } from 'vue'
+onMounted(() => location.replace('/docs/features/storage' + location.hash))
+</script>
 
-<ClientOnly><StorageBroadcast/></ClientOnly>
+# Moved
 
-```rust
-let url = Storage::disk("s3")?.temporary_url("avatars/42.png", Duration::from_secs(900))?;
-Broadcast::event(&["private-orders.7"], "order.shipped", json!({"id": 7}), None).await?;
-let auth = Broadcast::auth("presence-chat.lobby", &socket_id, Some(user))?; // {"auth": "key:sig", "channel_data": "..."}
-```
-
-Channel names follow Laravel: `private-` and `presence-` need authorization, anything else is public.
+This page is now part of [Storage and Broadcasting](/features/storage).

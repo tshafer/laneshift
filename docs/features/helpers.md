@@ -1,7 +1,19 @@
-# Helper libraries
+---
+search: false
+head:
+  - - meta
+    - http-equiv: refresh
+      content: 0; url=/docs/reference/helpers
+  - - link
+    - rel: canonical
+      href: /docs/reference/helpers
+---
 
-The same task, three lanes: pick one and compare the PHP, Rust and Go calls. The lanes read the same Redis keys, sessions and queues as Laravel.
+<script setup>
+import { onMounted } from 'vue'
+onMounted(() => location.replace('/docs/reference/helpers' + location.hash))
+</script>
 
-<ClientOnly><HelperTranslator/></ClientOnly>
+# Moved
 
-See the [Rust API](/reference/rust) and [Go API](/reference/go) references for signatures.
+This page is now part of [Helpers](/reference/helpers).
