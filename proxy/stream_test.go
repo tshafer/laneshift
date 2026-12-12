@@ -335,3 +335,55 @@ func TestWebSocketLaneCloseClosesClient(t *testing.T) {
 		t.Errorf("want EOF, got %v", err)
 	}
 }
+
+func TestUpgradeAllowlistAndHandshakeHardening(t *testing.T) {
+	seen := make(chan *http.Request, 2)
+	gol := lane("go", wsEchoHandler(seen, ""))
+	defer gol.Close()
+	srv, _ := newProxyServer(t, `{"path":"/ws*","lane":"go"}`, map[string]string{"go": gol.URL}, "", nil)
+
+	// h2c and other protocols are never tunnelled
+	raw := func(req string) string {
+		c, _ := net.Dial("tcp", strings.TrimPrefix(srv.URL, "http://"))
+		defer c.Close()
+		c.Write([]byte(req))
+		c.SetReadDeadline(time.Now().Add(2 * time.Second))
+		b, _ := io.ReadAll(c)
+		return string(b)
+	}
+	if out := raw("GET /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\nHTTP2-Settings: AAMAAABk\r\n\r\n"); !strings.HasPrefix(out, "HTTP/1.1 400") {
+		t.Errorf("h2c upgrade must be refused, got %q", out)
+	}
+	if len(seen) != 0 {
+		t.Error("lane saw a refused upgrade")
+	}
+	if out := raw("POST /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nContent-Length: 5\r\n\r\nhello"); !strings.HasPrefix(out, "HTTP/1.1 400") {
+		t.Errorf("upgrade with a body must be refused, got %q", out)
+	}
+
+	// hop-by-hop headers named in Connection do not reach the lane; the upgrade is restated
+	c := wsDial(t, srv.URL, "/ws", "Connection", "Upgrade, X-Secret-Hop", "X-Secret-Hop", "leak", "Keep-Alive", "timeout=5", "TE", "trailers")
+	if c.resp.StatusCode != 101 {
+		t.Fatal(c.resp.Status)
+	}
+	r := <-seen
+	if r.Header.Get("X-Secret-Hop") != "" || r.Header.Get("Keep-Alive") != "" || r.Header.Get("Te") != "" ||
+		!strings.EqualFold(r.Header.Get("Upgrade"), "websocket") || !strings.Contains(strings.ToLower(r.Header.Get("Connection")), "upgrade") {
+		t.Errorf("lane saw %v", r.Header)
+	}
+}
+
+func TestLaneAnswering101WithWrongProtocolIs502(t *testing.T) {
+	gol := lane("go", func(w http.ResponseWriter, r *http.Request) {
+		conn, rw, _ := http.NewResponseController(w).Hijack()
+		defer conn.Close()
+		rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n")
+		rw.Flush()
+		time.Sleep(200 * time.Millisecond)
+	})
+	defer gol.Close()
+	srv, _ := newProxyServer(t, `{"path":"/ws*","lane":"go"}`, map[string]string{"go": gol.URL}, "", nil)
+	if c := wsDial(t, srv.URL, "/ws"); c.resp.StatusCode != 502 {
+		t.Errorf("got %d", c.resp.StatusCode)
+	}
+}

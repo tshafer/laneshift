@@ -110,6 +110,16 @@ type tunnelResult struct {
 // payload is never parsed, so ping/pong, fragmentation and close frames pass as-is.
 func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request, target *url.URL, mutate func(*httputil.ProxyRequest)) tunnelResult {
 	to := p.timeouts
+	// Only WebSocket is tunnelled. Anything else (h2c, "TLS/1.0", ...) would hand the
+	// lane a raw byte pipe that bypasses routing and rate limits for later requests.
+	if !strings.EqualFold(strings.TrimSpace(r.Header.Get("Upgrade")), "websocket") || len(r.Header.Values("Upgrade")) != 1 {
+		http.Error(w, "laneshift: unsupported Upgrade protocol", http.StatusBadRequest)
+		return tunnelResult{status: http.StatusBadRequest, err: errors.New("unsupported upgrade protocol")}
+	}
+	if r.ContentLength > 0 || len(r.TransferEncoding) > 0 { // a handshake has no body; refuse framing games
+		http.Error(w, "laneshift: upgrade request must not have a body", http.StatusBadRequest)
+		return tunnelResult{status: http.StatusBadRequest, err: errors.New("upgrade request with body")}
+	}
 	out := r.Clone(r.Context())
 	out.URL = &url.URL{Path: r.URL.Path, RawPath: r.URL.RawPath, RawQuery: r.URL.RawQuery}
 	if target.Path != "" && target.Path != "/" {
@@ -120,6 +130,20 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request, target *url.URL, 
 	out.Host = r.Host
 	out.Close = false
 	out.Header = r.Header.Clone()
+	// Strip hop-by-hop headers (including every token the client listed in Connection),
+	// then re-state the upgrade explicitly.
+	for _, v := range r.Header.Values("Connection") {
+		for _, tok := range strings.Split(v, ",") {
+			if tok = strings.TrimSpace(tok); tok != "" {
+				out.Header.Del(tok)
+			}
+		}
+	}
+	for _, h := range []string{"Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "Proxy-Connection", "Te", "Trailer", "Transfer-Encoding"} {
+		out.Header.Del(h)
+	}
+	out.Header.Set("Connection", "Upgrade")
+	out.Header.Set("Upgrade", "websocket")
 	mutate(&httputil.ProxyRequest{In: r, Out: out})
 
 	addr := target.Host
@@ -175,6 +199,10 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request, target *url.URL, 
 		return tunnelResult{status: resp.StatusCode, bytesToClient: n}
 	}
 
+	if !strings.EqualFold(strings.TrimSpace(resp.Header.Get("Upgrade")), "websocket") || !headerHasToken(resp.Header, "Connection", "upgrade") {
+		http.Error(w, "laneshift: lane answered 101 with an unexpected protocol", http.StatusBadGateway)
+		return tunnelResult{status: http.StatusBadGateway, err: errors.New("lane 101 without websocket upgrade")}
+	}
 	cc, crw, err := http.NewResponseController(w).Hijack()
 	if err != nil {
 		http.Error(w, "laneshift: upgrade not supported on this connection", http.StatusInternalServerError)

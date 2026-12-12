@@ -37,9 +37,13 @@ func ParseRedisURL(raw string) (*RedisClient, error) {
 	if !strings.Contains(raw, "://") {
 		raw = "redis://" + raw
 	}
+	// Never echo raw in errors: it may carry a password and errors reach the logs.
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || (u.Scheme != "redis" && u.Scheme != "tcp") {
-		return nil, fmt.Errorf("invalid redis url %q", raw)
+	if err != nil {
+		return nil, errors.New("invalid redis url (unparseable)")
+	}
+	if u.Host == "" || (u.Scheme != "redis" && u.Scheme != "tcp") {
+		return nil, fmt.Errorf("invalid redis url (want redis://host:port/db, got scheme %q, host %q)", u.Scheme, u.Host)
 	}
 	host := u.Host
 	if u.Port() == "" {

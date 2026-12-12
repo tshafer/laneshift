@@ -228,6 +228,12 @@ func TestParseRedisURL(t *testing.T) {
 	if _, err := ParseRedisURL("http://x"); err == nil {
 		t.Error("http scheme accepted")
 	}
+	// a malformed URL must not leak its password through the error
+	for _, bad := range []string{"redis://:hunter2@host:notaport/0", "redis://:hunter2@host/abc", "http://u:hunter2@host"} {
+		if _, err := ParseRedisURL(bad); err == nil || strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("%s -> %v", bad, err)
+		}
+	}
 }
 
 func TestConfigRateLimitValidation(t *testing.T) {
