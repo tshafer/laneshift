@@ -52,6 +52,10 @@ type Config struct {
 	Queue   QueueConfig   `json:"queue"`
 
 	Tracing TracingConfig `json:"tracing"`
+
+	// Round 3 (feature 28): filesystem disks and the broadcasting connection.
+	Disks     map[string]DiskConfig `json:"disks"`
+	Broadcast BroadcastConfig       `json:"broadcast"`
 }
 
 // AppConfig carries the encryption keys.
