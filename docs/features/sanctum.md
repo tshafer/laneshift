@@ -39,7 +39,7 @@ import (
 	"net/http"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 func exportRoutes(mux *http.ServeMux, db *sql.DB) {

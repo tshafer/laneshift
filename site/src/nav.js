@@ -40,7 +40,7 @@ const DOCS = `<div class="mm-cols docs">${
   group('Reference', [['code', 'Rust API', 'Session, cache, queue, models.', D + 'reference/rust'], ['code', 'Go API', 'The same surface in Go.', D + 'reference/go'], ['term', 'Command reference', 'Every artisan and proxy flag.', D + 'reference/commands']])}${
   group('Guides', [['swap', 'Migration guide', 'Move a route without a big bang.', D + 'migration'], ['book', 'Compatibility', 'What matches Laravel, and gotchas.', D + 'compatibility'], ['warn', 'Troubleshooting', 'When a lane does not answer.', D + 'troubleshooting']])}</div>
 <div class="mm-feat static"><svg viewBox="0 0 260 150" aria-hidden="true">${cube(130, 20, 20, 'var(--signal)')}${cube(88, 70, 20, 'var(--lane-rust)', .9)}${cube(172, 70, 20, 'var(--lane-go)', .9)}<path class="flow" d="M130 62v10M104 90h-4M156 90h4" stroke="var(--signal)" fill="none"/></svg>
-<b>Start in two commands</b><code>composer require tomshafer/laneshift</code><code>php artisan laneshift:install</code><a class="mm-go" href="${D}quick-start">Quick start <i aria-hidden="true">→</i></a></div>`
+<b>Start in two commands</b><code>composer require dply-io/laneshift</code><code>php artisan laneshift:install</code><a class="mm-go" href="${D}quick-start">Quick start <i aria-hidden="true">→</i></a></div>`
 
 const emblem = {
   rust: `<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--lane-rust)">${[0, 45, 90, 135].map(r => `<rect x="27" y="6" width="10" height="52" rx="2" transform="rotate(${r} 32 32)" opacity=".85"/>`).join('')}</g><circle cx="32" cy="32" r="15" fill="var(--popover)" stroke="var(--lane-rust)" stroke-width="3"/><path d="M12 50c-5-2-7-8-4-12M52 50c5-2 7-8 4-12" stroke="var(--lane-rust)" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="27" cy="30" r="2.5" fill="var(--lane-rust)"/><circle cx="37" cy="30" r="2.5" fill="var(--lane-rust)"/></svg>`,
@@ -61,7 +61,7 @@ export function initNav(bench) {
   const panels = { features: ['Features', FEATURES, 'wide'], lanes: ['Lanes', lanes(stat), ''], docs: ['Docs', DOCS, 'docs'] }
   const list = document.getElementById('mm-list')
   list.innerHTML = Object.entries(panels).map(([k, [t, html, cls]]) => `<li class="mm-item"><button class="mm-top" type="button" aria-expanded="false" aria-controls="mm-${k}">${t}<svg class="chev" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><div class="mm-panel ${cls}" id="mm-${k}"><div class="wrap mm-in">${html}</div></div></li>`).join('')
-    + `<li><a class="mm-top" href="../demo/home">Demo</a></li><li><a class="mm-top" href="#bench">Benchmarks</a></li><li class="mm-m"><a class="btn" href="https://github.com/tshafer/laneshift">GitHub ↗</a></li>`
+    + `<li><a class="mm-top" href="../demo/home">Demo</a></li><li><a class="mm-top" href="#bench">Benchmarks</a></li><li class="mm-m"><a class="btn" href="https://github.com/dply-io/laneshift">GitHub ↗</a></li>`
 
   const nav = document.getElementById('nav'), burger = document.getElementById('burger'), scrim = document.getElementById('mm-scrim')
   const items = [...list.querySelectorAll('.mm-item')], wide = matchMedia('(min-width:900px)')

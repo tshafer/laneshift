@@ -44,7 +44,7 @@ that routes by a single config file.
 |---|---|---|
 | Laravel package (`laneshift:*` commands, `RouteMap`) | `src/` | PHP |
 | Rust helper crate `laneshift` | `crates/laneshift/` | Rust |
-| Go helper module `github.com/tshafer/laneshift/go` | `go/` | Go |
+| Go helper module `github.com/dply-io/laneshift/go` | `go/` | Go |
 | `laneshift-proxy` | `proxy/` | Go |
 
 Start with the [Quick start](/quick-start), then read [Concepts](/concepts).

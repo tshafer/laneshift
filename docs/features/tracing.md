@@ -64,7 +64,7 @@ import (
 	"net/http"
 	"os"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 func serve(cfg *laneshift.Config, mux *http.ServeMux) error {

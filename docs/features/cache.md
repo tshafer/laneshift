@@ -31,7 +31,7 @@ import (
 	"context"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 func demo(ctx context.Context, cache *laneshift.Cache) error {

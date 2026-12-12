@@ -44,7 +44,7 @@ async fn products(State(ls): State<Laneshift>, headers: HeaderMap) -> Response {
 import (
 	"net/http"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 func limited(mux *http.ServeMux, cache *laneshift.Cache, products http.Handler) {

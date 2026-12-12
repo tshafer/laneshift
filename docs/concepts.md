@@ -8,7 +8,7 @@ A **lane** is an HTTP server bound to `127.0.0.1:<port>`. There are three:
 |---|---|
 | `php` | Default. Your Laravel app. Receives every request no route claims. |
 | `rust` | A Rust service built on the `laneshift` crate. |
-| `go` | A Go service built on `github.com/tshafer/laneshift/go`. |
+| `go` | A Go service built on `github.com/dply-io/laneshift/go`. |
 
 The proxy forwards the original request unchanged, plus these headers:
 

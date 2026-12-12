@@ -19,7 +19,7 @@
   </ul></nav>
   <button class="cmdbtn" id="cmd" aria-haspopup="dialog" aria-label="Open command bar"><span>Jump to…</span><kbd>⌘K</kbd></button>
   <button class="iconbtn" id="theme" aria-label="Toggle light and dark theme">◐</button>
-  <a class="btn nav-cta" href="https://github.com/tshafer/laneshift">GitHub ↗</a>
+  <a class="btn nav-cta" href="https://github.com/dply-io/laneshift">GitHub ↗</a>
   <button class="iconbtn burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mm-list"><svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 1h16M0 6h16M0 11h16" stroke="currentColor" stroke-width="1.5"/></svg></button>
 </div></header>
 <div class="mm-scrim" id="mm-scrim"></div>
@@ -36,8 +36,8 @@
     <p class="eyebrow"><span class="dot pulse"></span>&nbsp; Laravel package · <b>Rust</b> · <b>Go</b> · PHP</p>
     <h1>Keep Laravel. Move the hot routes<span class="cur" aria-hidden="true"></span></h1>
     <p class="lede">A thin proxy in front of your app. Pick routes, pick a lane. Rust or Go serves them with your existing sessions, auth, cache and queues. PHP handles the rest. One domain, no rewrite.</p>
-    <div class="install"><i>$</i><code id="inst">composer require tomshafer/laneshift</code><button class="copy" data-copy="#inst">Copy</button></div>
-    <div class="cta"><a class="btn" href="#playground">Try the route playground</a><a class="btn ghost" href="../docs/">Docs</a><a class="btn ghost" href="https://github.com/tshafer/laneshift">GitHub</a></div>
+    <div class="install"><i>$</i><code id="inst">composer require dply-io/laneshift</code><button class="copy" data-copy="#inst">Copy</button></div>
+    <div class="cta"><a class="btn" href="#playground">Try the route playground</a><a class="btn ghost" href="../docs/">Docs</a><a class="btn ghost" href="https://github.com/dply-io/laneshift">GitHub</a></div>
     <p class="hint">press <kbd>/</kbd> or <kbd>⌘K</kbd> to jump anywhere</p>
   </div>
   <div class="frame router glow" id="router" aria-label="Animated routing diagram">
@@ -147,7 +147,7 @@ cache.<span class="f">put</span>(<span class="s">"report:42"</span>, &amp;data, 
     <span class="c">// same Redis lock Laravel's Cache::lock() uses</span>
 }</code></pre></div>
 <div class="pane" role="tabpanel" id="c4" aria-labelledby="t4" hidden><pre><code><span class="c"># install and scaffold lanes/rust and lanes/go</span>
-<span class="f">composer</span> require tomshafer/laneshift
+<span class="f">composer</span> require dply-io/laneshift
 <span class="f">php</span> artisan laneshift:install
 <span class="f">php</span> artisan laneshift:models          <span class="c"># Eloquent → Rust and Go structs</span>
 <span class="f">php</span> artisan laneshift:doctor          <span class="c"># non-zero exit on any failure</span>
@@ -227,7 +227,7 @@ cache.<span class="f">put</span>(<span class="s">"report:42"</span>, &amp;data, 
     <div><a class="brand" href="#top"><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8h16M4 16h24M4 24h16" stroke="currentColor" stroke-width="4" stroke-linecap="square" fill="none"/></svg>laneshift</a><p>Run selected Laravel routes in Rust or Go behind one domain. PHP keeps serving the rest.</p></div>
     <div><h4>Product</h4><ul><li><a href="#playground">Playground</a></li><li><a href="#features">Features</a></li><li><a href="#shadow">Shadow</a></li></ul></div>
     <div><h4>Learn</h4><ul><li><a href="../docs/">Docs</a></li><li><a href="../demo/routes">Live demo</a></li><li><a href="#faq">FAQ</a></li></ul></div>
-    <div><h4>Project</h4><ul><li><a href="https://github.com/tshafer/laneshift">GitHub</a></li><li><a href="https://oxidize.lipinskijakub.pl">Inspired by Oxidize</a></li></ul></div>
+    <div><h4>Project</h4><ul><li><a href="https://github.com/dply-io/laneshift">GitHub</a></li><li><a href="https://oxidize.lipinskijakub.pl">Inspired by Oxidize</a></li></ul></div>
   </div>
   <div class="legal"><span>© laneshift</span><span><button class="iconbtn" id="theme2" aria-label="Toggle theme">◐ theme</button></span></div>
 </div></footer>

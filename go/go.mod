@@ -1,4 +1,4 @@
-module github.com/tshafer/laneshift/go
+module github.com/dply-io/laneshift/go
 
 go 1.26.2
 

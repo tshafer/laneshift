@@ -1,6 +1,6 @@
 # laneshift — Go lane helper
 
-`github.com/tshafer/laneshift/go` lets a Go `net/http` service sit behind a Laravel app and share its
+`github.com/dply-io/laneshift/go` lets a Go `net/http` service sit behind a Laravel app and share its
 session, auth, CSRF, cache, locks and queue (see `ARCHITECTURE.md` §3, §6, §7).
 
 | Contract | Go API |

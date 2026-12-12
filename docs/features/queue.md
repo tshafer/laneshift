@@ -37,7 +37,7 @@ import (
 	"context"
 	"errors"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 func jobs(ctx context.Context, q *laneshift.Queue) error {

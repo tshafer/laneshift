@@ -188,7 +188,7 @@ class DemoController extends Controller
         return [
             'available' => ! $missing,
             'code' => $missing ? null : $result->exitCode(),
-            'output' => $missing ? "`php artisan $command` is not registered. Is the tomshafer/laneshift package installed?" : $output,
+            'output' => $missing ? "`php artisan $command` is not registered. Is the dply-io/laneshift package installed?" : $output,
         ];
     }
 

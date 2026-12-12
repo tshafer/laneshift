@@ -283,7 +283,7 @@ func phpval(s string) (any, string, error) {
 }
 
 // redisGet is a tiny RESP client (AUTH + SELECT + GET) so the scaffold needs no dependencies.
-// ponytail: no TLS (rediss://) and one connection per call; swap in go-redis or github.com/tshafer/laneshift/go.
+// ponytail: no TLS (rediss://) and one connection per call; swap in go-redis or github.com/dply-io/laneshift/go.
 func redisGet(redisURL, key string) (string, bool, error) {
 	if redisURL == "" {
 		return "", false, fmt.Errorf("no redis url (REDIS_URL or redis.url in the exported config)")
