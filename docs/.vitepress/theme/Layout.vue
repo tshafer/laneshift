@@ -3,6 +3,7 @@ import DefaultTheme from 'vitepress/theme'
 import { useData, useRoute } from 'vitepress'
 import { nextTick, onMounted, watch } from 'vue'
 import SharedHeader from './SharedHeader.vue'
+import ArtHero from './ArtHero.vue'
 
 const { isDark } = useData()
 const route = useRoute()
@@ -34,5 +35,6 @@ watch(() => route.path, () => nextTick(() => setTimeout(tagTabs, 50)))
 <template>
   <DefaultTheme.Layout>
     <template #layout-top><SharedHeader /></template>
+    <template #doc-before><ArtHero /></template>
   </DefaultTheme.Layout>
 </template>

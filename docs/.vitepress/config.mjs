@@ -9,10 +9,14 @@ export default defineConfig({
   head: [
     ['link', { rel: 'stylesheet', href: '/shared/header.css' }],
     ['script', { src: '/shared/header.js', defer: '' }],
-    ['link', { rel: 'icon', href: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 18 18%22><rect width=%2218%22 height=%2218%22 fill=%22%2308090a%22/><path d=%22M2 3h6l4 6h4M2 9h6M2 15h6l4-6%22 fill=%22none%22 stroke=%22%23c6ff3d%22 stroke-width=%221.6%22/></svg>' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/docs/art/favicon.svg' }],
+    ['link', { rel: 'apple-touch-icon', href: '/docs/art/apple-touch-icon.png' }],
+    ['meta', { property: 'og:image', content: '/docs/art/og-docs.png' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['script', {}, "try{var d=document.documentElement,t=localStorage.getItem('vitepress-theme-appearance');d.dataset.theme=(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))?'light':'dark'}catch(e){}"],
   ],
   themeConfig: {
+    logo: { light: '/art/mark-light.svg', dark: '/art/mark-dark.svg', alt: 'laneshift' },
     nav: [
       { text: 'Guide', link: '/quick-start' },
       { text: 'Reference', link: '/reference/commands' },
