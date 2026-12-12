@@ -32,7 +32,7 @@ func parseInts(s string) ([]int, error) {
 func main() {
 	base := flag.String("base", "http://127.0.0.1:8080", "laneshift-proxy base URL")
 	cfgPath := flag.String("config", "", "exported route map (config.json); with --direct, lane URLs are read from it")
-	php := flag.String("php", "http://127.0.0.1:8000", "PHP lane URL for --direct (config lanes.php / php.url wins)")
+	php := flag.String("php", "http://127.0.0.1:8000", "PHP lane URL for --direct (an explicit --php beats config php.url)")
 	tmpl := flag.String("path", "/lane/{lane}/products", "endpoint path; {lane} becomes php, rust or go")
 	lanesF := flag.String("lanes", "php,rust,go", "lanes to measure, in this order")
 	concF := flag.String("concurrency", "1,16,64", "comma-separated closed-loop worker counts")
@@ -64,7 +64,9 @@ func main() {
 		for n, l := range c.Lanes {
 			laneURL[n] = l.URL
 		}
-		if c.PHP.URL != "" {
+		phpSet := false
+		flag.Visit(func(f *flag.Flag) { phpSet = phpSet || f.Name == "php" })
+		if c.PHP.URL != "" && !phpSet { // an explicit --php beats the exported default
 			laneURL["php"] = c.PHP.URL
 		}
 	}
