@@ -188,6 +188,16 @@ case 'rl_signature': // ThrottleRequests::resolveRequestSignature for a user / a
     }
     $out = ['signature' => $m->invoke($mw, $req)];
     break;
+// ---- round 2: tracing ----
+case 'trace_make': // a traceparent minted by PHP (what an upstream Laravel app would send)
+    $tid = bin2hex(random_bytes(16)); $sid = bin2hex(random_bytes(8));
+    $out = ['traceparent' => "00-$tid-$sid-" . ($cmd['flags'] ?? '01'), 'trace_id' => $tid, 'span_id' => $sid];
+    break;
+case 'trace_check': // validate Go-produced headers with the W3C grammar, as a PHP consumer would
+    $ok = (bool) preg_match('/^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/', $cmd['traceparent'], $m)
+        && $m[1] !== str_repeat('0', 32) && $m[2] !== str_repeat('0', 16);
+    $out = ['valid' => $ok, 'trace_id' => $m[1] ?? null, 'span_id' => $m[2] ?? null, 'flags' => $m[3] ?? null];
+    break;
 // ---- round 2: Sanctum ----
 case 'sanctum_issue':
 case 'sanctum_find':
