@@ -54,6 +54,7 @@ export default defineConfig({
         { text: '22. Response cache', link: '/features/response-cache' },
         { text: '23. Live console', link: '/features/console' },
         { text: '22. Response-cache tags', link: '/features/response-cache-tags' },
+        { text: '30. Livewire stays on PHP', link: '/features/livewire' },
         { text: '28. Storage and uploads', link: '/features/storage' },
         { text: '28. Broadcasting', link: '/features/broadcasting' },
         { text: '24. Signed URLs (Rust)', link: '/features/signed-urls-rust' },

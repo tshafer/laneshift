@@ -96,6 +96,8 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
         ("/demo/crypt".into(), "Crypt".into()),
         ("/demo/validation".into(), "Validation".into()),
         ("/demo/resources".into(), "Pagination".into()),
+        ("/demo/inertia".into(), "Inertia".into()),
+        ("/demo/livewire".into(), "Livewire".into()),
     ]
     .into();
     let cur = c.path.trim_start_matches('/');

@@ -143,6 +143,8 @@ Route::prefix('lane/php')->controller(\App\Http\Controllers\Round3aController::c
     Route::get('/products/page', 'productsPage');
 });
 
+require __DIR__.'/livewire.php'; // feature 30: Livewire coexistence
+
 // Shadow-diffed endpoint: the proxy sends it to Rust and replays it to this action.
 Route::get('/api/v2/products', [LaneController::class, 'apiProducts']);
 

@@ -626,7 +626,7 @@ func asObj(v any) *InertiaProps {
 	return nil
 }
 
-func setPath(p *InertiaProps, segs []string, v any) {
+func inertiaSetPath(p *InertiaProps, segs []string, v any) {
 	if len(segs) == 1 {
 		p.Set(segs[0], v)
 		return
@@ -637,7 +637,7 @@ func setPath(p *InertiaProps, segs []string, v any) {
 			child = o.clone()
 		}
 	}
-	setPath(child, segs[1:], v)
+	inertiaSetPath(child, segs[1:], v)
 	p.Set(segs[0], child)
 }
 
@@ -658,7 +658,7 @@ func unpackDots(p *InertiaProps) *InertiaProps {
 				v = x.v.(func() any)()
 			}
 		}
-		setPath(out, strings.Split(k, "."), v)
+		inertiaSetPath(out, strings.Split(k, "."), v)
 	}
 	return out
 }
@@ -971,7 +971,7 @@ func inertiaJSONString(b *strings.Builder, s string, hexTag bool) {
 	b.WriteByte('"')
 }
 
-func phpFloat(f float64) string {
+func inertiaPhpFloat(f float64) string {
 	e := strconv.FormatFloat(f, 'e', -1, 64) // d.ddde+XX
 	mant, exp, _ := strings.Cut(e, "e")
 	x, _ := strconv.Atoi(exp)
@@ -1003,7 +1003,7 @@ func inertiaJSON(b *strings.Builder, v any, hexTag bool) {
 	case float32:
 		inertiaJSON(b, float64(x), hexTag)
 	case float64:
-		b.WriteString(phpFloat(x))
+		b.WriteString(inertiaPhpFloat(x))
 	case json.RawMessage:
 		// A raw fragment is written as-is, so it must be valid JSON and, inside the HTML shell, free of < and >
 		// (only legal inside strings, where \u003C is equivalent): otherwise "</script>" would end the page script.

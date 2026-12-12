@@ -55,6 +55,8 @@
  ['/demo/canary-live','Live canary rollback','Move the slider from PHP, break the canary lane on purpose, watch the proxy roll back, with the proxy console embedded.','go'],
  ['/lane/rust/lab','Sanctum tokens (Rust lab)','Mint a personal access token and call a protected route with abilities, served by the Rust lane.','rust'],
  ['/lane/go/round2','Sanctum tokens (Go lab)','The same token flow in the Go lane, plus its rate limit, tracing and flags.','go'],
+ ['/demo/livewire','Livewire stays on PHP','A real Livewire v3 counter next to a Rust-lane product list: the proxy pins /livewire/update to PHP while the API call moves, with the trace to prove it.','php'],
+ ['/demo/inertia','Inertia in Rust and Go','The same Vue page served by Laravel, the Rust lane and the Go lane, with the Inertia protocol (partial reloads, versions, validation errors) implemented byte for byte.','php'],
  ['/demo/bench','Benchmarks','The same endpoint in PHP, Rust and Go through the proxy, measured on this machine.','go'],
  ['/demo/signed-rust','Signed URLs (Rust)','temporarySignedRoute in PHP or Rust, verified by either: same HMAC, same expiry rules.','rust'],
  ['/demo/crypt-rust','Crypt and Hash (Rust)','Encrypted cookie round trip with PHP, Crypt payloads and bcrypt hashes checked across lanes.','rust'],

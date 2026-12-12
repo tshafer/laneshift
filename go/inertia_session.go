@@ -60,13 +60,13 @@ func (m *SessionManager) parseSession(inner []byte) (a *Array, isJSON bool, err 
 	}
 	if isJSON {
 		for i, v := range a.Values {
-			a.Values[i] = normJSON(v)
+			a.Values[i] = inertiaNormJSON(v)
 		}
 	}
 	return a, isJSON, nil
 }
 
-func normJSON(v any) any {
+func inertiaNormJSON(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
 		keys := make([]string, 0, len(x))
@@ -77,14 +77,14 @@ func normJSON(v any) any {
 		a := &Array{}
 		for _, k := range keys {
 			a.Keys = append(a.Keys, k)
-			a.Values = append(a.Values, normJSON(x[k]))
+			a.Values = append(a.Values, inertiaNormJSON(x[k]))
 		}
 		return a
 	case []any:
 		a := &Array{}
 		for i, e := range x {
 			a.Keys = append(a.Keys, int64(i))
-			a.Values = append(a.Values, normJSON(e))
+			a.Values = append(a.Values, inertiaNormJSON(e))
 		}
 		return a
 	case json.Number:
@@ -454,9 +454,9 @@ func phpify(v any) any {
 	case int:
 		return int64(x)
 	case json.Number:
-		return normJSON(x)
+		return inertiaNormJSON(x)
 	case map[string]any, []any:
-		return normPHP(normJSON(x))
+		return normPHP(inertiaNormJSON(x))
 	case *Array:
 		return x
 	}
@@ -468,7 +468,7 @@ func phpify(v any) any {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	_ = dec.Decode(&g)
-	return normPHP(normJSON(g))
+	return normPHP(inertiaNormJSON(g))
 }
 
 func normPHP(v any) any {
@@ -483,7 +483,7 @@ func normPHP(v any) any {
 }
 
 func mapToArray(m map[string]any) *Array {
-	a, _ := normJSON(m).(*Array)
+	a, _ := inertiaNormJSON(m).(*Array)
 	return normPHP(a).(*Array)
 }
 

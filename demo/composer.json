@@ -19,7 +19,7 @@
         "mockery/mockery": "^1.6",
         "phpunit/phpunit": "^11.5",
         "inertiajs/inertia-laravel": "^3.8",
-        "livewire/livewire": "^4.4"
+        "livewire/livewire": "^3.6"
     },
     "autoload": {
         "psr-4": {
