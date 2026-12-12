@@ -4,6 +4,10 @@ laneshift lets an existing Laravel application serve **selected routes from Rust
 serving everything else, all behind one domain. You pick routes, assign each a *lane*, and move on.
 Nothing about the rest of the app changes.
 
+<RouteHero />
+
+Type a path above: the table is the same first-match-wins matching the proxy and `RouteMap::match()` use.
+
 ```
 client ──► laneshift-proxy ─┬─ /search*   ──► Rust service  (127.0.0.1:7001)
                             ├─ /export/*  ──► Go service    (127.0.0.1:7002)

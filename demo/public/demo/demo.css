@@ -1,4 +1,5 @@
 @import url('/demo/tokens.css');
+:root{--rust:var(--lane-rust);--go:var(--lane-go);--php:var(--lane-php);--bad:var(--destructive);--ok:var(--signal-ink);--accent:var(--secondary)}
 /* laneshift demo: console look. Tokens in tokens.css (shared with docs and site). */
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
