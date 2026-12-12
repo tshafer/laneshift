@@ -153,42 +153,7 @@ func (r *renderer) fill(req *http.Request, d *pageData) {
 	if cartN > 0 {
 		cart += fmt.Sprintf(" (%d)", cartN)
 	}
-	cur := strings.TrimPrefix(req.URL.Path, "/")
-	for _, n := range []struct{ href, label string }{
-		{lanePrefix + "/shop", "Shop"}, {lanePrefix + "/cart", cart},
-		{"/demo/routes", "Route map"},
-		{"/demo/search", "Search"},
-		{"/demo/export", "Export"},
-		{"/demo/session", "Session"},
-		{"/demo/cache", "Cache"},
-		{"/demo/queue", "Queues"},
-		{"/demo/models", "Models"},
-		{"/demo/shadow", "Shadow"},
-		{"/demo/ops", "Ops"},
-		{"/demo/edge", "Edge"},
-		{"/demo/canary", "Canary"},
-		{"/demo/rcache", "Resp. cache"},
-		{"/demo/console", "Console"},
-		{"/demo/canary-live", "Live canary"},
-		{"/demo/bench", "Bench"},
-		{"/demo/storage", "Storage"},
-		{"/demo/doctor", "Doctor"},
-		{"/site/", "Site"},
-		{"/docs/", "Docs"},
-		{"/demo/signed-rust", "Signed URLs (Rust)"},
-		{"/demo/crypt-rust", "Crypt+Hash (Rust)"},
-		{"/demo/validation-rust", "Validation (Rust)"},
-		{"/demo/resources-rust", "Resources (Rust)"},
-		{"/demo/rust-storage", "Files (rust)"},
-		{"/demo/rust-broadcast", "Push (rust)"},
-		{"/demo/signed", "Signed"},
-		{"/demo/crypt", "Crypt"},
-		{"/demo/validation", "Validation"},
-		{"/demo/resources", "Pagination"},
-	} {
-		t := strings.Trim(n.href, "/")
-		d.Nav = append(d.Nav, navLink{Href: n.href, Label: n.label, Current: t != "" && strings.HasPrefix(cur, t)})
-	}
+	d.Nav = []navLink{{Href: lanePrefix + "/cart", Label: cart}} // the header's cart link (the page list lives in the shared demo menu now)
 	if d.Switch != "" {
 		for _, l := range []string{"php", "rust", "go"} {
 			d.Pills = append(d.Pills, pill{Lane: l, Href: "/lane/" + l + d.Switch, Current: l == "go"})

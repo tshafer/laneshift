@@ -1,68 +1,190 @@
-# 28. Storage and uploads
+# Storage and Broadcasting
 
-A lane reads and writes the same files Laravel does. `laneshift:export-config` copies your `config/filesystems.php` disks into the lane config (secrets included, file mode `0600`), and the lane opens a disk by name.
+A lane reads and writes the same files Laravel does, and it can push realtime events to the same Reverb or Pusher server. Disks and broadcast settings come from your Laravel config, so you configure them once. You care because uploads, signed download links and "order shipped" pushes can then be served from a Rust or Go lane without a PHP round trip.
 
-```json
-"disks": {
-  "uploads": {"driver": "local", "root": "/srv/app/storage/app/public", "url": "https://example.com/storage", "visibility": "public"},
-  "s3":      {"driver": "s3", "bucket": "my-bucket", "region": "eu-west-1", "key": "AKIA…", "secret": "…"}
-}
-```
+## Try it
 
-Paths follow Flysystem: relative to the disk root, `a//b` and `./a` are tidied, `..` that would leave the root is an error, control characters are rejected.
+<ClientOnly><StorageBroadcast/></ClientOnly>
+
+Step through an S3 presigned URL and a Pusher auth signature and watch the real HMACs being built.
+
+## Use it
+
+Both halves are configured by `laneshift:export-config` (it writes `disks` and `broadcast` into the lane config, file mode `0600`, secrets included). In Rust, `ls` below is a connected `Laneshift` handle (`Laneshift::connect(Config::load_from_root(..)?)`). In Go, `cfg` comes from `laneshift.LoadConfig("")`.
+
+## Storage
+
+### Open a disk and read or write files
+
+A lane opens a disk by name from the `disks` config. Paths follow Flysystem: relative to the disk root, `a//b` and `./a` are tidied, `..` that would leave the root is an error, control characters are rejected.
 
 ::: code-group
 ```php [PHP]
 $disk = Storage::disk('uploads');
 $disk->put('reports/q3.csv', $csv);
 $disk->exists('reports/q3.csv');
-$disk->temporaryUrl('reports/q3.csv', now()->addMinutes(5));
-$path = $request->file('avatar')->store('avatars', 'uploads');
+$disk->url('reports/q3.csv');
 ```
 ```rust [Rust]
-// Same shape, snake_case (contract §28).
-let disk = storage.disk("uploads")?;
-disk.put("reports/q3.csv", csv, opts).await?;
+let disk = ls.disk("uploads")?;               // same as Storage::disk(ls.config(), "uploads")
+disk.put("reports/q3.csv", csv.as_bytes(), PutOptions::default()).await?;
 disk.exists("reports/q3.csv").await?;
-disk.temporary_url("reports/q3.csv", expires).await?;
-let path = Upload::from_multipart(request, "avatar").await?;
+disk.url("reports/q3.csv")?;
 ```
 ```go [Go]
 st := laneshift.NewStorage(cfg)
 disk, _ := st.Disk("uploads")
 disk.Put(ctx, "reports/q3.csv", csv, nil)
 ok, _ := disk.Exists(ctx, "reports/q3.csv")
-u, _ := disk.TemporaryURL(ctx, "reports/q3.csv", time.Now().Add(5*time.Minute))
-
-// $request->file('avatar')->store('avatars', 'uploads')
-path, err := laneshift.Upload{Disk: disk, Dir: "avatars"}.FromMultipart(ctx, r, "avatar")
+u, _ := disk.URL("reports/q3.csv")
 ```
 :::
 
-The other calls are `Get`, `Delete`, `Size`, `List(dir)` and `URL(path)`.
+The other calls are `get`, `delete`, `size` and `list(dir)` (`Get`, `Delete`, `Size`, `List` in Go).
 
-## Temporary URLs
+### Temporary URLs
 
-* **S3** disks return a SigV4 presigned URL, byte for byte what the AWS SDK for PHP (and so Laravel) produces. Works with a custom `endpoint` and `use_path_style_endpoint` (MinIO and friends). Large `Put`s go out as a multipart upload (16 MiB threshold, 8 MiB parts, aborted if a part fails).
-* **Local** disks return a Laravel signed URL (`?expires=…&signature=…`, HMAC-SHA256 with `APP_KEY`) under the disk's serve path (`/storage/...`, or the path of the disk's `url`). `Disk.ServeHTTP` serves such a disk: public disks are open, private ones need a valid, unexpired signature (previous keys from `APP_PREVIOUS_KEYS` are accepted).
+Ask a disk for a link that stops working at a given time.
 
-## Uploads
+::: code-group
+```php [PHP]
+$disk->temporaryUrl('reports/q3.csv', now()->addMinutes(5));
+```
+```rust [Rust]
+// expires_at is a unix timestamp
+let url = disk.temporary_url("reports/q3.csv", chrono::Utc::now().timestamp() + 300)?;
+disk.verify_signed_url(&url)?;   // Err("invalid") or Err("expired")
+```
+```go [Go]
+u, _ := disk.TemporaryURL(ctx, "reports/q3.csv", time.Now().Add(5*time.Minute))
+err := disk.VerifySigned(r.RequestURI) // ErrSignature or ErrExpired
+mux.Handle("/storage/", disk)          // Disk.ServeHTTP serves a local disk
+```
+:::
 
-`Upload.FromMultipart` stores the file under a random 40-character name plus the extension, like `UploadedFile::store`, and returns the stored path. Two things it does not take on trust:
+* **S3** disks return a SigV4 presigned URL, byte for byte what the AWS SDK for PHP (and so Laravel) produces. Works with a custom `endpoint` and `use_path_style_endpoint` (MinIO and friends).
+* **Local** disks return a Laravel signed URL (`?expires=...&signature=...`, HMAC-SHA256 with `APP_KEY`, see [feature 24](/features/signed-urls)) under the disk's serve path (`/storage/...`, or the path of the disk's `url`). `APP_PREVIOUS_KEYS` are accepted when verifying.
+* In Go, `Disk.ServeHTTP` serves a local disk: public disks are open, private ones need a valid, unexpired signature.
 
-* The client's `Content-Type` is ignored. The stored type comes from the extension (or the bytes) and only passive types (images, PDF, plain text, CSV, JSON, archives, audio and video) are kept; anything else, including HTML, SVG and any XML, is stored as `application/octet-stream`.
-* `Upload.MaxSize` rejects oversize files and `Upload.AllowedExtensions` limits the extensions.
+### Accept an upload
 
-## Tested against
+`Upload` stores a multipart file the way `$request->file('avatar')->store('avatars', 'uploads')` does: `<dir>/<40 random chars>.<ext>`, and it returns the stored path.
 
-Local URLs, `url()` and path normalisation are compared with real Laravel and Flysystem output. S3 presigned URLs and header signing are compared with `aws-sdk-php`. The S3 operations (put, get, head, delete, paginated list, multipart) run against an in-process fake that re-derives every SigV4 signature itself; MinIO was not available when this was written.
+::: code-group
+```php [PHP]
+$path = $request->file('avatar')->store('avatars', 'uploads');
+```
+```rust [Rust]
+// body: the raw request bytes you already limited; content_type: the request's Content-Type header
+let path = Upload::from_multipart(&disk, "avatars", content_type, &body, "avatar").await?;
+```
+```go [Go]
+path, err := laneshift.Upload{
+    Disk:              disk,
+    Dir:               "avatars",
+    MaxSize:           5 << 20,
+    AllowedExtensions: []string{"png", "jpg"},
+}.FromMultipart(ctx, r, "avatar")
+```
+:::
 
-## Rust lane notes: uploads are not trusted
+Uploads are not trusted:
 
-`Upload::from_multipart` stores `<dir>/<40 random chars>.<ext>`. The extension and the stored `Content-Type` come from the file's **content** (png, jpg, gif, webp, pdf, zip, or `txt` for plain text; anything else gets none), never from the client's file name or header, so a `.php` or `.html` name cannot reach the disk. The caller still limits the body size and checks the type it wants (the demo accepts images only).
+* The client's file name and `Content-Type` are ignored. In Rust the extension and stored type come from the file's **content** (png, jpg, gif, webp, pdf, zip, or `txt` for plain text; anything else gets no extension), so a `.php` or `.html` name cannot reach the disk.
+* In Go the stored type comes from the extension (or the bytes) and only passive types (images, PDF, plain text, CSV, JSON, archives, audio, video) are kept; anything else, including HTML, SVG and any XML, is stored as `application/octet-stream`.
+* Go limits with `Upload.MaxSize` and `Upload.AllowedExtensions`. Rust has no such options: you bound the body size and check the type yourself (the demo accepts images only).
 
-## Signed local URLs
+## Broadcasting
 
-`temporary_url` on a local disk appends `?expires=<unix>&signature=<hmac_sha256(url, APP_KEY)>`. `verify_signed_url` checks it against `APP_KEY` and `APP_PREVIOUS_KEYS` and returns `invalid` or `expired`. The URL a lane signs must be the one it later verifies, so give the disk an absolute `url` (the host is part of the signature, as in Laravel).
+### Send an event
 
-Demo: `/demo/rust-storage` uploads through the Rust lane, lists the file from PHP and from Rust, and opens signed links (valid, tampered, expired).
+An event goes to one or more channels over the Pusher HTTP API, signed like Laravel's `PusherBroadcaster`. Pass a `socket_id` to leave the sender out (`toOthers()`).
+
+::: code-group
+```php [PHP]
+broadcast(new OrderShipped($order))->toOthers();
+```
+```rust [Rust]
+let b = ls.broadcast();
+b.event(&["private-orders.1"], "OrderShipped", &json!({"id": 7}), Some("1234.5678")).await?;
+```
+```go [Go]
+bc, _ := laneshift.NewBroadcast(cfg)
+bc.Event(ctx, []string{"private-orders.1"}, "OrderShipped", map[string]any{"id": 7}, "1234.5678")
+```
+:::
+
+### Authorise a private or presence channel
+
+`POST /broadcasting/auth` receives `channel_name` and `socket_id` and answers `{"auth":"key:sig"}` (presence channels add `channel_data`). Whether the user may join is your decision, not the library's.
+
+::: code-group
+```php [PHP]
+// routes/channels.php + POST /broadcasting/auth
+Broadcast::channel('room.{id}', fn ($user, $id) => ['id' => $user->id, 'name' => $user->name]);
+```
+```rust [Rust]
+let a = b.auth("presence-room.1", &socket_id,
+    Some(&PresenceUser { id: "9".into(), info: Some(json!({"name": "Ada"})) }))?;
+```
+```go [Go]
+a, err := bc.Auth("presence-room.1", socketID, &laneshift.ChannelUser{ID: "9", Info: map[string]any{"name": "Ada"}})
+
+// or a ready-made handler; return ok=false for a 403
+mux.Handle("POST /broadcasting/auth", bc.AuthHandler(
+    func(r *http.Request, channel string) (*laneshift.ChannelUser, bool) { /* ... */ }))
+```
+:::
+
+Only `private-` and `presence-` channels are authorised; public channels are refused, as in Laravel. Channel names must match `[-a-zA-Z0-9_=@,.;]+` (164 chars max) and socket ids look like `123.456`.
+
+### Check a request without sending it
+
+Useful in tests, or to stand in for the server.
+
+::: code-group
+```rust [Rust]
+let reqs = b.prepare_event(&["orders"], "OrderShipped", &json!({"id": 7}), None, now)?; // url, body, string_to_sign, auth_signature
+b.verify_request("POST", path, &query, &body, now)?;
+b.verify_auth("presence-room.1", &socket_id, &auth, Some(&channel_data));
+```
+```go [Go]
+path, rawQuery, body, err := bc.EventRequest([]string{"orders"}, "OrderShipped", data, "", time.Now())
+err = laneshift.VerifyEventRequest(r, body, key, secret, time.Now())
+```
+:::
+
+### What goes on the wire
+
+`event` POSTs `{"name", "data", "channel" | "channels", "socket_id"}` to `/apps/{app_id}/events` with `auth_key`, `auth_timestamp`, `auth_version=1.0` and `body_md5` in the query, then `auth_signature = hmac_sha256(secret, "POST\n<path>\n<sorted k=v&...>")`. `data` is a JSON string encoded the way PHP does it (`/` escaped, non-ASCII as `\uXXXX`), so the bytes match what Laravel sends. More than 100 channels are split into several requests. `auth` signs `socket_id:channel` (plus `:channel_data` for presence channels); `user_info` is left out when empty, like pusher-php-server.
+
+## Config
+
+| Option | Where | Default | Meaning |
+|---|---|---|---|
+| `disks.<name>.driver` | lane config (`config/filesystems.php`) | `local` | `local` or `s3` |
+| `disks.<name>.root`, `url`, `visibility` | same | none | Local directory (S3: key prefix), public base URL, `public` or `private` |
+| `disks.<name>.bucket`, `region`, `key`, `secret` | same | none | S3 credentials and location |
+| `disks.<name>.endpoint`, `use_path_style_endpoint` | same | none, `false` | Custom S3 endpoint (MinIO) |
+| `disks.<name>.serve` | same (Go) | `false` | Local disk is served by Laravel (signed URLs for private disks) |
+| `broadcast.driver` | lane config (`config/broadcasting.php`) | `reverb` | `reverb` or `pusher` |
+| `broadcast.app_id`, `key`, `secret`, `host`, `port`, `scheme` | same, else `REVERB_*` / `PUSHER_*` env | env | Server address and credentials |
+| `APP_KEY`, `APP_PREVIOUS_KEYS` | env | none | Sign and verify local temporary URLs |
+| `APP_URL` | env (Go) | none | Host prepended to local temporary URLs (`Storage.BaseURL`) |
+| `Upload.MaxSize`, `AllowedExtensions`, `MaxMemory` | Go struct fields | unlimited, any, 32 MiB | Upload limits |
+
+## Gotchas
+
+* Rust has no static `Storage::disk("s3")`: use `ls.disk("s3")` or `Storage::disk(&config, "s3")`. `temporary_url` takes a unix timestamp, Go takes a `time.Time`.
+* A local disk's signed URL covers the host. In Rust, give the disk an absolute `url` and verify the same URL you signed. In Go the signature covers the path and query, and `APP_URL` (or `Storage.BaseURL`) is only prepended.
+* `Upload::from_multipart` (Rust) takes the whole body in memory; the caller limits its size.
+* S3: large `Put`s go out as a multipart upload (16 MiB threshold, 8 MiB parts, aborted if a part fails).
+* The Rust and Go presence user types are `PresenceUser` and `ChannelUser` respectively; `info` is omitted when empty.
+* Not in the wrapped helpers yet (see [helpers](/reference/helpers)), so there is no `[Helpers]` variant.
+* Tested: local URLs, `url()` and path normalisation against real Laravel and Flysystem; S3 presigns against `aws-sdk-php`; event requests and channel auth byte for byte against `pusher-php-server`. S3 operations run against an in-process fake; MinIO and a real Reverb were not used.
+
+## Go deeper
+
+* Contract §28 in ARCHITECTURE.md, and [feature 24](/features/signed-urls) for the local URL signature.
+* Demos: <a href="/demo/storage" target="_self">/demo/storage</a>, <a href="/demo/rust-storage" target="_self">/demo/rust-storage</a> (upload through the Rust lane, list from PHP and Rust, open valid, tampered and expired links) and <a href="/demo/rust-broadcast" target="_self">/demo/rust-broadcast</a> (signed request and delivery over WebSocket; the Rust lane hosts a small Pusher-protocol receiver unless `REVERB_*` is set and Reverb is running).
+* [Rust API](/reference/rust) and [Go API](/reference/go).

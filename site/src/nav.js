@@ -43,6 +43,13 @@ const DOCS = `<div class="mm-cols docs">${
 <div class="mm-feat static"><svg viewBox="0 0 260 150" aria-hidden="true">${cube(130, 20, 20, 'var(--signal)')}${cube(88, 70, 20, 'var(--lane-rust)', .9)}${cube(172, 70, 20, 'var(--lane-go)', .9)}<path class="flow" d="M130 62v10M104 90h-4M156 90h4" stroke="var(--signal)" fill="none"/></svg>
 <b>Start in two commands</b><code>composer require dply-io/laneshift</code><code>php artisan laneshift:install</code><a class="mm-go" href="${D}quick-start">Quick start <i aria-hidden="true">→</i></a></div>`
 
+/* Demo panel: the shared renderer (site/public/shared/demo-menu.js, data from demo/config/demo-pages.php); until it loads, one plain link */
+const DEMO_FALLBACK = `<a class="mm-feat" href="../demo/home"><b>Demo hub</b><small>Every demo page, with the lane that answers it.</small><span class="mm-go">Open the hub <i aria-hidden="true">→</i></span></a>`
+const loadDemoMenu = () => { const box = document.querySelector('#mm-demo .mm-in'); if (!box) return
+  const s = document.createElement('script'); s.src = new URL('../shared/demo-menu.js', location.href).href
+  s.onload = async () => { try { const m = window.LSDemoMenu, d = await m.data(); m.css(); await m.sprite(); box.innerHTML = m.inner(d); m.wireServeAll(box) } catch {} }
+  document.head.append(s) }
+
 const LANES = [
   ['rust', 'Rust', 'CPU-bound and latency-sensitive: search, parsing, serialization.', 'Session::load(&amp;req)?', D + 'reference/rust'],
   ['go', 'Go', 'I/O-heavy and streaming: exports, fan-out, webhooks.', 'LoadSession(r)', D + 'reference/go'],
@@ -54,11 +61,12 @@ const lanes = stat => `<div class="mm-lanes">${LANES.map(([k, n, d, code, h]) =>
 export function initNav(bench) {
   const stat = {}
   for (const r of bench?.results || []) if (r.via === 'proxy') stat[r.lane] = `${Math.round(r.rps).toLocaleString('en-US')} req/s · p50 ${r.latency_ms.p50.toFixed(2)} ms`
-  const panels = { features: ['Features', FEATURES, 'wide'], lanes: ['Lanes', lanes(stat), ''], docs: ['Docs', DOCS, 'docs'] }
+  const panels = { features: ['Features', FEATURES, 'wide'], lanes: ['Lanes', lanes(stat), ''], docs: ['Docs', DOCS, 'docs'], demo: ['Demo', DEMO_FALLBACK, 'wide dm'] }
   const list = document.getElementById('mm-list')
   list.innerHTML = Object.entries(panels).map(([k, [t, html, cls]]) => `<li class="mm-item"><button class="mm-top" type="button" aria-expanded="false" aria-controls="mm-${k}">${t}<svg class="chev" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><div class="mm-panel ${cls}" id="mm-${k}"><div class="wrap mm-in">${html}</div></div></li>`).join('')
-    + `<li><a class="mm-top" href="../demo/home">Demo</a></li><li><a class="mm-top" href="#bench">Benchmarks</a></li><li class="mm-m"><a class="btn" href="https://github.com/dply-io/laneshift">GitHub ↗</a></li>`
+    + `<li><a class="mm-top" href="#bench">Benchmarks</a></li><li class="mm-m"><a class="btn" href="https://github.com/dply-io/laneshift">GitHub ↗</a></li>`
 
+  loadDemoMenu()
   const nav = document.getElementById('nav'), burger = document.getElementById('burger'), scrim = document.getElementById('mm-scrim')
   const items = [...list.querySelectorAll('.mm-item')], wide = matchMedia('(min-width:900px)')
   let timer, mobileOpen = false, quiet = false

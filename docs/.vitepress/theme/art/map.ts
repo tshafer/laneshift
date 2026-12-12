@@ -9,12 +9,14 @@ export const PAGES: Record<string, PageArt> = {
   '': { icon: 'route-map' },
   'quick-start': { icon: 'dev' },
   concepts: { icon: 'proxy' },
+  playground: { icon: 'scaffold' },
   migration: { icon: 'queue' },
   compatibility: { icon: 'health' },
   troubleshooting: { icon: 'doctor' },
   'reference/commands': { icon: 'dev' },
   'reference/rust': { icon: 'helper-rust' },
   'reference/go': { icon: 'helper-go' },
+  'reference/helpers': { icon: 'helper-rust' },
   // features that exist today
   'features/route-map': f('route-map'),
   'features/scaffolding': f('scaffold', 'scaffolding'),
@@ -42,16 +44,11 @@ export const PAGES: Record<string, PageArt> = {
   'features/crypt-hash': f('crypt', 'crypt-hash'),
   'features/validation': f('validation'),
   'features/resources': f('resources'),
-  'features/storage': f('storage'),
-  'features/broadcasting': f('broadcasting'),
+  'features/storage': f('storage', 'storage'),
+  // 29 and 30 land from other branches; the art is ready for them
+  'features/inertia': f('sessions'),
+  'features/livewire': f('streaming'),
   'features/dev': f('dev'),
-  'features/signed-urls-rust': f('signed-urls'),
-  'features/crypt-hash-rust': f('crypt', 'crypt-hash'),
-  'features/validation-rust': f('validation'),
-  'features/resources-rust': f('resources'),
-  'features/response-cache-tags': f('response-cache'),
-  'features/storage-broadcasting': f('storage'),
-  'features/helpers': f('helper-rust'),
   'ROADMAP-IDEAS': { icon: 'suggest' },
 }
 
@@ -59,7 +56,7 @@ export const PAGES: Record<string, PageArt> = {
 const ALIASES: Record<string, string> = {
   crypt: 'features/crypt-hash', hash: 'features/crypt-hash', encryption: 'features/crypt-hash', 'crypt-and-hash': 'features/crypt-hash',
   pagination: 'features/resources', 'api-resources': 'features/resources', signed: 'features/signed-urls', 'signed-url': 'features/signed-urls',
-  'live-console': 'features/console', rcache: 'features/response-cache', 'cache-tags': 'features/response-cache', 'response-cache-tags': 'features/response-cache',
+  'live-console': 'features/console', broadcasting: 'features/storage', 'storage-broadcasting': 'features/storage', rcache: 'features/response-cache', 'cache-tags': 'features/response-cache', 'response-cache-tags': 'features/response-cache',
   canaries: 'features/canary', flags: 'features/flags-maintenance', maintenance: 'features/flags-maintenance', suggest: 'features/make-lane', 'make-lane-suggest': 'features/make-lane',
   'rate-limiting': 'features/rate-limit', logs: 'features/tracing', websocket: 'features/streaming', sse: 'features/streaming',
 }

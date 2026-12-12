@@ -201,3 +201,7 @@ body { font-feature-settings: 'cv11', 'ss01'; }
 @media (min-width: 1600px) {
   .VPDoc:not(.has-aside) .content-container { max-width: min(1360px, 100%) !important; }
 }
+
+/* wide tables scroll inside the page instead of stretching it (390px) */
+.VPDoc .container, .VPDoc .content, .VPDoc .content-container, .vp-doc { min-width: 0; max-width: 100%; }
+.vp-doc table { display: block; max-width: 100%; overflow-x: auto; }

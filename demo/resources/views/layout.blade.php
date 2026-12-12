@@ -8,12 +8,13 @@
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/demo/demo.css">
 <link rel="stylesheet" href="/shared/header.css">
+<link rel="stylesheet" href="/demo/ui/iso.css">
+<link rel="stylesheet" href="/demo/ui/ui.css">
 </head>
 <body>
 @use('App\Support\Lane')
 @php
   $lane = Lane::current(); $sw = Lane::switchPath(); $cartN = Lane::cartCount();
-  $links = [[Lane::url('/shop'),'Shop'],[Lane::url('/cart'),'Cart'.($cartN ? " ($cartN)" : '')],['/demo/routes','Route map'],['/demo/search','Search'],['/demo/export','Export'],['/demo/session','Session'],['/demo/cache','Cache'],['/demo/queue','Queues'],['/demo/models','Models'],['/demo/shadow','Shadow'],['/demo/ops','Ops'],['/demo/edge','Edge'],['/demo/canary','Canary'],['/demo/rcache','Resp. cache'],['/demo/console','Console'],['/demo/canary-live','Live canary'],['/demo/bench','Bench'],['/demo/contracts','Contracts'],['/demo/storage','Storage'],['/demo/doctor','Doctor'],['/site/','Site'],['/docs/','Docs'],['/demo/signed-rust','Signed URLs (Rust)'],['/demo/crypt-rust','Crypt+Hash (Rust)'],['/demo/validation-rust','Validation (Rust)'],['/demo/resources-rust','Resources (Rust)'],['/demo/rust-storage','Files (rust)'],['/demo/rust-broadcast','Push (rust)'],['/demo/signed','Signed'],['/demo/crypt','Crypt'],['/demo/validation','Validation'],['/demo/resources','Pagination']];
 @endphp
 <a class="skip" href="#main">Skip to content</a>
 <header id="lsh" class="lsh"><div class="lsh-in">
@@ -22,15 +23,12 @@
     <a data-s="home" href="/">Home</a><a data-s="features" href="/#features">Features</a><a data-s="docs" href="/docs/">Docs</a><a data-s="demo" href="/demo/home" @if (request()->is('demo*', 'lane*', 'login')) aria-current="page" @endif>Demo</a><a data-s="shop" href="/shop" @if (request()->is('shop*', 'cart')) aria-current="page" @endif>Shop</a><a class="lsh-gh-m" href="https://github.com/dply-io/laneshift">GitHub ↗</a>
   </nav>
   <span class="lsh-sp"></span>
-  <span class="lsh-tools"><button class="lsh-btn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)"><span aria-hidden="true">◐</span></button></span>
-  <a class="lsh-gh" href="https://github.com/dply-io/laneshift">GitHub ↗</a>
-</div></header>
-<nav class="subbar" aria-label="Demo pages"><div class="subbar-in">
-  <div class="subbar-links">@foreach ($links as [$href, $label])<a href="{{ $href }}" @if (trim($href,'/') !== '' && request()->is(trim($href,'/').'*')) aria-current="page" @endif>{{ $label }}</a>@endforeach</div>
-  @auth <span class="who-am-i">{{ auth()->user()->email }}</span>
+  <span class="lsh-tools">@auth <span class="who-am-i">{{ auth()->user()->email }}</span>
     <form method="post" action="/logout">@csrf <button class="logout" type="submit">log out</button></form>
   @else <a class="logout" href="/login">log in</a> @endauth
-</div></nav>
+  <a class="logout" href="{{ Lane::url('/cart') }}">Cart{{ $cartN ? " ($cartN)" : '' }}</a><button class="lsh-btn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)"><span aria-hidden="true">◐</span></button></span>
+  <a class="lsh-gh" href="https://github.com/dply-io/laneshift">GitHub ↗</a>
+</div></header>
 <main id="main">
 @if (session('status'))<div class="flash" role="status">{{ session('status') }}</div>@endif
 @yield('content')
@@ -58,6 +56,7 @@
   @endif
 </footer>
 <script src="/demo/demo.js"></script>
+<script src="/demo/ui/ui.js"></script>
 <script src="/shared/header.js" defer></script>
 @stack('scripts')
 </body></html>

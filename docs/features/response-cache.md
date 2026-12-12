@@ -1,43 +1,111 @@
-# 22. Response cache with tag invalidation
+# Response cache
 
-The proxy can cache a route's responses and any lane (or PHP) can drop them by tag.
+The proxy can keep a copy of a route's response in Redis and answer repeat requests without calling any lane. When the data changes, you drop the copies by tag, from PHP or from a Rust or Go lane. Use it for public pages that are expensive to build and change rarely.
+
+## Try it
 
 <ClientOnly><ResponseCache/></ClientOnly>
 
+Load the cached catalog a few times and watch `X-Laneshift-Cache` go from `MISS` to `HIT`, then update a product and see the tag forgotten.
+
+## Use it
+
+### Cache a route
+
+Add a `cache` option to the route in `config/laneshift.php`, then run `php artisan laneshift:export-config`. A PHP route (`lane => 'php'`) can be cached too.
+
 ```php
-['path' => '/catalog', 'lane' => 'php', 'cache' => ['ttl' => 60, 'vary' => ['Accept-Language'], 'tags' => ['products']]],
+['path' => '/catalog', 'lane' => 'php', 'cache' => [
+    'ttl'  => 60,                      // seconds, required, > 0
+    'vary' => ['Accept-Language'],     // request headers that are part of the key
+    'tags' => ['products'],            // tags every entry of this route gets
+]],
 ```
 
-Only `GET`/`HEAD` with status 200 and no `Set-Cookie` are cached, and requests with an `Authorization` header only when it is listed in `vary`. Entries are `<cache_prefix>laneshift:rcache:<sha1(...)>`; tags are sets `<cache_prefix>laneshift:rctag:<tag>` holding the entry keys. A response can add tags itself with `X-Laneshift-Cache-Tags: a,b` (the proxy strips it). The client sees `X-Laneshift-Cache: HIT|MISS|BYPASS|STALE`.
+The client sees `X-Laneshift-Cache: HIT`, `MISS`, `BYPASS` or `STALE`.
 
-A cacheable PHP route must not start a session, or Laravel sets a cookie and nothing is cached: keep it out of the `web` session middleware (the demo does this with `withoutMiddleware`).
+### Tag a response
 
-## Invalidate
+Routes can set static `tags`. A lane can also tag one response by itself with the `X-Laneshift-Cache-Tags` header (comma separated). The proxy strips it before the client sees it, and merges it with the route's tags.
 
-```bash
-php artisan laneshift:cache:forget --tag=products
-php artisan laneshift:cache:forget --all
+::: code-group
+```php [PHP]
+return response()->json($data)->header('X-Laneshift-Cache-Tags', 'products,product:42');
 ```
+```rust [Rust]
+// headers: &mut http::HeaderMap of the response you are building
+laneshift::rcache::tag_response(headers, &["products", "product:42"]);
+```
+```go [Go]
+// before WriteHeader; empty tags and commas inside a tag are dropped
+laneshift.SetCacheTags(w.Header(), "products", "product:42")
+```
+:::
+
+### Invalidate a tag
+
+Deleting is one Lua script (`SMEMBERS`, `DEL` each entry, `DEL` the set), so readers never see half an invalidation. It returns how many entries the tag held.
 
 ::: code-group
 ```php [PHP]
 $product->update($data);
-Laneshift\Cache::forgetTag('products');   // returns how many cached responses were removed
+$removed = Laneshift\Cache::forgetTag('products');   // int
+```
+```bash [Artisan]
+php artisan laneshift:cache:forget --tag=products
+php artisan laneshift:cache:forget --all     # operators only: uses KEYS
 ```
 ```rust [Rust]
-response_cache.forget_tag("products").await?;
+let removed: u64 = ls.response_cache()?.forget_tag("products").await?;   // ls: &Laneshift
 ```
 ```go [Go]
-err := responseCache.ForgetTag(ctx, "products")
+rdb, _ := cfg.NewRedis()
+rc := laneshift.NewResponseCacheFromConfig(rdb, cfg)   // prefix = cfg.Cache.Prefix
+removed, err := rc.ForgetTag(ctx, "products")          // int64
 ```
 :::
 
-The delete is one Lua script (`SMEMBERS`, `DEL` each entry, `DEL` the set), so readers never see half an invalidation. The cache store must be Redis. `--all` uses `KEYS` and is meant for operators, not request paths. If you set `database.redis.options.prefix`, the tag-set members must be stored with it, as Laravel does for every key it writes. Demo: `/demo/rcache`.
+There is no `laneshift:cache:forget` equivalent in the helpers layer; use the calls above.
 
-## What the proxy caches and what it never does
+### Serve stale on errors
 
-- Never cached: requests with `Authorization` (unless in `vary`), with a session cookie (`*_session`, `remember_*`; unless `Cookie` is in `vary`) or `Cache-Control: no-cache`; answers with `Set-Cookie`, `Content-Encoding`, `Cache-Control: private|no-store`, a `Vary` the route does not list (or `Vary: *`), a stream, or a body over 1 MiB.
-- The proxy removes `Accept-Encoding` on cacheable requests so entries are never compressed. `X-Forwarded-Host` and `-Proto` from a trusted peer are part of the key.
-- **`stale`** (optional, seconds): `cache: {ttl: 60, stale: 300}` keeps an expired entry for 300 s more and serves it, marked `STALE`, when the lane answers 5xx or is down. Entries then also carry `fresh_until`.
-- A HIT does not touch the lane. Redis down: the request goes to the lane as if the route had no cache.
-- The proxy's own `ForgetTag` runs the same Lua as above.
+`stale` keeps an expired entry for extra seconds and serves it, marked `STALE`, when the lane answers 5xx or is down. `export-config` does not carry this option over (see Gotchas), so set it in the exported `config.json`.
+
+```json
+{"path": "/catalog", "lane": "php", "cache": {"ttl": 60, "stale": 300, "tags": ["products"]}}
+```
+
+## Config
+
+| Option | Where | Default | Meaning |
+|---|---|---|---|
+| `cache.ttl` | route | required | Seconds an entry is fresh; must be > 0 |
+| `cache.vary` | route | `[]` | Request headers added to the key. Also allows `Authorization` or `Cookie` requests to be cached |
+| `cache.tags` | route | `[]` | Tags for every entry of the route |
+| `cache.stale` | route (`config.json` only) | `0` | Extra seconds to keep an expired entry for 5xx or lane-down |
+| `X-Laneshift-Cache-Tags` | response header | none | Extra tags for one response |
+| `cache.prefix` / `CACHE_PREFIX` | lane config, `--cache-prefix` on the proxy | `<app>-cache-` | Key prefix. Must be identical in the proxy and the lanes |
+| `redis.url` / `REDIS_URL` | config | none | Redis, required by the proxy cache |
+
+Keys: `<prefix>laneshift:rcache:<sha1(method|host|path|sorted query|vary values|forwarded host/proto)>` for entries (JSON `{status, headers, body_b64}`), and `<prefix>laneshift:rctag:<tag>` for the set of entry keys per tag.
+
+## Gotchas
+
+- Only `GET`/`HEAD` with status 200 are stored. `HEAD` can be served from an entry but never fills one.
+- Never cached: requests with `Authorization` (unless in `vary`), with a session cookie (`*_session`, `remember_*`; unless `Cookie` is in `vary`) or with `Cache-Control: no-cache`/`no-store`; websocket and SSE requests.
+- Never cached: answers with `Set-Cookie`, `Content-Encoding`, `Cache-Control: private` or `no-store`, a `Vary` the route does not list (or `Vary: *`), an event stream, or a body over 1 MiB. Those requests get `BYPASS`.
+- A cacheable PHP route must not start a session, or Laravel sets a cookie and nothing is cached. Keep it out of the `web` session middleware (the demo uses `withoutMiddleware`).
+- `X-Forwarded-Host` and `-Proto` from a loopback peer are part of the key. A HIT does not touch the lane.
+- Redis down: the request goes to the lane as if the route had no cache.
+- The cache store must be Redis. `--all` uses `KEYS` and is not for request paths.
+- `export-config` writes only `ttl`, `vary` and `tags`, and PHP does not validate `stale`. Add it to `config.json` by hand, and it is lost on the next export.
+- Prefix mismatch: Go and PHP use the cache prefix (Laravel's cache store prefix). Rust's `forget_tag` builds its key from `redis.prefix` only, not `cache.prefix`, so with a non-empty `cache.prefix` it does not find the proxy's tag sets. Until that is fixed, use PHP or Go for invalidation, or run with an empty cache prefix.
+- If you set `database.redis.options.prefix`, the proxy's stored members have no such prefix. `forgetAll` accounts for it, `forgetTag` expects it to be empty.
+- This is not the cache-and-locks feature. For `Cache::put/get/remember` and locks from a lane, see [Cache and locks](/features/cache).
+
+## Go deeper
+
+- Contract §22 in ARCHITECTURE.md (route option, keys, headers, Lua).
+- Demo: <a href="/demo/rcache" target="_self">/demo/rcache</a>
+- API: [Rust](/reference/rust), [Go](/reference/go)
+- Related: [Cache and locks](/features/cache), [Route map](/features/route-map)

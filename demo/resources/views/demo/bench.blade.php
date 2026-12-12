@@ -1,9 +1,16 @@
 @extends('layout')
 @section('title','Benchmarks')
 @section('content')
-<h1>Benchmarks</h1>
+<x-pb.page eyebrow="Speed" title="Benchmarks" :lanes="['php','rust','go']" mod="pb-bench" docs="/docs/features/bench" docs-label="How the benchmarks work" next="/demo/console" next-label="Live console"
+  :terms="['req/s' => 'Requests per second: how many answers a lane can give each second. Bigger is better.', 'p50 / p95 / p99' => 'Latency percentiles. p50 is the typical request; p99 is the slow tail, the worst 1 in 100. Smaller is better.', 'concurrency' => 'How many clients ask at the same time.', 'direct vs via proxy' => 'Direct skips the proxy and talks to the lane alone; via proxy is what a visitor really gets, with the proxy in the middle.']">
+<x-slot:promise>Real numbers, measured by a harness and read from a file. Compare how many requests each lane answers per second and how slow the slowest ones are.</x-slot:promise>
+<x-steps>
+<li><b>Pick a crowd size</b>Each section is a number of simultaneous clients.</li>
+<li><b>Compare the bars</b>Left bars are speed (longer is better). Right bars are the slow tail (shorter is better).</li>
+<li><b>Check the machine</b>Numbers only mean something next to the hardware that produced them.</li>
+</x-steps>
 @if (!$data)
-<p class="lead">No results yet. This page only shows numbers measured by <code>laneshift-bench</code>; it has none of its own.</p>
+<p class="sec-sub">No results yet. This page only shows numbers measured by <code>laneshift-bench</code>; it has none of its own.</p>
 @if ($error)<p class="err">{{ $path }} is not valid JSON: {{ $error }}</p>@endif
 <div class="card"><p>Start the stack, then run the harness from the repository root:</p>
 <pre>./demo/run.sh            # in one terminal
@@ -19,7 +26,7 @@ cd proxy && go run ./cmd/bench \
   $maxP99 = max(0.001, ...array_map(fn ($r) => $r['latency_ms']['p99'] ?? 0, $res ?: [[]]));
   $concs = collect($res)->pluck('concurrency')->unique()->sort()->values();
 @endphp
-<p class="lead">Measured {{ $data['generated_at'] ?? '' }} on the machine below, by <code>{{ $data['tool'] ?? 'laneshift-bench' }}</code>. Read from <code>docs/bench/results.json</code>; nothing on this page is typed in by hand.</p>
+<p class="sec-sub">Measured {{ $data['generated_at'] ?? '' }} on the machine below, by <code>{{ $data['tool'] ?? 'laneshift-bench' }}</code>. Read from <code>docs/bench/results.json</code>; nothing on this page is typed in by hand.</p>
 @foreach ($concs as $c)
 <h2>{{ $c }} concurrent {{ $c == 1 ? 'client' : 'clients' }}</h2>
 <div class="card" style="overflow:auto"><table>
@@ -47,4 +54,8 @@ cd proxy && go run ./cmd/bench \
 @if (!empty($data['notes']))<p><strong>notes</strong>: {{ $data['notes'] }}</p>@endif
 </div>
 @endif
+<x-what>
+<p>The harness fires a fixed number of requests at each lane and records how long each one took. The bars are drawn from that file, scaled to the biggest value, so nothing here is typed in by hand.</p>
+</x-what>
+</x-pb.page>
 @endsection

@@ -1,39 +1,111 @@
-# 26. Validation
+# Validation
 
-`Validator::make(input, rules)` evaluates Laravel's rule strings against JSON input and answers with Laravel's English messages and its 422 body. The rule order, `bail`, `sometimes`, `nullable`, implicit rules, and wildcard fields (`items.*.qty`) behave as in Illuminate.
+A lane can validate JSON input with Laravel's own rule strings and answer with Laravel's English messages and its 422 body. You write `required|email|unique:users,email` once and get the same errors, in the same order, that `$request->validate()` would give. The rules are checked against real `Illuminate\Validation\Validator` in the tests.
+
+## Try it
 
 <ClientOnly><ValidationPlayground/></ClientOnly>
 
-Rules: required, present, filled, nullable, sometimes, bail, accepted, declined, string, integer, numeric, boolean, array, email, url, uuid, alpha, alpha_num, alpha_dash, date, min, max, size, between, in, not_in, regex, not_regex, confirmed, same, different, digits, digits_between, exists, unique.
+Type some input and rules and see the messages and the 422 body.
 
-`exists` and `unique` run through the lane's own database connection. The table and column come from the rule string you wrote, never from request input, and values are bound as parameters.
+## Use it
+
+### Validate a request
+
+Give `Validator` the input and a `field => "rule|rule:arg"` list. On success you get only the keys that have rules; on failure you get the 422 body.
 
 ::: code-group
 ```php [PHP]
 $data = $request->validate([
-    'slug' => 'required|alpha_dash|unique:products,slug',
-    'items.*.qty' => 'integer|min:1',
+    'email' => 'required|email|unique:users,email',
+    'items.*.qty' => 'required|integer|min:1',
 ]);
 ```
 ```rust [Rust]
-let v = laneshift::Validator::make(input, rules).with_db(&presence);
-match v.validate() {
-    Ok(data) => { /* validated fields only */ }
-    Err(errors) => return errors.into_response(), // 422 {"message", "errors"}
+use axum::{http::StatusCode, response::{IntoResponse, Response}, Json};
+use laneshift::{Laneshift, Validator};
+use serde_json::Value;
+
+async fn store(ls: &Laneshift, input: Value) -> Response {
+    let rules = [("email", "required|email|unique:users,email"), ("items.*.qty", "required|integer|min:1")];
+    match Validator::make(input, rules).with_db(ls).validate().await {
+        Ok(validated) => Json(validated.0).into_response(), // only keys that have rules
+        // {"message": "The email field is required. (and 1 more error)", "errors": {"email": [...]}}
+        Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, Json(e.to_json())).into_response(),
+    }
 }
 ```
 ```go [Go]
 v := laneshift.ValidatorMake(input, map[string]string{
-    "slug":        "required|alpha_dash|unique:products,slug",
-    "items.*.qty": "integer|min:1",
+    "email":       "required|email|unique:users,email",
+    "items.*.qty": "required|integer|min:1",
 })
 v.DB = &laneshift.SQLPresence{DB: db}
-data, errs := v.Validate()
-if errs != nil { errs.Write(w); return } // 422 {"message","errors"}
-// or in one step: data, ok := laneshift.ValidateRequest(w, r, rules, presence)
+validated, errs := v.Validate()
+if errs != nil {
+    errs.Write(w) // 422 {"message","errors"}
+    return
+}
 ```
 :::
 
-Rules in a Go `map` have no order, so use `ValidatorMakeOrdered` with `[]FieldRule` when the order of the error keys matters. Literal dotted keys are not special: `a.b` always means the nested path, as in Laravel.
+### Validate an HTTP request in one step (Go)
 
-Try it on the demo's <a href="/demo/validation" target="_self">Validation</a> page: the same data goes to Go and to Laravel, and the page tells you whether the answers match.
+`ValidateRequest` decodes a JSON or form body, validates it and writes the 422 for you.
+
+```go
+data, ok := laneshift.ValidateRequest(w, r, rules, &laneshift.SQLPresence{DB: db})
+if !ok {
+    return
+}
+```
+
+### Keep the error order
+
+A Go `map` has no order, so `ValidatorMake` visits fields alphabetically. Use `ValidatorMakeOrdered` when the order of the error keys matters.
+
+```go
+v := laneshift.ValidatorMakeOrdered(input, []laneshift.FieldRule{
+    {Field: "slug", Rules: "required|alpha_dash|unique:products,slug"},
+    {Field: "items.*.qty", Rules: "integer|min:1"},
+})
+```
+
+In Rust, rules are an ordered iterable of `(field, rules)` pairs, so pass an array or `Vec`.
+
+### Rules
+
+The union of both lanes:
+
+`required` `nullable` `sometimes` `bail` `string` `integer` `numeric` `boolean` `array` `email` `url` `uuid` `alpha` `alpha_num` `alpha_dash` `date` `min` `max` `size` `between` `in` `not_in` `regex` `not_regex` `confirmed` `same` `different` `accepted` `digits` `exists` `unique`, plus dot and wildcard fields (`items.*.qty`).
+
+Go only: `present`, `filled`, `declined`, `digits_between`. The Rust lane does not implement them and ignores them silently (the field passes), where Laravel would apply them. A Go lane panics on a rule it does not know; Rust ignores it.
+
+`exists:table,column` and `unique:table,column[,ignore_id[,id_column]]` run through the lane's own database connection. The table and column come from the rule string you wrote, never from request input, and values are bound as parameters.
+
+## Config
+
+| Option | Where | Default | Meaning |
+|---|---|---|---|
+| `with_db(&ls)` | Rust `Validator` | none | Uses the lane's `DATABASE_URL` pool for `exists`/`unique`. Without it those rules fail (a normal 422 error). |
+| `DB` | Go `Validator` field | `nil` | A `PresenceVerifier`; `&SQLPresence{DB: db}` is the `database/sql` one. Without it `exists`/`unique` fail and `errs.Write` answers 500. |
+| `Placeholder` | Go `SQLPresence` | `?` | Renders the n-th bind marker, for example `func(n int) string { return fmt.Sprintf("$%d", n) }` on Postgres. |
+| `Messages` | Go `Validator` field | Laravel English | Overrides texts: `"rule"` or `"field.rule"` to a message with `:attribute`. |
+| `Attributes` | Go `Validator` field | field name, `_` as space | Display names for fields. |
+
+## Gotchas
+
+- Messages use `:attribute` = the field name with `_` turned into a space (camelCase is snake-cased first), and the size rules pick the numeric, string or array wording from the other rules on the field.
+- Empty strings are not `null` here. Laravel's `ConvertEmptyStringsToNull` and `TrimStrings` middleware do that to a request before validation; if your lane should match, normalise the JSON the same way (the demo does).
+- Errors list explicit fields first, wildcard-expanded fields after, like Laravel. A failed `required` or `accepted` stops that field's remaining rules, and so does a failure after `bail`.
+- `validated()` drops array keys that have no rules (Laravel's `excludeUnvalidatedArrayKeys`, the default in new apps).
+- Literal dotted keys are not special: `a.b` always means the nested path, as in Laravel.
+- Rust `date` understands the ISO-like formats forms send, not everything `strtotime` does. Rust `regex` uses the `regex` crate (no look-around or backreferences). `email` is the RFC 5322 shape without DNS or spoof checks.
+- Rust `exists` counts distinct matching values, slightly stricter than Laravel when a column has duplicates. The default column is the rule's own key (last non-`*` segment), never a request-supplied key.
+- No helpers wrapper exists yet for validation: use `Validator` directly in both lanes.
+
+## Go deeper
+
+- Contract §26 in [ARCHITECTURE.md](https://github.com/dply-io/laneshift/blob/main/ARCHITECTURE.md).
+- Demos: <a href="/demo/validation" target="_self">/demo/validation</a> sends the same data to Go and Laravel and compares; <a href="/demo/validation-rust" target="_self">/demo/validation-rust</a> does the same with Rust.
+- [Rust API](/reference/rust) and [Go API](/reference/go).
