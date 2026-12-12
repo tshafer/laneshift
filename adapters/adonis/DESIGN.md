@@ -1,0 +1,98 @@
+# How AdonisJS encrypts cookies and stores sessions
+
+What the Rust and Go helpers have to reproduce. Read from the published npm builds (not the
+TypeScript repos), then checked against a running app and against `testdata/fixtures.json`,
+which the real libraries generate (`demo/scripts/fixtures.mjs`).
+
+Versions: `@adonisjs/core` 7.7.2, `http-server` 9.4.1, `session` 8.4.0, `auth` 10.1.1,
+`shield` 9.0.1, `redis` 10.0.2, `cache` 2.1.0, `@boringnode/encryption` 1.0.1,
+`bentocache` 1.6.1, `csrf` 3.1.0, `cookie-es` 3.1.1. AdonisJS 6 differs (see "legacy" below).
+
+## Keys and the message envelope
+
+- Every key is `sha256(APP_KEY)`, over the `APP_KEY` string as written. No base64 decoding.
+- `config/encryption.ts` lists `keys`: the first signs and encrypts, all of them verify and decrypt.
+- Payloads are wrapped as `{"message": …, "purpose": …, "expiryDate": …}` (`MessageBuilder`).
+  Verification fails unless the purpose matches, the date (if any) is in the future and
+  `message` is truthy.
+
+## Cookies
+
+Values are percent-encoded on the wire (`encodeURIComponent`), so `s:` arrives as `s%3A`.
+
+| Kind | Value | Used for |
+| --- | --- | --- |
+| signed | `s:<b64url(envelope)>.<b64url(HMAC-SHA256(sha256(APP_KEY), b64url(envelope)))>` | **the session id cookie** |
+| encrypted | `e:gcm.v1:<ct>.<iv>.<tag>` (all base64url) | cookie store data, `XSRF-TOKEN`, remember-me |
+
+The session id cookie (`adonis-session` by default) is **signed, not encrypted**: its id is
+readable, only forgery is prevented. The purpose is the cookie's name.
+
+GCM (the v7 default, `drivers.aes256gcm({ id: 'gcm' })`):
+
+- key = HKDF-SHA256(ikm = `sha256(APP_KEY)`, salt = empty, info = `aes-256-gcm:v1:<id>`, 32 bytes)
+- 12-byte IV, 16-byte tag, AAD = purpose (the cookie name). The envelope inside has no purpose.
+- A ciphertext part without the `v1:` prefix is the older form, keyed with `sha256(APP_KEY)` directly.
+
+## Sessions
+
+The id is a random UUID, replaced on login (`session.regenerate()`). Data is one JSON object.
+
+| `SESSION_DRIVER` | Where the data is | Format |
+| --- | --- | --- |
+| `cookie` (new-app default) | a second cookie **named after the session id** | encrypted, purpose = session id |
+| `redis` | key `<redis keyPrefix><session id>` | envelope JSON, purpose = session id; with `encrypt: true`, GCM instead |
+| `database` | `sessions(id, data, user_id, expires_at)` | same string as redis, in `data` |
+
+Redis TTL / `expires_at` is now + `age` (2h), renewed by AdonisJS on each request.
+
+Keys inside the data:
+
+- `auth_<guard>` (`auth_web`): the user id. That is all the session guard stores; AdonisJS
+  then loads the user from the database on each request.
+- `csrf-secret`: Shield's CSRF secret.
+- `__flash__`: flash messages.
+
+## CSRF (Shield)
+
+Shield does not compare against a stored token. A token is
+`<salt>-<b64url(sha1(salt + "-" + csrf-secret))>`, new on every request, all valid.
+Checked on POST/PUT/PATCH/DELETE, taken from the first of: the `_csrf` input, the
+`x-csrf-token` header, the `x-xsrf-token` header (only with `enableXsrfCookie`: the
+encrypted `XSRF-TOKEN` cookie value, purpose `XSRF-TOKEN`).
+
+## Cache (`@adonisjs/cache`, which is bentocache)
+
+Redis key `<redis keyPrefix>bentocache:<key>` (store name is not part of it; a custom driver
+`prefix` replaces `bentocache`), value
+`{"value": …, "createdAt": ms, "logicalExpiration": ms, "tags": []}`. A tagged entry is stale
+if `createdAt <=` the timestamp cached under `bentocache:___bc:t:<tag>`.
+
+**Share only a redis (L2) store with no memory layer.** With an L1 layer Node keeps serving
+its own copy after a lane writes, because lanes do not publish on bentocache's bus.
+
+## Proxy
+
+`laneshift-proxy` names its origin app `php` whatever it is. The export writes AdonisJS as
+both `lanes.php` and `lanes.node` with `fallback_lane: node`, so no proxy change is needed.
+
+Two proxy features recognise sessions by Laravel's cookie naming (`*_session`):
+
+- **Response cache** (`cache:`): the proxy would not see `adonis-session` and would serve one
+  user's response to another, so the export refuses `cache` without `vary: ['Cookie']`.
+  With it, entries are per cookie header (safe, and rarely a hit for logged-in users).
+- **Canary**: `sticky: "session"` (the proxy's default) does not find the cookie. Use `sticky: "ip"`.
+
+## Not supported in the lanes
+
+- Encryption drivers other than `aes256gcm`: `legacy` (AdonisJS 6 upgrades), `aes256cbc`,
+  `chacha20`, `aessiv`. Signed id cookies still verify, so redis/database sessions work with
+  any driver unless `encrypt: true` or the XSRF header is used.
+- Remember-me: a user whose session has expired is a guest to a lane until a request hits AdonisJS.
+- Lanes read sessions and never write them: no session renewal (traffic that only reaches
+  lanes expires after `age`), no flash, no login or logout.
+- Lanes trust the user id in the session; they do not re-check that the user still exists.
+- `dynamodb`, `file` and `memory` session stores.
+- Echoing `X-Laneshift-Request-Id` / `traceparent`, and the lane logging of ARCHITECTURE.md §13.
+- A `_csrf` value in a JSON body or the query string (AdonisJS accepts both). Send the
+  `x-csrf-token` header from JavaScript.
