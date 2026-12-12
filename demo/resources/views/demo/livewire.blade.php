@@ -7,7 +7,7 @@
 @livewireStyles
 <div id="lw-slot"><p class="mut">loading the counter from PHP…</p></div>
 <div class="card"><h2 style="margin-top:0">What the proxy did</h2>
-<table class="tbl" id="lw-trace"><thead><tr><th>request</th><th>lane</th><th>pinned</th><th>status</th><th>ms</th></tr></thead><tbody><tr class="none"><td colspan="5" class="mut">no requests yet</td></tr></tbody></table></div>
+<table class="tbl" id="lw-trace" style="table-layout:fixed"><thead><tr><th>request</th><th>lane</th><th>pinned</th><th>status</th><th>ms</th></tr></thead><tbody><tr class="none"><td colspan="5" class="mut">no requests yet</td></tr></tbody></table></div>
 @endsection
 @push('scripts')
 @livewireScripts

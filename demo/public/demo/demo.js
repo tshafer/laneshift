@@ -64,7 +64,8 @@ addEventListener('keydown', (e) => {
 
 // scroll reveals: only what starts below the fold is hidden, so nothing already painted blinks out and back
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.remove('pre'); io.unobserve(e.target); } }), { threshold: .1 });
-document.querySelectorAll('.rv').forEach((el) => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); io.observe(el); } });
+// a reload, back/forward or #anchor lands mid-page after this runs: hide nothing then
+if (!location.hash && performance.getEntriesByType('navigation')[0]?.type === 'navigate') document.querySelectorAll('.rv').forEach((el) => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); io.observe(el); } });
 
 // ---- render-lane switcher: timing history and the Compare panel (switchable pages only; see demo/render-pages.md) ----
 (function () {

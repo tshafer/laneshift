@@ -242,4 +242,6 @@ dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close() })
 
 /* ---------- scroll reveals ---------- */
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.remove('pre'); io.unobserve(e.target) } }), { threshold: .12 })
-$$('.reveal').forEach(el => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); io.observe(el) } })
+// a reload, back/forward or #anchor lands mid-page after this runs: hide nothing then
+const freshTop = !location.hash && performance.getEntriesByType('navigation')[0]?.type === 'navigate'
+if (freshTop) $$('.reveal').forEach(el => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); io.observe(el) } })

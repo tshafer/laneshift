@@ -108,6 +108,9 @@
   }
 
   window.LSDemoMenu = { data, inner, find, css, sprite, wireServeAll, base: BASE }
-  const go = () => initHeader()
+  /* docs: Vue hydrates this header, so touch it only afterwards (Layout.vue sets ls-ready), else hydration mismatches and re-renders */
+  const go = () => { const d = document.documentElement
+    if (!document.getElementById('VPContent') || d.classList.contains('ls-ready')) return initHeader()
+    new MutationObserver((_, o) => { if (d.classList.contains('ls-ready')) { o.disconnect(); initHeader() } }).observe(d, { attributeFilter: ['class'] }) }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go()
 })()
