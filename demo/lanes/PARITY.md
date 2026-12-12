@@ -143,3 +143,9 @@ Same body from all three for canary state (`lane` aside). Timestamps are unix se
 Still PHP, as pinned fragments the pages name on screen: `/demo/doctor/data` (`laneshift:doctor`), `/demo/ops/data`
 (`laneshift:suggest`, `laneshift:compose`), `/demo/routes/data` (`laneshift:proxy`), and from the Rust lane also flag writes
 (`/demo/ops/flags`). "Forget a flag" is PHP from every lane.
+
+## Docs widget endpoints
+
+`POST /lane/{php,rust,go}/widgets/inertia` (runs the posted request through that lane's Inertia engine, writes nothing) and
+`GET /demo/widgets/probe` (matched by no route, so the fallback lane answers; `?down=1` makes rust/go answer 503).
+`GET /lane/php/widgets/{suggest,models}` are PHP only: they are artisan commands.

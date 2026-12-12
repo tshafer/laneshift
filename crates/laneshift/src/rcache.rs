@@ -16,7 +16,8 @@ pub struct ResponseCache {
 
 impl ResponseCache {
     pub(crate) fn new(ls: &Laneshift) -> Result<Self> {
-        Ok(Self { conn: ls.redis()?, prefix: ls.config().redis.prefix.clone() })
+        // the proxy and the Go/PHP lanes key on the Laravel cache prefix (plus the connection prefix, if any), not on redis.prefix alone
+        Ok(Self { conn: ls.redis()?, prefix: ls.config().cache_key("") })
     }
 
     /// Drop every cached response tagged `tag`. Returns how many entries were deleted.

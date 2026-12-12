@@ -29,7 +29,7 @@ const res=d.results||[], p99=x=>(x.latency_ms||{}).p99||0, maxRps=Math.max(1,...
 const num=(v,n=0)=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
 const bar=(w,o)=>`<td style="width:14em"><div style="background:currentColor;opacity:${o};height:.7em;width:${Math.round(w)}%"></div></td>`;
 const val=v=>esc(v&&typeof v==='object'?JSON.stringify(v):v);
-const php=(res.find(x=>x.lane==='php'&&x.php_server)||{}).php_server, by=esc(r.headers.get('x-served-by')||'php');
+const php=(res.find(x=>x.lane==='php'&&x.php_server)||{}).php_server, by=esc(r.headers.get('x-laneshift-lane')||'php');
 let h=`<p class="sec-sub">Measured ${esc(d.generated_at||'')} on the machine below, by <code>${esc(d.tool||'laneshift-bench')}</code>. Read from <code>docs/bench/results.json</code> just now by the <span class="badge ${by}">${by}</span> lane; nothing on this page is typed in by hand.</p>
 <p class="mut">PHP server measured: <strong>${esc(php||'not recorded (this run predates the X-Laneshift-Php-Server header)')}</strong>. <code>artisan serve</code> is a development server; the PHP numbers are only as good as the server behind it.</p>`;
 for(const c of [...new Set(res.map(x=>x.concurrency))].sort((a,b)=>a-b)){

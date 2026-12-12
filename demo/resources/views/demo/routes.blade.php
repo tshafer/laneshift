@@ -16,12 +16,8 @@
 @foreach ($routes as $r)<tr><td><code>{{ $r['path'] }}</code></td><td><span class="badge {{ $r['lane'] }}">{{ $r['lane'] }}</span></td><td>{{ implode(', ', $r['methods'] ?? ['any']) }}</td><td>{{ ($r['shadow'] ?? false) ? 'yes' : '' }}</td></tr>@endforeach
 <tr><td><code>*</code> (everything else)</td><td><span class="badge php">php</span></td><td>any</td><td></td></tr></table></div>
 
-<h2>Lane health</h2>
-<p class="sec-sub">Your browser is asking each lane for <code>/lane/&lt;lane&gt;/info</code> right now.</p>
-<div class="grid">@foreach (['php','rust','go'] as $l)<x-panel id="health-{{ $l }}" title="{{ $l }} lane" hint="asking…" />@endforeach</div>
-
 <h2>Which lane answers which path</h2>
-<p class="sec-sub">Your browser is calling these right now. The badge is the lane's own <code>X-Served-By</code> header.</p>
+<p class="sec-sub">Your browser is calling these right now. The badge is the proxy's <code>X-Laneshift-Lane</code> header: the lane it actually forwarded to.</p>
 <div class="card"><table id="probe"><tr><th>Path</th><th>Answered by</th><th>Status</th></tr></table></div>
 
 <x-what>
@@ -31,11 +27,11 @@
 <h2>Proxy rules for Caddy, Nginx or Traefik</h2>
 <p class="sec-sub">Prefer your own front door? <code>php artisan laneshift:proxy</code> prints the same map as server config.</p>
 <div id="routes-data" class="mut">running <code>laneshift:proxy</code>…</div>
+<x-lane-views id="lv" path="/search" title="Ask every lane" />
 </x-demo-page>
 @endsection
 @push('scripts')<script>
 fetch('/demo/routes/data',{credentials:'same-origin'}).then(async r=>{const el=document.getElementById('routes-data');el.className='';el.innerHTML=r.ok?await r.text():`<p class="err">HTTP ${r.status}</p>`;});
-(async()=>{for(const l of ['php','rust','go']){const r=await lane(`/lane/${l}/info`);show('#health-'+l,r,`<span class="badge ${r.ok?'ok':'bad'}">${r.ok?'up':'down'}</span>`);}})();
 (async()=>{for(const p of ['/shop','/search?q=lamp','/export/products.json','/lane/rust/session','/lane/go/session','/lane/php/session','/api/v2/products?q=mug']){
  const r=await lane(p);document.getElementById('probe').insertAdjacentHTML('beforeend',`<tr class="hl"><td><code>${esc(p)}</code></td><td>${badge(r.lane)}</td><td>${r.status}</td></tr>`);}})();
 </script>@endpush

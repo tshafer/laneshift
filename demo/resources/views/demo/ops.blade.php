@@ -42,6 +42,7 @@
 <h2>Run it with Docker</h2>
 <p class="sec-sub"><code>php artisan laneshift:compose</code> previews the generated files.</p>
 <div id="compose" class="mut">running <code>laneshift:compose</code>…</div>
+<x-lane-views id="lv" path="" title="Ask every lane" />
 </x-demo-page>
 @endsection
 @push('scripts')<script>

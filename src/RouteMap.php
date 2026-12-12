@@ -6,7 +6,8 @@ use InvalidArgumentException;
 
 class RouteMap
 {
-    public const LANES = ['rust', 'go'];
+    /** Lane names are free (rust, go, node, rails...); `php` is the origin app and is configured by `php.url`. */
+    public const NAME = '/^[a-z][a-z0-9_-]*$/D';
 
     /**
      * @param  list<array>  $overridden  attribute/contract rules a config rule covers (§31A); never exported
@@ -26,8 +27,8 @@ class RouteMap
         $errors = [];
         $lanes = $this->config['lanes'] ?? [];
         foreach ($lanes as $name => $lane) {
-            if (! in_array($name, self::LANES, true)) {
-                $errors[] = "lanes.$name: unknown lane (expected rust|go)";
+            if ($name === 'php' || ! preg_match(self::NAME, (string) $name)) {
+                $errors[] = "lanes.$name: invalid lane name (lowercase slug; php is the app itself)";
             }
             if (! is_string($lane['url'] ?? null) || ! preg_match('#^https?://[^/\s]+#', $lane['url'])) {
                 $errors[] = "lanes.$name.url: must be an http(s) URL";
@@ -40,6 +41,9 @@ class RouteMap
             // lane php pins a route to PHP (§29), is the stable side of a canary (§21) and a cached PHP route (§22)
             if (! isset($lanes[$r['lane'] ?? '']) && ($r['lane'] ?? null) !== 'php') {
                 $errors[] = "routes.$i.lane: '".($r['lane'] ?? '')."' is not a configured lane";
+            }
+            if (isset($r['shadow_lane']) && $r['shadow_lane'] !== 'php' && ! isset($lanes[$r['shadow_lane']])) {
+                $errors[] = "routes.$i.shadow_lane: '{$r['shadow_lane']}' is not php or a configured lane";
             }
             foreach ($r['methods'] ?? [] as $m) {
                 if (! is_string($m) || ! preg_match('/^[A-Za-z]+$/', $m)) {
@@ -59,8 +63,9 @@ class RouteMap
         if ($fb !== 'php' && ! isset($lanes[$fb])) {
             $errors[] = "fallback_lane: '".(is_string($fb) ? $fb : gettype($fb))."' is not php or a configured lane";
         }
-        if (($this->config['fallback_failover'] ?? null) !== null && $this->config['fallback_failover'] !== 'php') {
-            $errors[] = 'fallback_failover: must be null or php';
+        $to = $this->config['fallback_failover'] ?? null;
+        if ($to !== null && $to !== 'php' && ! isset($lanes[$to])) {
+            $errors[] = 'fallback_failover: must be null, php or a configured lane';
         }
         $sample = $this->config['shadow']['sample'] ?? 0;
         if (! is_numeric($sample) || $sample < 0 || $sample > 1) {
@@ -89,8 +94,6 @@ class RouteMap
             $e[] = "$p.lane: must be php or a configured lane";
         } elseif ($lane === ($r['lane'] ?? null)) {
             $e[] = "$p.lane: must differ from the route's lane";
-        } elseif ($lane !== 'php' && ($r['lane'] ?? null) !== 'php') {
-            $e[] = "$p.lane: one side of a canary must be php";
         }
         if (! in_array($c['sticky'] ?? 'session', ['session', 'ip', 'none'], true)) {
             $e[] = "$p.sticky: session|ip|none";
@@ -193,6 +196,7 @@ class RouteMap
             'path' => $r['path'], 'lane' => $r['lane'],
             'methods' => isset($r['methods']) ? array_values(array_map('strtoupper', $r['methods'])) : null,
             'shadow' => ! empty($r['shadow']) ? true : null,
+            'shadow_lane' => $r['shadow_lane'] ?? null,
             'rate_limit' => $r['rate_limit'] ?? null,
             'canary' => isset($r['canary']) ? self::canary($r['canary']) : null,
             'cache' => isset($r['cache']) ? array_filter([

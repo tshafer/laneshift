@@ -1,9 +1,9 @@
 @extends('layout')
 @section('title','Crypt and Hash')
 @section('content')
-<x-pb.page docs="/docs/features/crypt-hash-rust" docs-label="Crypt and Hash in Rust" next="/demo/validation" next-label="Validation" title="Crypt and Hash (Rust)" :lanes="['rust','php']" mod="pb-crypto" eyebrow="Security"
+<x-pb.page docs="/docs/features/crypt-hash-rust" docs-label="Crypt and Hash" next="/demo/validation-rust" next-label="Validation" title="Crypt and Hash" :lanes="['php','rust','go']" mod="pb-crypto" eyebrow="Security"
   :terms="['encrypt / decrypt' => 'Scramble text with a secret key, and unscramble it again. Without the key the bytes are noise.', 'payload' => 'The scrambled package: the data, a one-time value, and a tamper check, packed together.', 'encrypted cookie' => 'A cookie the browser stores but cannot read. Only the lanes with the key can.', 'hash' => 'A one-way scramble for passwords (bcrypt, argon2id): checkable, never reversible.']">
-  <x-slot:promise>Laravel's <code>Encrypter</code> and <code>Hash</code>, in Rust. Whatever one lane produces, the other reads: payloads, encrypted cookies and password hashes.</x-slot:promise>
+  <x-slot:promise>Laravel's <code>Encrypter</code> and <code>Hash</code>, in PHP, Rust and Go. Whatever one lane produces, the other reads: payloads, encrypted cookies and password hashes.</x-slot:promise>
 
 <x-steps>
 <li><b>Encrypt in one lane, decrypt in the other</b>Watch the left panel settle into ciphertext, then the right one settle back into your words.</li>
@@ -14,21 +14,21 @@
 
   <h2>Encrypt in one lane, decrypt in the other</h2>
 <p class="sec-sub">Watch the left panel settle into ciphertext, then the right one settle back into your words.</p>
-    <div class="row"><input id="text" value="meet me at the loading dock" size="30" aria-label="Text"> encrypt in <select id="encl"><option>rust</option><option>php</option></select>
-     decrypt in <select id="decl"><option>php</option><option>rust</option></select> <button id="enc">Encrypt, then decrypt</button></div>
+    <div class="row"><input id="text" value="meet me at the loading dock" size="30" aria-label="Text"> encrypt in <select id="encl"><option>rust</option><option>go</option><option>php</option></select>
+     decrypt in <select id="decl"><option>php</option><option>rust</option><option>go</option></select> <button id="enc">Encrypt, then decrypt</button></div>
     <div class="lanecols"><div id="eout" class="card out"></div><div id="dout" class="card out"></div></div>
   
   <h2>An encrypted cookie</h2>
-<p class="sec-sub">The cookie is <code>lane_note</code>. PHP's <code>EncryptCookies</code> middleware encrypts what PHP sets; Rust does the same by hand. The browser only ever holds ciphertext. Then corrupt it and see it refused.</p>
-    <div class="row"><input id="note" value="set by the browser's favourite lane" size="30" aria-label="Cookie value"> set it with <select id="cset"><option>rust</option><option>php</option></select>
-     read it with <select id="cget"><option>php</option><option>rust</option></select> <button id="ck">Set, then read</button> <button id="ckx" class="alt">Corrupt the cookie, then read</button></div>
+<p class="sec-sub">The cookie is <code>lane_note</code>. PHP's <code>EncryptCookies</code> middleware encrypts what PHP sets; Rust and Go do the same by hand. The browser only ever holds ciphertext. Then corrupt it and see it refused.</p>
+    <div class="row"><input id="note" value="set by the browser's favourite lane" size="30" aria-label="Cookie value"> set it with <select id="cset"><option>rust</option><option>go</option><option>php</option></select>
+     read it with <select id="cget"><option>php</option><option>rust</option><option>go</option></select> <button id="ck">Set, then read</button> <button id="ckx" class="alt">Corrupt the cookie, then read</button></div>
     <div class="lanecols"><div id="cs" class="card out"></div><div id="cg" class="card out"></div></div>
     <div class="card"><strong>What the browser stores</strong> <span class="mut">(HttpOnly, so this is the Set-Cookie value the lane reported)</span><pre id="craw">-</pre></div>
   
   <h2>Password hashes</h2>
 <p class="sec-sub">Right password should verify, wrong one should not. bcrypt takes a moment on purpose.</p>
-    <div class="row"><input id="pw" value="correct horse battery staple" size="28" aria-label="Password"> hash in <select id="hl"><option>rust</option><option>php</option></select>
-     check in <select id="hc"><option>php</option><option>rust</option></select> <button id="hs">Hash, then check</button></div>
+    <div class="row"><input id="pw" value="correct horse battery staple" size="28" aria-label="Password"> hash in <select id="hl"><option>rust</option><option>go</option><option>php</option></select>
+     check in <select id="hc"><option>php</option><option>rust</option><option>go</option></select> <button id="hs">Hash, then check</button></div>
     <div class="lanecols"><div id="hout" class="card out"></div><div id="cout" class="card out"></div></div>
   
 <x-what>

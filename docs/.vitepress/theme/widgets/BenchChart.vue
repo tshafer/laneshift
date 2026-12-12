@@ -2,6 +2,7 @@
 // Feature 14. Renders docs/bench/results.json (written by laneshift-bench, never hand-edited): one bar per lane, direct vs via-proxy.
 import { computed, ref } from 'vue'
 import bench from '../../../bench/results.json'
+import { useLive } from './kit/live'
 
 type Row = { lane: string; via: 'proxy' | 'direct'; concurrency: number; requests: number; errors: number; rps: number; latency_ms: Record<string, number> }
 const rows = bench.results as Row[]
@@ -43,6 +44,19 @@ const overhead = (lane: string) => {
 }
 const hot = ref('')
 
+// A sanity probe of the stack this page is served from: a few sequential requests per lane from your browser. Not the benchmark.
+const { call } = useLive()
+const now = ref<{ lane: 'php' | 'rust' | 'go'; ms: number; n: number }[]>([]), busy = ref(false)
+async function sample() {
+  busy.value = true; now.value = []
+  for (const lane of lanes) {
+    const t: number[] = []
+    for (let i = 0; i < 5; i++) { const h = await call(bench.methodology.endpoint.replace('{lane}', lane)); if (h?.ok) t.push(h.ms) }
+    if (t.length) now.value = [...now.value, { lane, ms: t.sort((a, b) => a - b)[t.length >> 1], n: t.length }]
+  }
+  busy.value = false
+}
+
 const mem = Math.round((bench.machine.memory_bytes ?? 0) / 2 ** 30)
 const when = bench.generated_at?.slice(0, 10)
 const cmd = computed(() => `go run ./proxy/cmd/bench --base http://127.0.0.1:8080 --direct \\\n  --concurrency ${concs.join(',')} --duration ${bench.methodology.duration_s}s --warmup ${bench.methodology.warmup_s}s \\\n  --path '${bench.methodology.endpoint}' --out docs/bench/results.json`)
@@ -81,6 +95,12 @@ const lat = computed(() => metric.value !== 'rps')
         <div v-if="via === 'both' && overhead(l)" class="wg-hint bc-oh">{{ overhead(l) }}</div>
       </div>
       <div class="bc-axis wg-hint">{{ log ? 'log scale' : 'linear scale' }} · {{ lat ? 'lower is better' : 'higher is better' }} · {{ bench.methodology.endpoint }} · closed loop, {{ conc }} worker{{ conc > 1 ? 's' : '' }}</div>
+    </div>
+
+    <div class="wg-row">
+      <button type="button" class="wg-btn sm" :disabled="busy" @click="sample">{{ busy ? 'sampling…' : 'sample this stack now' }}</button>
+      <span v-for="s in now" :key="s.lane" class="wg-hint"><LanePill :lane="s.lane" /> {{ s.ms }}ms median of {{ s.n }}</span>
+      <span class="wg-hint">{{ now.length ? 'one browser, one request at a time: not comparable with the chart' : 'real requests to the running stack, separate from the recorded numbers' }}</span>
     </div>
 
     <details class="bc-meta">

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Feature 32. The inertia-laravel 3.8 rules (Middleware::handle + PropsResolver + Response::toResponse) in kit/inertiaEngine.ts,
 // checked against tests/Fixtures/inertia/*.json. Rust and Go lanes implement the same rules (laneshift::inertia / laneshift.NewInertia).
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useLive } from './kit/live'
 import { handle, type Cfg, type Req } from './kit/inertiaEngine'
 
 const VERSION = 'b2c1d4e5f60718293a4b5c6d7e8f9012' // what the server's asset hash is (xxh128 of public/build/manifest.json, 32 hex)
@@ -55,6 +56,36 @@ const cfg = computed<Cfg>(() => ({
   respond: { render: undefined, redirect: handlerKind.value === 'redirect' ? '/users' : handlerKind.value === 'fragment' ? '/users#top' : undefined, location: handlerKind.value === 'location' ? 'https://example.com/away' : undefined, empty: handlerKind.value === 'empty' || undefined } as any,
 }))
 const res = computed(() => handle(cfg.value, request.value))
+
+// Live: each lane's /lane/{lane}/widgets/inertia runs these inputs through its real Inertia engine (same fixed page) and returns what it would send.
+const { st, call } = useLive()
+type Real = { lane: string; status: number; headers: Record<string, string>; body: string; diff: string[] }
+const real = ref<Real[]>([]), busy = ref(false)
+const canon = (v: any): string => Array.isArray(v) ? `[${v.map(canon)}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${k}:${canon(v[k])}`)}}` : JSON.stringify(v)
+const pageOf = (body: string) => { try { const m = body.match(/type="application\/json">(.*?)<\/script>/s); return JSON.parse(m ? m[1] : body) } catch { return undefined } }
+async function run() {
+  busy.value = true
+  const want = res.value, c = cfg.value, out: Real[] = []
+  const payload = { method: method.value, uri: uri.value, headers: request.value.headers, session: request.value.session, respond: c.respond, encrypt_history: encrypt.value, attribute: attrMode.value }
+  for (const lane of ['php', 'rust', 'go']) {
+    const h = await call(`/lane/${lane}/widgets/inertia`, { json: payload })
+    if (!h) break
+    if (!h.json?.status) { out.push({ lane, status: h.status, headers: {}, body: h.text.slice(0, 300), diff: ['no answer'] }); continue }
+    const r = h.json
+    const diff = [
+      r.status !== want.status ? 'status' : '',
+      r.status === 200 && want.headers['content-type'] !== r.headers['content-type'] ? 'content-type' : '', // lanes send no body, so no content-type, on 409s and redirects
+      ...['x-inertia', 'x-inertia-location', 'x-inertia-redirect', 'x-inertia-version', 'location'].filter((k) => want.headers[k] !== r.headers[k]),
+      want.page && canon(pageOf(r.body)) !== canon(pageOf(want.body)) ? 'page' : '',
+    ].filter(Boolean)
+    out.push({ lane, status: r.status, headers: r.headers, body: r.body, diff })
+  }
+  real.value = out
+  busy.value = false
+}
+watch([request, cfg], () => (real.value = []))
+const realTabs = computed(() => real.value.map((r) => ({ id: r.lane, label: r.lane, lane: r.lane, code: `HTTP/1.1 ${r.status}\n${Object.entries(r.headers).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${pretty(r.body).slice(0, 1500)}\n` })))
+const realTab = ref('rust')
 
 const pretty = (s: string) => { try { return JSON.stringify(JSON.parse(s), null, 2) } catch { return s } }
 const reqText = computed(() => `${request.value.method} ${request.value.uri} HTTP/1.1\nHost: localhost\n` + Object.entries(request.value.headers ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n'))
@@ -114,7 +145,7 @@ function apply(id: string) {
 </script>
 
 <template>
-  <WidgetFrame title="inertia · Middleware::handle" :announce="ann" note="props and session are a fixed demo page" @reset="reset_()">
+  <WidgetFrame title="inertia · Middleware::handle" :announce="ann" note="props and session are a fixed demo page" :live="st" @reset="reset_()">
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">method</span>
@@ -145,6 +176,12 @@ function apply(id: string) {
       <label class="wg-check"><input v-model="encrypt" type="checkbox" /> encrypt history</label>
       <label class="wg-check"><input v-model="attrMode" type="checkbox" /> v1/v2 data-page attribute</label>
     </div>
+    <div class="wg-row">
+      <button type="button" class="wg-btn primary" :disabled="busy" @click="run">{{ busy ? 'running…' : 'run on php · rust · go' }}</button>
+      <span v-for="r in real" :key="r.lane" class="wg-hint"><LanePill :lane="r.lane as any" /> {{ r.status }} <b :class="r.diff.length ? 'wg-bad' : 'wg-ok'">{{ r.diff.length ? 'differs: ' + r.diff.join(', ') : 'matches' }}</b></span>
+      <span v-if="!real.length" class="wg-hint">below is the prediction computed in your browser; run it to compare the three real engines</span>
+    </div>
+    <CodeOut v-if="real.length" v-model="realTab" :tabs="realTabs" copy-label="copy" />
     <div class="wg-two">
       <div class="wg-flow"><LaneBox lane="proxy" title="request" :sub="method + ' ' + uri" on /><PacketLine lane="rust" :fire="0" :on="true" label="" /><LaneBox lane="rust" title="response" :sub="verdict" :on="res.status === 200" /></div>
       <p class="wg-hint">Page key order: <code>{{ keys || 'no page (not rendered)' }}</code><br />Version header / hash: <code>{{ VERSION }}</code> (xxh128 of the build manifest)</p>

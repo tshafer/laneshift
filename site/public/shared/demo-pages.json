@@ -67,7 +67,9 @@
             "see": "The same query answered by PHP and by Rust, with both timings side by side.",
             "href": "/demo/search",
             "lanes": [
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "reference/rust",
             "glyph": "search"
@@ -80,6 +82,8 @@
             "see": "A large export streaming row by row from Go while PHP stays free.",
             "href": "/demo/export",
             "lanes": [
+                "php",
+                "rust",
                 "go"
             ],
             "docs": "features/streaming",
@@ -175,16 +179,13 @@
             "group": "state",
             "title": "Sanctum tokens",
             "desc": "Mint a token, call a protected route.",
-            "see": "A personal access token with abilities, checked in Rust or in Go.",
-            "href": "/lane/rust/lab",
+            "see": "A personal access token with abilities, minted and checked in PHP, Rust or Go.",
+            "href": "/demo/sanctum",
             "lanes": [
+                "php",
                 "rust",
                 "go"
             ],
-            "variants": {
-                "rust": "/lane/rust/lab",
-                "go": "/lane/go/round2"
-            },
             "docs": "features/sanctum",
             "glyph": "sanctum"
         },
@@ -196,8 +197,9 @@
             "see": "The Rust answer goes out; PHP replays it in the background and any diff shows up.",
             "href": "/demo/shadow",
             "lanes": [
+                "php",
                 "rust",
-                "php"
+                "go"
             ],
             "docs": "features/shadow",
             "glyph": "shadow"
@@ -256,7 +258,9 @@
             "see": "Hits served by the proxy in microseconds until a tag invalidates them.",
             "href": "/demo/rcache",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/response-cache",
             "glyph": "response-cache"
@@ -284,7 +288,9 @@
             "see": "A live board of lane latency and route hits; the same data as laneshift:top.",
             "href": "/demo/console",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/console",
             "glyph": "console"
@@ -297,8 +303,9 @@
             "see": "SSE and WebSocket through the proxy, request ids, an access log and a rate limiter.",
             "href": "/demo/edge",
             "lanes": [
-                "go",
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/rate-limit",
             "glyph": "rate-limit"
@@ -309,15 +316,12 @@
             "title": "Signed URLs",
             "desc": "Same HMAC and expiry rules in every lane.",
             "see": "A temporary signed URL made in PHP and verified by Go or Rust, and back.",
-            "href": "/demo/signed",
+            "href": "/demo/signed-rust",
             "lanes": [
-                "go",
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
-            "variants": {
-                "go": "/demo/signed",
-                "rust": "/demo/signed-rust"
-            },
             "docs": "features/signed-urls",
             "glyph": "signed-urls"
         },
@@ -327,15 +331,12 @@
             "title": "Crypt and Hash",
             "desc": "Encrypt in one lane, decrypt in another.",
             "see": "Crypt payloads and bcrypt hashes that every lane can open.",
-            "href": "/demo/crypt",
+            "href": "/demo/crypt-rust",
             "lanes": [
-                "go",
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
-            "variants": {
-                "go": "/demo/crypt",
-                "rust": "/demo/crypt-rust"
-            },
             "docs": "features/crypt-hash",
             "glyph": "crypt"
         },
@@ -345,15 +346,12 @@
             "title": "Validation",
             "desc": "Laravel's rules, messages and 422 JSON.",
             "see": "The same form checked by PHP and by the lane; identical 422 bodies.",
-            "href": "/demo/validation",
+            "href": "/demo/validation-rust",
             "lanes": [
-                "go",
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
-            "variants": {
-                "go": "/demo/validation",
-                "rust": "/demo/validation-rust"
-            },
             "docs": "features/validation",
             "glyph": "validation"
         },
@@ -378,15 +376,12 @@
             "title": "Resources",
             "desc": "Length, simple and cursor pagination.",
             "see": "Paginated products from a lane, diffed against Eloquent.",
-            "href": "/demo/resources",
+            "href": "/demo/resources-rust",
             "lanes": [
-                "go",
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
-            "variants": {
-                "go": "/demo/resources",
-                "rust": "/demo/resources-rust"
-            },
             "docs": "features/resources",
             "glyph": "resources"
         },
@@ -398,13 +393,10 @@
             "see": "Upload an image through a lane; PHP lists and serves the same file.",
             "href": "/demo/rust-storage",
             "lanes": [
+                "php",
                 "rust",
                 "go"
             ],
-            "variants": {
-                "rust": "/demo/rust-storage",
-                "go": "/demo/storage"
-            },
             "docs": "features/storage",
             "glyph": "storage"
         },
@@ -416,7 +408,9 @@
             "see": "Rust signs and sends an event; your browser gets it over a WebSocket.",
             "href": "/demo/rust-broadcast",
             "lanes": [
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/broadcasting",
             "glyph": "broadcasting"

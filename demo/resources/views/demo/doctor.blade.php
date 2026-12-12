@@ -14,16 +14,12 @@
 <h2>Result, run just now by <span class="badge php">php</span></h2>
 <div id="doctor-data" class="card mut">running <code>laneshift:doctor</code>…</div>
 
-<h2>What your lane sees</h2>
-<p class="sec-sub">Asked just now of the lane that served this page.</p>
-<x-panel id="mine" title="this lane's /info" hint="asking…" />
-
 <x-what title="Why it exists">
 <p>With three lanes and a proxy, “it does not work” can mean many things. The doctor checks the shared pieces (the app key, the session store) and then asks each lane for its health, so the first failing line points at the cause.</p>
 </x-what>
+<x-lane-views id="lv" path="" title="Ask every lane" />
 </x-demo-page>
 @endsection
 @push('scripts')<script>
 fetch('/demo/doctor/data',{credentials:'same-origin'}).then(async r=>{const el=document.getElementById('doctor-data');el.className='';el.innerHTML=r.ok?await r.text():`<p class="err">HTTP ${r.status}</p>`;});
-(async()=>show('#mine',await lane(`/lane/${document.getElementById('sb-lane').textContent.trim()}/info`)))();
 </script>@endpush

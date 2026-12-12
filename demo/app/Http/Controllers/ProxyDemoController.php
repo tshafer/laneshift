@@ -10,16 +10,22 @@ use Illuminate\Support\Facades\Redis;
  */
 class ProxyDemoController extends Controller
 {
-    private const CANARY_PATH = '/demo/canary-live/hit';
+    /** The canary lane under trial (go|rust) picks which route-map entry the page drives. */
+    private const CANARY_PATHS = ['go' => '/demo/canary-live/hit', 'rust' => '/demo/canary-live/hit-rust'];
+
+    private function canaryPath(): string
+    {
+        return self::CANARY_PATHS[request()->input('lane')] ?? self::CANARY_PATHS['go'];
+    }
 
     /** `<prefix>laneshift:canary:<md5("METHODS|path")>` with sorted upper-case methods joined by ",". */
     private function canaryKey(): string
     {
-        $route = collect(config('laneshift.routes'))->first(fn ($r) => ($r['path'] ?? null) === self::CANARY_PATH);
+        $route = collect(config('laneshift.routes'))->first(fn ($r) => ($r['path'] ?? null) === $this->canaryPath());
         $methods = array_map('strtoupper', $route['methods'] ?? ['GET']);
         sort($methods);
 
-        return $this->prefix().'laneshift:canary:'.md5(implode(',', $methods).'|'.self::CANARY_PATH);
+        return $this->prefix().'laneshift:canary:'.md5(implode(',', $methods).'|'.$this->canaryPath());
     }
 
     private function prefix(): string
@@ -34,9 +40,13 @@ class ProxyDemoController extends Controller
 
     public function canary()
     {
-        $route = collect(config('laneshift.routes'))->first(fn ($r) => ($r['path'] ?? null) === self::CANARY_PATH);
+        $routes = collect(config('laneshift.routes'));
+        $by = fn (string $l) => $routes->first(fn ($r) => ($r['path'] ?? null) === self::CANARY_PATHS[$l]);
 
-        return view('demo.canary-live', ['canary' => $route['canary'] ?? null, 'path' => self::CANARY_PATH]);
+        return view('demo.canary-live', [
+            'canary' => $by('go')['canary'] ?? null, 'canaries' => ['go' => $by('go')['canary'] ?? null, 'rust' => $by('rust')['canary'] ?? null],
+            'paths' => self::CANARY_PATHS, 'path' => self::CANARY_PATHS['go'],
+        ]);
     }
 
     public function canaryState()

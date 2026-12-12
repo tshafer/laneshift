@@ -128,16 +128,30 @@ var shadowClient = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// runShadow replays the request against the PHP lane and compares it to the primary result.
-func (p *Proxy) runShadow(cfg *Config, route Route, lane string, req *http.Request, reqID string, hdr http.Header, cap *capture, primaryDur time.Duration, done func(diff bool)) {
+// shadowBaseline picks the lane a request is compared against ("" = do not replay).
+// Canary-side requests are compared with the stable side, so max_diff_rate judges that pair.
+func shadowBaseline(cfg *Config, route Route, canary bool) string {
+	switch {
+	case canary:
+		return route.Lane
+	case route.ShadowLane != "":
+		return route.ShadowLane
+	case route.Canary != nil && route.Canary.Lane != cfg.Origin:
+		return "" // two non-origin sides: only the canary side is compared
+	}
+	return cfg.Origin
+}
+
+// runShadow replays the request against the baseline lane and compares it to the primary result.
+func (p *Proxy) runShadow(cfg *Config, route Route, lane, baseline string, req *http.Request, reqID string, hdr http.Header, cap *capture, primaryDur time.Duration, done func(diff bool)) {
 	rep := Report{
 		Time: time.Now().UTC().Format(time.RFC3339Nano), RequestID: reqID, Method: req.Method,
 		Path: req.URL.Path, Query: redactQuery(req.URL.RawQuery), Route: route.Pattern,
 		Primary: side{Lane: lane, Status: cap.status, MS: primaryDur.Milliseconds()},
-		Shadow:  side{Lane: "php"},
+		Shadow:  side{Lane: baseline},
 	}
-	target := *cfg.Lanes["php"]
-	sreq, err := buildShadowRequest(req, &target, hdr, reqID)
+	target := *cfg.Lanes[baseline]
+	sreq, err := buildShadowRequest(req, &target, baseline, hdr, reqID)
 	if err == nil {
 		start := time.Now()
 		var resp *http.Response
@@ -171,7 +185,7 @@ var hopByHop = []string{"Connection", "Keep-Alive", "Proxy-Connection", "Proxy-A
 
 // buildShadowRequest mirrors the primary path: hop-by-hop and client-supplied
 // forwarding headers are dropped, then X-Forwarded-* is set from the real peer.
-func buildShadowRequest(in *http.Request, target *url.URL, hdr http.Header, reqID string) (*http.Request, error) {
+func buildShadowRequest(in *http.Request, target *url.URL, lane string, hdr http.Header, reqID string) (*http.Request, error) {
 	out, err := http.NewRequest(in.Method, "http://placeholder/", nil)
 	if err != nil {
 		return nil, err
@@ -192,7 +206,7 @@ func buildShadowRequest(in *http.Request, target *url.URL, hdr http.Header, reqI
 	out.URL.RawQuery = in.URL.RawQuery
 	out.Host = in.Host
 	setForwarded(pr)
-	out.Header.Set("X-Laneshift-Lane", "php")
+	out.Header.Set("X-Laneshift-Lane", lane)
 	out.Header.Set("X-Laneshift-Request-Id", reqID)
 	out.Header.Set("X-Laneshift-Shadow", "1")
 	return out, nil

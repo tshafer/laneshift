@@ -10,16 +10,27 @@ use Laneshift\RouteMap;
 /** PHP side of the round-3 demo pages: canary, response cache invalidation, console. */
 class Round3Controller extends Controller
 {
-    public function canary(RouteMap $map)
+    /** The php-stable canary route whose canary lane is `?lane=go|rust` (the page's lane switcher; go by default). */
+    private function canaryRoute(Canary $c, Request $request): ?array
     {
-        return view('demo.canary', ['route' => (new Canary($map))->routes()[0] ?? null]);
+        $want = $request->input('lane') === 'rust' ? 'rust' : 'go';
+
+        return collect($c->routes())->first(fn ($r) => str_starts_with($r['path'], '/demo/canary-live/') && ($r['canary']['lane'] ?? null) === $want);
+    }
+
+    public function canary(RouteMap $map, Request $request)
+    {
+        // exported shell: both canary routes go in, the page's script picks one from ?lane=
+        $routes = collect((new Canary($map))->routes())->filter(fn ($r) => str_starts_with($r['path'], '/demo/canary-live/'))->keyBy(fn ($r) => $r['canary']['lane']);
+
+        return view('demo.canary', ['route' => $routes['go'] ?? null, 'routes' => $routes->map(fn ($r) => ['path' => $r['path'], 'percent' => $r['canary']['percent']])]);
     }
 
     public function canaryAct(Request $request, RouteMap $map, string $action)
     {
         abort_unless(in_array($action, ['set', 'promote', 'rollback'], true), 404);
         $c = new Canary($map);
-        $route = $c->routes()[0];
+        $route = $this->canaryRoute($c, $request) ?? abort(404);
         $action === 'set' ? $c->set($route, (int) $request->input('percent')) : $c->{$action}($route);
 
         return response()->json($this->state($c, $route));
@@ -41,7 +52,7 @@ class Round3Controller extends Controller
         return response()->json([
             'lane' => 'php', 'generated_at' => now()->format('H:i:s.v'),
             'products' => Product::orderBy('id')->limit(4)->get()->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'price' => (string) $p->price]),
-        ])->header('X-Laneshift-Cache-Tags', 'products');
+        ])->header('X-Laneshift-Cache-Tags', 'products')->header('Cache-Control', 'public, max-age=60'); // Laravel's default is `no-cache, private`, which the proxy never stores
     }
 
     /** The "tiny product-update action": change a price, then drop every cached response tagged `products`. */

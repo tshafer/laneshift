@@ -13,7 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         // docs-widget demo routes: one file per widget group in routes/widgets/*.php (kept out of web.php on purpose)
         then: function () {
-            foreach (glob(__DIR__.'/../routes/widgets/*.php') ?: [] as $f) {
+            // routes/lanes/*.php: the php lane's side of the three-lane demos (/lane/php/...), one file per feature
+            foreach (array_merge(glob(__DIR__.'/../routes/widgets/*.php') ?: [], glob(__DIR__.'/../routes/lanes/*.php') ?: []) as $f) {
                 \Illuminate\Support\Facades\Route::middleware('web')->group($f);
             }
         },

@@ -2,6 +2,7 @@
 mod canary;
 mod contracts;
 mod contracts_impl;
+mod info;
 mod inertia_demo;
 mod lab;
 mod media;
@@ -10,6 +11,7 @@ mod pages;
 mod parity;
 mod r3;
 mod render;
+mod widgets;
 
 use axum::{
     extract::{ws::{Message, WebSocket, WebSocketUpgrade}, FromRef, Query, State},
@@ -51,10 +53,12 @@ pub(crate) fn fail(e: impl std::fmt::Display) -> Response {
 
 #[tokio::main]
 async fn main() {
+    info::boot();
     // HELPER: one line boots config (LANESHIFT_CONFIG, SESSION_*), Redis and the DB from the env Laravel reads.
     std::sync::LazyLock::force(&parity::STARTED);
     let app = boot().await.expect("boot (LANESHIFT_CONFIG, REDIS_URL, DATABASE_URL, APP_KEY)");
     let ls = app.raw().clone();
+    media::init_secret(&ls.config().app_key);
     let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = SqlitePool::connect(&db_url).await.expect("open sqlite");
     lab::ensure_tables(&pool).await;
@@ -97,6 +101,9 @@ async fn main() {
     // RAW (fast path): the hot, session-less routes use the raw layers directly: no session lookup, no Ctx.
     let hot = Router::new()
         .route("/search", get(search))
+        .route("/lane/rust/search", get(search))
+        .route("/lane/rust/info", get(info::info))
+        .route("/demo/canary-live/hit-rust", get(parity::canary_hit))
         .route("/export/products.csv", get(parity::export_csv))
         .route("/export/products.json", get(parity::export_json))
         .route("/lane/rust/export/products.csv", get(parity::export_csv))
@@ -157,7 +164,6 @@ async fn main() {
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())
         .route("/lane/rust/lab", get(lab::page))
-        .route("/lane/rust/info", get(parity::info))
         .route("/lane/rust/canary/state", get(canary::state))
         .route("/lane/rust/canary/{action}", post(canary::act))
         .route("/lane/rust/features", get(parity::features))
@@ -168,6 +174,7 @@ async fn main() {
         .route("/lane/rust/maintenance", get(lab::maintenance_status))
         .route("/lane/rust/logs", get(lab::logs))
         .merge(inertia_demo::routes())
+        .merge(widgets::routes())
         .layer(middleware::from_fn(laneshift::axum_support::trace_layer))
         .merge(hot)
         .merge(guarded)
