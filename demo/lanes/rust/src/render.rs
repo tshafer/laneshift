@@ -79,6 +79,7 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
                 (PreEscaped("<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>"))
                 link rel="stylesheet" href="/demo/demo.css";
                 link rel="stylesheet" href="/shared/header.css";
+                link rel="stylesheet" href="/shared/highlight.css";
             }
             body {
                 a class="skip" href="#main" { "Skip to content" }
@@ -93,6 +94,7 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
                 (footer(c))
                 script src="/demo/demo.js" {}
                 script src="/shared/header.js" defer {}
+                script src="/shared/highlight.js" defer {}
             }
         }
     }
@@ -102,16 +104,17 @@ fn footer(c: &Ctx) -> Markup {
     html! {
         footer class="statusbar" role="status" aria-label="Lane and timing" {
             div class="statusbar-in" {
-                span title="Lane that rendered this page" { span class="badge rust" id="sb-lane" { "rust" } " " span class="hide-s" { "rendered this page" } }
+                span title="Lane that rendered this page" { span class="badge rust" id="sb-lane" { "rust" } " " span class="hide-s" { "built this page" } }
                 span class="pills" role="group" aria-label="Render this page with" {
-                    span class="hide-s mut" { "render with" }
+                    span class="hide-s mut" { "switch to" }
                     @for l in ["php", "rust", "go"] {
                         a class={"pill " (l)} data-lane=(l) href={"/lane/" (l) (e(&c.sw))} aria-current=[(l == LANE).then_some("true")] { (l) }
                     }
                 }
-                span { "ttfb " b class="ms" id="sb-ttfb" { "…" } }
-                span class="hide-s" { "load " b class="ms" id="sb-load" { "…" } }
-                span class="hide-s" id="sb-hist" title="Last 5 loads per lane: ttfb / server render" {}
+                span title="Time until the first byte of this page arrived: proxy hop plus the lane building the page" { "first byte " b class="ms" id="sb-ttfb" { "…" } }
+                span class="hide-s" title="Time until the page and all its files finished loading" { "fully loaded " b class="ms" id="sb-load" { "…" } }
+                span class="hide-s" id="sb-hist" title="Your last 5 loads of this page per lane: first byte (server render)" {}
+                button type="button" class="alt cmp-btn" id="sb-help" aria-expanded="false" aria-controls="sb-explain" title="What do these numbers mean?" { "?" }
                 button type="button" class="alt cmp-btn" id="cmp-btn" aria-expanded="false" aria-controls="cmp" { "Compare" }
                 span id="sb-last" class="push" aria-live="polite" { span class="mut" { "no lane calls yet" } }
                 (PreEscaped(SERVE_ALL))
@@ -121,6 +124,16 @@ fn footer(c: &Ctx) -> Markup {
                 div class="cmp-head" { b { "Same page, three lanes" } " " span class="mut" { "fetched 3 warm-up + 20 timed times per lane from this browser; dev machine, includes proxy hop; no caching" } }
                 div class="cmp-body" id="cmp-body" { span class="mut" { "press Compare" } }
             }
+            (PreEscaped(r##"<div class="sb-explain" id="sb-explain" hidden>
+    <b>Reading the bar</b>
+    <dl>
+      <dt><span class="badge php">lane</span> built this page</dt><dd>Which lane rendered the HTML you are looking at. Use <i>switch to</i> to render the same page with another lane.</dd>
+      <dt>first byte</dt><dd>Milliseconds from your browser asking for this page until the first byte came back (proxy hop + the lane building the page).</dd>
+      <dt>fully loaded</dt><dd>Milliseconds until the page and its CSS, JS and images had all finished.</dd>
+      <dt>php 17 <i>(14)</i> 33 <i>(22)</i> …</dt><dd>Your last 5 loads of this page with that lane, oldest first. The big number is the first byte; the small one in brackets is how long the lane itself spent rendering (the <code>Server-Timing: render</code> header). The gap between them is the network and the proxy. A dash means that lane has not been tried yet: click its pill.</dd>
+      <dt>last call</dt><dd>The most recent API request this page made: which lane answered it and how long it took.</dd>
+    </dl>
+  </div>"##))
         }
     }
 }
