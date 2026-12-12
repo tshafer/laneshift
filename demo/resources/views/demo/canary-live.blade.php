@@ -2,7 +2,7 @@
 @section('title','Live canary rollback')
 @section('content')
 <h1>Live canary rollback</h1>
-<p class="lead"><code>{{ $path }}</code> is served by <span class="badge rust">rust</span> (stable). The proxy sends a slice of traffic to <span class="badge go">go</span> (the canary). The slice lives in Redis, so this page (PHP) changes it live; if the canary starts failing, the proxy sets it back to 0 by itself.</p>
+<p class="lead"><code>{{ $path }}</code> is served by <span class="badge php">php</span> (stable). The proxy sends a slice of traffic to <span class="badge go">go</span> (the canary). The slice lives in Redis, so this page (PHP) changes it live; if the canary starts failing, the proxy sets it back to 0 by itself.</p>
 @unless ($canary)<p class="err">No canary route in <code>config/laneshift.php</code>.</p>@endunless
 
 <div class="card">
@@ -18,7 +18,7 @@
 </div>
 
 <div class="lanecols">
-  <div class="card"><span class="badge rust">rust (stable)</span><div id="nrust" style="font:600 28px var(--font-mono)">0</div><div class="bar"><i id="brust" style="background:var(--rust)"></i></div></div>
+  <div class="card"><span class="badge php">php (stable)</span><div id="nrust" style="font:600 28px var(--font-mono)">0</div><div class="bar"><i id="brust" style="background:var(--php)"></i></div></div>
   <div class="card"><span class="badge go">go (canary)</span><div id="ngo" style="font:600 28px var(--font-mono)">0</div><div class="bar"><i id="bgo" style="background:var(--go)"></i></div></div>
   <div class="card"><span class="badge bad">errors (5xx)</span><div id="nerr" style="font:600 28px var(--font-mono)">0</div></div>
 </div>
