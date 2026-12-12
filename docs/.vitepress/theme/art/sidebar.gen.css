@@ -36,3 +36,11 @@
 .VPSidebar a.link[href$="/features/storage"]{--ls-d:url(/docs/art/sb/storage.d.svg);--ls-l:url(/docs/art/sb/storage.l.svg)}.VPSidebar a.link[href$="/features/storage"]::before{display:inline-block}
 .VPSidebar a.link[href$="/features/broadcasting"]{--ls-d:url(/docs/art/sb/broadcasting.d.svg);--ls-l:url(/docs/art/sb/broadcasting.l.svg)}.VPSidebar a.link[href$="/features/broadcasting"]::before{display:inline-block}
 .VPSidebar a.link[href$="/features/dev"]{--ls-d:url(/docs/art/sb/dev.d.svg);--ls-l:url(/docs/art/sb/dev.l.svg)}.VPSidebar a.link[href$="/features/dev"]::before{display:inline-block}
+.VPSidebar a.link[href$="/features/signed-urls-rust"]{--ls-d:url(/docs/art/sb/signed-urls.d.svg);--ls-l:url(/docs/art/sb/signed-urls.l.svg)}.VPSidebar a.link[href$="/features/signed-urls-rust"]::before{display:inline-block}
+.VPSidebar a.link[href$="/features/crypt-hash-rust"]{--ls-d:url(/docs/art/sb/crypt.d.svg);--ls-l:url(/docs/art/sb/crypt.l.svg)}.VPSidebar a.link[href$="/features/crypt-hash-rust"]::before{display:inline-block}
+.VPSidebar a.link[href$="/features/validation-rust"]{--ls-d:url(/docs/art/sb/validation.d.svg);--ls-l:url(/docs/art/sb/validation.l.svg)}.VPSidebar a.link[href$="/features/validation-rust"]::before{display:inline-block}
+.VPSidebar a.link[href$="/features/resources-rust"]{--ls-d:url(/docs/art/sb/resources.d.svg);--ls-l:url(/docs/art/sb/resources.l.svg)}.VPSidebar a.link[href$="/features/resources-rust"]::before{display:inline-block}
+.VPSidebar a.link[href$="/features/response-cache-tags"]{--ls-d:url(/docs/art/sb/response-cache.d.svg);--ls-l:url(/docs/art/sb/response-cache.l.svg)}.VPSidebar a.link[href$="/features/response-cache-tags"]::before{display:inline-block}
+.VPSidebar a.link[href$="/features/storage-broadcasting"]{--ls-d:url(/docs/art/sb/storage.d.svg);--ls-l:url(/docs/art/sb/storage.l.svg)}.VPSidebar a.link[href$="/features/storage-broadcasting"]::before{display:inline-block}
+.VPSidebar a.link[href$="/features/helpers"]{--ls-d:url(/docs/art/sb/helper-rust.d.svg);--ls-l:url(/docs/art/sb/helper-rust.l.svg)}.VPSidebar a.link[href$="/features/helpers"]::before{display:inline-block}
+.VPSidebar a.link[href$="/ROADMAP-IDEAS"]{--ls-d:url(/docs/art/sb/suggest.d.svg);--ls-l:url(/docs/art/sb/suggest.l.svg)}.VPSidebar a.link[href$="/ROADMAP-IDEAS"]::before{display:inline-block}

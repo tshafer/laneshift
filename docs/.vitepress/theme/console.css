@@ -168,3 +168,25 @@ body { font-feature-settings: 'cv11', 'ss01'; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (prefers-reduced-motion: reduce) { .rh-pipe .pkt { display: none; } .rh-head .live i { animation: none; } }
 @media (max-width: 520px) { .rh-t td:nth-child(3) { display: none; } }
+
+/* ---- wide screens: VitePress caps the reading column at 688px, which leaves a 16" laptop mostly empty ---- */
+:root { --vp-layout-max-width: 1840px; }
+@media (min-width: 960px) {
+  .VPDoc .container { max-width: none !important; }
+  .VPDoc .content-container, .VPDoc.has-aside .content-container { max-width: min(1080px, 100%) !important; }
+  .VPDoc .content { padding: 0 40px 96px; }
+  /* prose stays at a readable measure; widgets, code groups, tables and diagrams use the whole column */
+  .vp-doc > div > p, .vp-doc > div > ul, .vp-doc > div > ol, .vp-doc > div > blockquote { max-width: 76ch; }
+}
+@media (min-width: 1280px) {
+  .VPDoc .content { padding: 0 56px 112px; }
+  .VPDoc.has-aside .aside { width: 260px; }
+  .VPDoc .aside-container { width: 260px; }
+}
+@media (min-width: 1600px) {
+  .VPDoc .content-container, .VPDoc.has-aside .content-container { max-width: min(1180px, 100%) !important; }
+}
+@media (min-width: 960px) {
+  :root { --vp-sidebar-width: 288px; }
+  .VPSidebar .link .text, .VPSidebar .text { white-space: normal; overflow-wrap: anywhere; }
+}

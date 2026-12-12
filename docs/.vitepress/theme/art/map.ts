@@ -45,6 +45,14 @@ export const PAGES: Record<string, PageArt> = {
   'features/storage': f('storage'),
   'features/broadcasting': f('broadcasting'),
   'features/dev': f('dev'),
+  'features/signed-urls-rust': f('signed-urls'),
+  'features/crypt-hash-rust': f('crypt', 'crypt-hash'),
+  'features/validation-rust': f('validation'),
+  'features/resources-rust': f('resources'),
+  'features/response-cache-tags': f('response-cache'),
+  'features/storage-broadcasting': f('storage'),
+  'features/helpers': f('helper-rust'),
+  'ROADMAP-IDEAS': { icon: 'suggest' },
 }
 
 // near-miss slugs from other workstreams resolve by their last path segment
