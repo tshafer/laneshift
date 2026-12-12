@@ -68,7 +68,8 @@ cat <<EOF
 
   Laneshift demo is up (log in with demo@example.com / password)
 
-  Home            $B/
+  Site            $B/
+  Demo home       $B/demo/home
   Shop (php)      $B/shop
   Route map       $B/demo/routes
   Search (rust)   $B/demo/search

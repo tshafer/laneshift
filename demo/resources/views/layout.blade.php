@@ -8,7 +8,7 @@
 </head>
 <body>
 <header><nav aria-label="Main">
-  <a class="brand" href="/">Laneshift Demo Shop</a>
+  <a class="brand" href="/demo/home">Laneshift Demo Shop</a>
   <a href="/shop">Shop</a><a href="/cart">Cart</a>
   <a href="/demo/routes">Route map</a><a href="/demo/search">Search</a><a href="/demo/export">Export</a>
   <a href="/demo/session">Session</a><a href="/demo/cache">Cache + lock</a><a href="/demo/queue">Queues</a>

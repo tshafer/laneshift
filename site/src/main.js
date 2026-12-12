@@ -150,7 +150,7 @@ if (found) {
 }
 
 /* ---------- command bar ---------- */
-const CMDS = [['Playground', '#playground'], ['How it works', '#how'], ['Code', '#code'], ['Features', '#features'], ['Shadow migration', '#shadow'], ['Numbers', '#bench'], ['Lane comparison', '#lanes'], ['FAQ', '#faq'], ['Docs', '../docs/'], ['Live demo', '../demo/routes'], ['GitHub', 'https://github.com/tshafer/laneshift'], ['Toggle theme', null]]
+const CMDS = [['Playground', '#playground'], ['How it works', '#how'], ['Code', '#code'], ['Features', '#features'], ['Shadow migration', '#shadow'], ['Numbers', '#bench'], ['Lane comparison', '#lanes'], ['FAQ', '#faq'], ['Docs', '../docs/'], ['Live demo', '../demo/home'], ['GitHub', 'https://github.com/tshafer/laneshift'], ['Toggle theme', null]]
 const dlg = $('#palette'), pq = $('#pq'), pl = $('#plist'); let sel = 0, shown = CMDS
 function drawPal() {
   const q = pq.value.toLowerCase(); shown = CMDS.filter(c => c[0].toLowerCase().includes(q)); sel = Math.min(sel, Math.max(0, shown.length - 1))

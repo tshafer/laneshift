@@ -7,7 +7,12 @@ use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
 
 // Shop (PHP lane)
-Route::get('/', [DemoController::class, 'home'])->name('home');
+// / is the marketing site (site/dist); the demo's own home lives at /demo/home.
+Route::get('/', [DemoController::class, 'site']);
+Route::get('/assets/{path}', fn (string $path) => app(DemoController::class)->site('assets/'.$path))->where('path', '.*');
+Route::get('/favicon.svg', fn () => app(DemoController::class)->site('favicon.svg'));
+// /demo itself is public/demo/ (static assets): php -S answers 404 for a bare directory, so home is /demo/home.
+Route::get('/demo/home', [DemoController::class, 'home'])->name('home');
 Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('product');
 Route::get('/cart', [ShopController::class, 'cart'])->name('cart');
