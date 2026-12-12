@@ -21,7 +21,7 @@
     catch (e) { emit('ls:call', { method, url: u.pathname + u.search, path: u.pathname, status: 0, ok: false, ms: performance.now() - t0, lane: 'unreachable', viaLane: via }); throw e; }
     const g = (k) => res.headers.get(k) || '';
     const d = { method, url: u.pathname + u.search, path: u.pathname, status: res.status, ok: res.ok, ms: performance.now() - t0, viaLane: via,
-      lane: (g('x-laneshift-lane') || 'unknown').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'php', cache: g('x-laneshift-cache'), canary: g('x-laneshift-canary') };
+      lane: (g('x-laneshift-lane') || 'unknown').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'unknown', cache: g('x-laneshift-cache'), canary: g('x-laneshift-canary') };
     emit('ls:call', d);
     return res;
   };
