@@ -26,6 +26,7 @@ class DoctorCommand extends Command
 
     public function handle(RouteMap $map): int
     {
+        $this->failures = 0; // the console reuses this instance within one process
         $errors = $map->validate();
         $this->check(! $errors, 'config valid', implode('; ', $errors));
         $this->check(strlen((string) config('app.key')) > 0, 'APP_KEY present', 'APP_KEY is empty; run `php artisan key:generate`');

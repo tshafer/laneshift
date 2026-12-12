@@ -2,7 +2,20 @@
 
 use Illuminate\Support\Facades\Http;
 use Laneshift\Fallback;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Laneshift\RouteMap;
+
+function fbSchema(): void
+{
+    Schema::create('migrations', fn (Blueprint $t) => [$t->increments('id'), $t->string('migration'), $t->integer('batch')]);
+    Schema::create('failed_jobs', function (Blueprint $t) {
+        $t->id(); $t->string('uuid'); $t->text('connection'); $t->text('queue'); $t->longText('payload'); $t->longText('exception'); $t->timestamp('failed_at');
+    });
+    Schema::create('sessions', function (Blueprint $t) {
+        $t->string('id'); $t->foreignId('user_id')->nullable(); $t->longText('payload'); $t->integer('last_activity');
+    });
+}
 
 class MemFallback extends Fallback
 {
@@ -50,10 +63,12 @@ it('laneshift:fallback sets, shows and clears the override', function () {
 });
 
 it('doctor warns about an unhealthy fallback lane and a missing or too broad pinned list, without failing', function () {
-    goodSchema();
+    fbSchema();
     withFallback(['lane' => 'rust']);
     $rustUp = false; // Http::fake stubs stack (first wins), so one stub reads this switch
-    Http::fake(fn ($r) => str_contains($r->url(), ':7001') ? ($rustUp ? Http::response(['ok' => true, 'lane' => 'rust']) : Http::response('boom', 500)) : Http::response(['ok' => true, 'lane' => 'go']));
+    Http::fake(function ($r) use (&$rustUp) {
+        return str_contains($r->url(), ':7001') ? ($rustUp ? Http::response(['ok' => true, 'lane' => 'rust']) : Http::response('boom', 500)) : Http::response(['ok' => true, 'lane' => 'go']);
+    });
     $this->artisan('laneshift:export-config');
     $this->artisan('laneshift:doctor')->expectsOutputToContain('fallback lane rust is not healthy')->expectsOutputToContain('no route is pinned to php');
 
