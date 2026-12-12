@@ -122,3 +122,11 @@ del.d{background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)}
   .skel i,.dot.wait,.toast,.panel.flash-in,.hl,.dio .ring.go{animation:none!important}
   .pnav a{transition:none}.pnav a:hover{transform:none}
 }
+
+/* small screens: let grid tracks shrink so wide <pre>/tables scroll inside their frame instead of widening the page */
+.ph{grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.ph{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+.ph-copy,.ph-dio,.panel,.what,.ui-page .lanecols>*,.ui-page .grid>*{min-width:0}
+.panel-b,.what{overflow-wrap:anywhere}
+.ui-page{overflow-x:clip}
+@media(max-width:560px){.ui-page h2{font-size:21px;margin-top:var(--s5)}.ph-promise{font-size:17px}.what,.ui-page .card{padding:var(--s2)}}

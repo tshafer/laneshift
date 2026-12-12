@@ -25,6 +25,8 @@
   $ts = array_filter(array_map('trim', explode(',', $terms)));
   $ls = array_filter(array_map('trim', explode(',', $lanes)));
 @endphp
+<link rel="stylesheet" href="/demo/ui/iso.css"><link rel="stylesheet" href="/demo/ui/ui.css">
+@push('scripts')<script src="/demo/ui/ui.js"></script>@endpush
 <div class="ui-page">
   <header class="ph">
     <div class="ph-copy">
