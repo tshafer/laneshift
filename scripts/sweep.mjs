@@ -15,7 +15,8 @@ const problems = []
 // Refusals the demo makes on purpose: [status, path, what the request must look like, why].
 const from = (r, page) => (r.headers().referer || '').includes(page)
 const EXPECTED = [
-  [401, /^\/lane\/(rust|go)\/(tokens|protected|me|me\/export)$/, () => true, 'protected routes, asked while logged out'],
+  [401, /^\/lane\/(php|rust|go)\/(tokens|protected|me|me\/export)$/, () => true, 'protected routes, asked while logged out'],
+  [403, /^\/lane\/(php|rust|go)\/protected$/, r => r.url().includes('ability='), 'token without the asked ability'],
   [403, /^\/lane\/go\/broadcast\/auth$/, () => true, 'private channel, asked while logged out'],
   [422, /\/validate$/, () => true, 'validation demo'],
   [429, /^\/lane\/(rust|go)\/(ping|limited|rate-limit)$/, () => true, 'rate-limit demo'],
@@ -43,7 +44,8 @@ for (const p of [...paths].filter(p => !only || only.test(p))) {
       const n = await page.locator('main button:visible, #main button:visible').count()
       for (let i = 0; i < Math.min(n, 25); i++) {
         const btn = page.locator('main button:visible, #main button:visible').nth(i)
-        const t = (await btn.innerText().catch(() => '')).trim()
+        if (i >= await page.locator('main button:visible, #main button:visible').count()) break // clicks can hide buttons; don't wait 30 s for each
+        const t = (await btn.innerText({ timeout: 1500 }).catch(() => '')).trim()
         if (/log ?out|delete|reset all|wipe/i.test(t)) continue
         await btn.click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(350)
         if (!page.url().includes(p.split('?')[0])) await page.goto(base + p, { waitUntil: 'load' }).catch(() => {})
