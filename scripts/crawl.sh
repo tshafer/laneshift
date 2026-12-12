@@ -8,7 +8,7 @@
 # Works on macOS bash 3.2 and Linux; needs curl, awk, sed, grep.
 set -uo pipefail
 BASE=${BASE:-http://localhost:8080}; BASE=${BASE%/}
-EMAIL=${EMAIL:-demo@example.com}; PASSWORD=${PASSWORD:-password}; MAX=${MAX:-800}
+EMAIL=${EMAIL:-demo@example.com}; PASSWORD=${PASSWORD:-password}; MAX=${MAX:-5000}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; J=$T/jar
 pass=0; fail=0
 ok()  { pass=$((pass+1)); printf 'PASS  %s\n' "$*"; }
@@ -49,8 +49,9 @@ while [ -s "$queue" ] && [ "$n" -lt "$MAX" ]; do
       *) l=$dir$l;;
     esac
     l=${l%%#*}; [ -n "$l" ] && printf '%s\t%s\n' "$l" "$url"
-  done | sort -u -t "$(printf '\t')" -k1,1 >>"$queue"
+  done | sort -u -t "$(printf '\t')" -k1,1 | awk -F'\t' 'NR==FNR{s[$0];next} !($1 in s)' "$seen" - >>"$queue"
 done
+[ -s "$queue" ] && bad "link crawl stopped at MAX=$MAX pages with links left"
 [ "$broken" -eq 0 ] && ok "link crawl: $n URLs, none broken"
 
 # ---- 2. lane checks: path, expected lane ('' = any), body regex, extra curl args ----
