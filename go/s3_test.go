@@ -469,6 +469,9 @@ func TestUploadIgnoresClientContentType(t *testing.T) {
 		{"pic.png", "text/html", "\x89PNG\r\n\x1a\n....", "image/png"},                         // claimed type is ignored, extension decides
 		{"notes.txt", "text/html", "<html><body>hi</body></html>", "application/octet-stream"}, // HTML bytes under a benign name
 		{"data.bin", "image/png", "plain bytes", "application/octet-stream"},
+		{"feed.rss", "text/plain", "<rss/>", "application/octet-stream"}, // XML flavours are not on the allowlist
+		{"x.xsl", "image/png", "<xsl:stylesheet/>", "application/octet-stream"},
+		{"ok.csv", "text/html", "a,b\n1,2\n", "text/csv"},
 	}
 	for _, c := range cases {
 		p, err := Upload{Disk: d, Dir: "u"}.FromMultipart(ctx, multipartReq(t, "f", c.name, c.claimed, []byte(c.body)), "f")

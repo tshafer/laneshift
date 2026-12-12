@@ -81,14 +81,21 @@ func (u Upload) store(ctx context.Context, f multipart.File, h *multipart.FileHe
 	return n, nil
 }
 
-// activeTypes are the media types a browser executes or renders with script when served inline.
-var activeTypes = map[string]bool{
-	"text/html": true, "application/xhtml+xml": true, "image/svg+xml": true, "text/xml": true, "application/xml": true,
-	"text/javascript": true, "application/javascript": true, "application/x-javascript": true, "text/xsl": true,
+// passiveTypes are the only media types stored as-is: formats a browser displays without running script.
+// Anything else (HTML, SVG, any XML flavour, JavaScript, unknown types) is stored as application/octet-stream,
+// so an uploaded file can never be served from a public bucket as an active page.
+var passiveTypes = map[string]bool{
+	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, "image/avif": true, "image/bmp": true,
+	"image/x-icon": true, "image/vnd.microsoft.icon": true,
+	"application/pdf": true, "text/plain": true, "text/csv": true, "application/json": true,
+	"application/zip": true, "application/gzip": true, "application/x-tar": true,
+	"audio/mpeg": true, "audio/ogg": true, "audio/wav": true, "audio/mp4": true,
+	"video/mp4": true, "video/webm": true, "video/ogg": true,
 }
 
-// safeContentType picks the stored Content-Type from the extension (falling back to sniffing the bytes) and
-// downgrades anything a browser would run as active content to application/octet-stream.
+// safeContentType picks the stored Content-Type from the extension (falling back to sniffing the bytes). It
+// must be on the passive allowlist, and the bytes must not sniff as something else active, or it becomes
+// application/octet-stream.
 func safeContentType(ext string, data []byte) string {
 	base := func(t string) string { t, _, _ = strings.Cut(t, ";"); return strings.ToLower(strings.TrimSpace(t)) }
 	sniffed := base(http.DetectContentType(data))
@@ -99,7 +106,11 @@ func safeContentType(ext string, data []byte) string {
 	if ct == "" {
 		ct = sniffed
 	}
-	if activeTypes[ct] || activeTypes[sniffed] {
+	if !passiveTypes[ct] {
+		return "application/octet-stream"
+	}
+	// text under a benign name that is really markup (the sniffer only reports html for a document it recognises)
+	if sniffed == "text/html" || strings.Contains(sniffed, "xml") {
 		return "application/octet-stream"
 	}
 	return ct
