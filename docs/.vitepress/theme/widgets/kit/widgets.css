@@ -85,7 +85,10 @@
 .wg-step .ic { color: var(--muted-foreground); text-align: center; } .wg-step.ok .ic { color: var(--signal-ink); } .wg-step.bad .ic { color: var(--destructive); }
 .wg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .wg-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 @media (max-width: 640px) { .wg-two, .wg-three { grid-template-columns: 1fr; } .wg-body { --wg-pad: 10px; } .wg-code pre { font-size: 11.5px; } }
-.vp-doc .wg pre, .vp-doc .wg code { background: none; border: 0; padding: 0; color: inherit; font-family: var(--font-mono); }
+.vp-doc .wg pre, .vp-doc .wg code { background: none; border: 0; color: inherit; font-family: var(--font-mono); }
+.vp-doc .wg code { padding: 0; }
+.vp-doc .wg .wg-code pre { padding: 10px 12px; margin: 0; }
+.vp-doc .wg details { margin: 0; }
 .vp-doc .wg table { margin: 0; display: table; }
 .vp-doc .wg a { background: none; }
 @media (prefers-reduced-motion: reduce) { .wg-line .wg-pkt { display: none; } .wg-live i { animation: none; } .wg * { transition: none !important; } }

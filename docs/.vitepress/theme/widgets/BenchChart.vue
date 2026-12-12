@@ -58,7 +58,7 @@ const lat = computed(() => metric.value !== 'rps')
 </script>
 
 <template>
-  <WidgetFrame title="docs/bench/results.json" :announce="ann" note="data: laneshift-bench" @reset="reset">
+  <WidgetFrame title="docs/bench/results.json" :announce="ann" note="this chart: real laneshift-bench measurements, not simulated" @reset="reset">
     <template #head><span class="wg-pill" data-lane="none">{{ when }}</span></template>
     <div class="wg-row" style="gap:14px 22px;align-items:flex-start">
       <Presets v-model="metric" :items="metrics" label="metric" />
@@ -112,7 +112,7 @@ const lat = computed(() => metric.value !== 'rps')
 .bc-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--foreground); } .bc-val small { color: var(--muted-foreground); font-size: 10.5px; }
 .bc-oh { padding-left: 70px; }
 .bc-axis { text-align: right; }
-.bc-meta { border: 1px solid var(--border); background: var(--background); padding: 6px 10px; font-size: 12px; }
+.vp-doc .wg details.bc-meta { border: 1px solid var(--border); background: var(--background); padding: 2px 10px; margin: 0; font-size: 12px; border-radius: 0; }
 .bc-meta summary { cursor: pointer; color: var(--muted-foreground); min-height: 28px; display: flex; align-items: center; }
 .bc-meta summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .bc-meta .wg-kv { margin: 8px 0 4px; }
