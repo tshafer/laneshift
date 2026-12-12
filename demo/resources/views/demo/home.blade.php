@@ -1,26 +1,59 @@
 @extends('layout')
-@section('title', 'Laneshift demo shop')
+@section('title','One shop, three lanes')
 @section('content')
-<h1>One shop, three lanes</h1>
-<p class="lead">This is an ordinary Laravel shop. A small proxy in front of it sends <code>/search</code> to a Rust service, <code>/export</code> to a Go service, and everything else to PHP. Each page below calls the real services on this same origin and prints which lane replied.</p>
-<p>This page was answered by <span class="badge php">php</span>.</p>
+@php $routes = config('laneshift.routes'); @endphp
+<section class="hero">
+  <div>
+    <p class="prompt"><b>$</b> php artisan laneshift:proxy</p>
+    <h1>One shop,<br><em>three lanes.</em></h1>
+    <p class="lead">An ordinary Laravel shop. A small proxy in front sends <code>/search</code> to a <span class="badge rust">rust</span> service, <code>/export</code> to a <span class="badge go">go</span> service, and everything else to <span class="badge php">php</span>. Every page here calls the real services on this origin and shows which lane replied, and how long it took.</p>
+    <div class="row"><a class="btn" href="/demo/routes">Open the route map</a><a class="btn alt" href="/docs/">Read the docs</a></div>
+    <p class="mut">Demo login: <code>demo@example.com</code> / <code>password</code></p>
+  </div>
+  <div class="wire-box" id="hero" aria-label="Live route table: type a path to see which lane it goes to">
+    <div class="wire-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>config/laneshift.php</span><span class="t"><span class="badge live">live</span></span></div>
+    <div class="wire-body">
+      <table class="rt" id="rt"><tbody>
+      @foreach ($routes as $i => $r)
+        <tr class="{{ $r['lane'] }}" data-i="{{ $i }}"><td class="n">{{ $i + 1 }}</td><td><code>{{ $r['path'] }}</code></td><td class="mut">{{ implode(',', $r['methods'] ?? ['*']) }}{{ ($r['shadow'] ?? false) ? ' · shadow' : '' }}</td><td><span class="badge {{ $r['lane'] }}">{{ $r['lane'] }}</span></td></tr>
+      @endforeach
+        <tr class="php" data-i="fallback"><td class="n">∗</td><td><code>everything else</code></td><td class="mut">*</td><td><span class="badge php">php</span></td></tr>
+      </tbody></table>
+      <div class="pipe" id="pipe" aria-hidden="true"><svg preserveAspectRatio="none"></svg></div>
+    </div>
+    <div class="dests" id="dests" aria-hidden="true">
+      <div class="dest php" data-lane="php"><b>php</b>laravel</div>
+      <div class="dest rust" data-lane="rust"><b>rust</b>:7001</div>
+      <div class="dest go" data-lane="go"><b>go</b>:7002</div>
+    </div>
+    <form class="pg" id="pg" autocomplete="off">
+      <label for="pg-path">GET</label><input id="pg-path" value="/search?q=lamp" spellcheck="false" aria-describedby="pg-res">
+      <button type="submit">send</button>
+      <div class="res" id="pg-res" role="status" aria-live="polite">Type a path. The table predicts the lane; then a real request confirms it.</div>
+    </form>
+  </div>
+</section>
+<h2>Pages</h2>
 <div class="grid">
 @foreach ([
- ['/demo/routes','Route map','The config that decides which lane serves which path, with live lane health.'],
- ['/demo/search','Search → Rust','Product search served by the Rust lane next to the same query in PHP.'],
- ['/demo/export','Export → Go','CSV and JSON exports streamed by the Go lane.'],
- ['/demo/session','Shared login, session, CSRF','Log in once in PHP; Rust and Go see you, and verify CSRF tokens.'],
- ['/demo/cache','Shared cache and lock','Same Redis keys across lanes; one lock, three contenders.'],
- ['/demo/queue','Queue bridge','Jobs pushed from any lane, run by any lane (including Laravel).'],
- ['/demo/models','Model import','Rust and Go structs generated from your Eloquent models, used live.'],
- ['/demo/shadow','Shadow requests','Rust answers; PHP is replayed in the background and diffed.'],
- ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.'],
- ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.'],
- ['/site/','Marketing site','The redesigned laneshift site: live route diagram, route playground, dark and light.'],
- ['/docs/','Docs','The documentation site, same origin.'],
-] as [$href,$title,$desc])
- <a class="card" href="{{ $href }}" style="text-decoration:none"><strong>{{ $title }}</strong><br><span class="mut">{{ $desc }}</span></a>
+ ['/demo/routes','Route map','The config that decides which lane serves which path, with live lane health.','php'],
+ ['/demo/search','Search → Rust','Product search served by the Rust lane next to the same query in PHP.','rust'],
+ ['/demo/export','Export → Go','CSV and JSON exports streamed by the Go lane.','go'],
+ ['/demo/session','Shared login, session, CSRF','Log in once in PHP; Rust and Go see you, and verify CSRF tokens.','php'],
+ ['/demo/cache','Shared cache and lock','Same Redis keys across lanes; one lock, three contenders.','php'],
+ ['/demo/queue','Queue bridge','Jobs pushed from any lane, run by any lane (including Laravel).','php'],
+ ['/demo/models','Model import','Rust and Go structs generated from your Eloquent models, used live.','php'],
+ ['/demo/shadow','Shadow requests','Rust answers; PHP is replayed in the background and diffed.','rust'],
+ ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.','php'],
+ ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.','php'],
+ ['/site/','Marketing site','The redesigned laneshift site: live route diagram, route playground, dark and light.','php'],
+ ['/docs/','Docs','The documentation site, same origin.','php'],
+] as [$href,$title,$desc,$l])
+ <a class="card rv" href="{{ $href }}"><span class="badge {{ $l }}">{{ $l }}</span> <strong>{{ $title }}</strong><br><span class="mut">{{ $desc }}</span></a>
 @endforeach
 </div>
-<p class="mut">Demo login: <code>demo@example.com</code> / <code>password</code></p>
 @endsection
+@push('scripts')
+<script>window.LANESHIFT_ROUTES = @json($routes);</script>
+<script src="/demo/hero.js"></script>
+@endpush
