@@ -7,8 +7,6 @@ use InvalidArgumentException;
 /** Fallback lane (ARCHITECTURE §29): the lane that serves every request no route matches. Live override: Redis string <prefix>laneshift:fallback. */
 class Fallback
 {
-    public const LANES = ['php', 'rust', 'go'];
-
     public static function redisKey(): string
     {
         return Redis::prefix().'laneshift:fallback';
@@ -19,7 +17,7 @@ class Fallback
     {
         $v = Redis::connection()->get(self::redisKey());
 
-        return is_string($v) && in_array($v, self::LANES, true) ? $v : null;
+        return is_string($v) && preg_match(RouteMap::NAME, $v) ? $v : null;
     }
 
     /** Override wins over config; an override naming a lane that is not configured is ignored, like the proxy does. */

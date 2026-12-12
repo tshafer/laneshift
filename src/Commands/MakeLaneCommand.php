@@ -18,7 +18,7 @@ class MakeLaneCommand extends Command
     {
         [$kind, $name] = [$this->argument('kind'), $this->argument('name')];
         $route = $this->option('route') ?: "/$name/*";
-        if (! in_array($kind, RouteMap::LANES, true)) {
+        if (! in_array($kind, ['rust', 'go'], true)) {
             $this->error('kind must be rust or go');
 
             return self::FAILURE;

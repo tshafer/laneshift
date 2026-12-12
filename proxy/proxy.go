@@ -115,7 +115,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
-	laneName, route, matched := "php", Route{}, false
+	laneName, route, matched := cfg.Origin, Route{}, false
 	if rt, ok := cfg.MatchPinned(r.Method, r.URL.Path); ok {
 		laneName, route, matched = rt.Lane, rt, true
 	} else {
@@ -248,7 +248,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sse := wantsSSE(r)
-	failable := !matched && cfg.FallbackFailover == "php" && laneName != "php" && (r.Method == http.MethodGet || r.Method == http.MethodHead)
+	failable := !matched && cfg.FallbackFailover != "" && laneName != cfg.FallbackFailover && (r.Method == http.MethodGet || r.Method == http.MethodHead)
 	rp := &httputil.ReverseProxy{
 		Rewrite:   rewrite,
 		Transport: p.transport,
@@ -291,7 +291,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rp.FlushInterval = -1 // flush every write; never hold an event back
 	}
 
-	shadow := matched && route.Shadow && laneName != "php" && !sse &&
+	baseline := ""
+	if matched && route.Shadow {
+		baseline = shadowBaseline(cfg, route, canary)
+	}
+	shadow := baseline != "" && baseline != laneName && !sse &&
 		(r.Method == http.MethodGet || r.Method == http.MethodHead) &&
 		cfg.ShadowReport != "" && p.Rand() < cfg.ShadowSample
 	if !shadow {
@@ -312,7 +316,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
-		p.runShadow(cfg, route, laneName, rc, reqID, hdr, cw, dur, func(diff bool) {
+		p.runShadow(cfg, route, laneName, baseline, rc, reqID, hdr, cw, dur, func(diff bool) {
 			p.metrics.shadow(route.Key, diff)
 			if ct != nil {
 				if why := ct.recordShadow(canary, diff, route.Canary.Rollback); why != "" {

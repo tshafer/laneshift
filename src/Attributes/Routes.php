@@ -69,7 +69,7 @@ final class Routes
         $lane = $opts['lane'];
         $where = $source['target'].' ('.$source['file'].':'.$source['line'].')';
         if ($attr instanceof Lane) {
-            if (! in_array($lane, ['php', 'rust', 'go'], true) || ($lane !== 'php' && ! isset($lanes[$lane]))) {
+            if ($lane !== 'php' && ! isset($lanes[$lane])) {
                 $this->conflicts[] = "$where: lane '$lane' is not a configured lane; rule ignored";
 
                 return;

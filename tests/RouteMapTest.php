@@ -20,7 +20,7 @@ it('treats regex chars in paths literally', function () {
 });
 
 it('validates config', function () {
-    $bad = new RouteMap(['lanes' => ['ruby' => ['url' => 'nope']], 'routes' => [['path' => 'x', 'lane' => 'go']], 'shadow' => ['sample' => 2]]);
+    $bad = new RouteMap(['lanes' => ['Not A Lane' => ['url' => 'nope']], 'routes' => [['path' => 'x', 'lane' => 'go']], 'shadow' => ['sample' => 2]]);
     expect($bad->validate())->toHaveCount(5);
     expect(fn () => $bad->assertValid())->toThrow(InvalidArgumentException::class);
     expect(app(RouteMap::class)->validate())->toBe([]);
