@@ -715,14 +715,17 @@ func (i *Inertia) root(pageJSON string, pg *InertiaPage) string {
 	if i.Config.RootView != nil {
 		return i.Config.RootView(pageJSON, pg)
 	}
+	return "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Inertia</title></head>\n<body>\n" + i.Tag(pageJSON) + "</body>\n</html>\n"
+}
+
+// Tag is the @inertia directive output for a RootView: the page JSON (as handed to RootView) in a script element
+// (v3) or a data-page attribute (PageAttribute), followed by the root div in script mode.
+func (i *Inertia) Tag(pageJSON string) string {
 	id := i.Config.RootID
-	var body string
 	if i.Config.PageMode == PageAttribute {
-		body = `<div id="` + id + `" data-page="` + pageJSON + `"></div>`
-	} else {
-		body = `<script data-page="` + id + `" type="application/json">` + pageJSON + `</script><div id="` + id + `"></div>`
+		return `<div id="` + id + `" data-page="` + pageJSON + `"></div>`
 	}
-	return "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Inertia</title></head>\n<body>\n" + body + "</body>\n</html>\n"
+	return `<script data-page="` + id + `" type="application/json">` + pageJSON + `</script><div id="` + id + `"></div>`
 }
 
 // Render builds the page response (JSON for X-Inertia requests, else the HTML shell).
