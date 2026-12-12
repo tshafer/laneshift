@@ -44,7 +44,7 @@ class SuggestCommand extends Command
     {
         foreach ($ranked as $r) {
             [$class, $method] = str_contains($r['action'], '@') ? explode('@', $r['action'], 2) : [$r['action'], '__invoke'];
-            if (! class_exists($class)) {
+            if ($class === 'Closure' || ! class_exists($class)) {
                 $this->line("// {$r['methods']} {$r['route']}: closure or unknown controller, use config/laneshift.php");
 
                 continue;

@@ -26,6 +26,11 @@ abstract class TestCase extends Base
         $app['config']->set('laneshift.models.rust', storage_path('laneshift/out/models.rs'));
         $app['config']->set('laneshift.models.go', storage_path('laneshift/out/models.go'));
         $app['config']->set('laneshift.models.paths', [__DIR__.'/Fixtures']);
+        $app['config']->set('laneshift.contracts', [
+            'paths' => [__DIR__.'/Fixtures/Contracts'], 'out' => storage_path('laneshift/contracts'),
+            'rust' => storage_path('laneshift/contracts/contracts.rs'), 'go' => storage_path('laneshift/contracts/go/contracts.go'),
+            'go_package' => 'contracts', 'php' => storage_path('laneshift/contracts/php'), 'php_namespace' => 'T\\Requests', 'serve' => true,
+        ]);
     }
 
     protected function setUp(): void

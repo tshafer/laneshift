@@ -17,6 +17,8 @@ use Laneshift\Commands\ModelsCommand;
 use Laneshift\Commands\ProxyCommand;
 use Laneshift\Commands\ShadowReportCommand;
 use Laneshift\Commands\ContractsGenerateCommand;
+use Laneshift\Commands\ContractsDiffCommand;
+use Laneshift\Commands\ContractsTestCommand;
 use Laneshift\Commands\RoutesCommand;
 use Laneshift\Commands\SuggestCommand;
 
@@ -33,7 +35,12 @@ class LaneshiftServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app['config']->get('laneshift.contracts.serve')) {
-            Contracts\Registrar::register($this->app['config']->get('laneshift'));
+            try {
+                // ponytail: reflects the contract classes on every boot; cache the model (or route:cache the closures away) when that shows up in a profile
+                Contracts\Registrar::register($this->app['config']->get('laneshift'));
+            } catch (\InvalidArgumentException $e) {
+                report($e); // a broken contract must not take the whole app down; laneshift:contracts:generate/doctor print it
+            }
         }
         if (! $this->app->runningInConsole()) {
             return;
@@ -43,7 +50,7 @@ class LaneshiftServiceProvider extends ServiceProvider
             InstallCommand::class, ExportConfigCommand::class, DevCommand::class, ModelsCommand::class,
             DoctorCommand::class, ProxyCommand::class, ShadowReportCommand::class,
             MakeLaneCommand::class, SuggestCommand::class, FlagsCommand::class, ComposeCommand::class,
-            CanaryCommand::class, CacheForgetCommand::class, TopCommand::class, RoutesCommand::class, ContractsGenerateCommand::class,
+            CanaryCommand::class, CacheForgetCommand::class, TopCommand::class, RoutesCommand::class, ContractsGenerateCommand::class, ContractsDiffCommand::class, ContractsTestCommand::class,
         ]);
     }
 }

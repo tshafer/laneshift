@@ -188,6 +188,8 @@ class RouteMap
         ], fn ($v) => $v !== null), $this->routes());
 
         $top = isset($this->config['rate_limit']) ? ['rate_limit' => $this->config['rate_limit']] : [];
+        // §31: dev/test only; absent (not false) when off so production exports are unchanged
+        ! empty($this->config['allow_force_lane']) && $top['allow_force_lane'] = true;
 
         return $top + [
             'lanes' => (object) array_map(fn ($l) => ['url' => $l['url']], $this->lanes()),

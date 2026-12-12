@@ -50,6 +50,9 @@ class DoctorCommand extends Command
         foreach (array_merge($map->warnings, \Laneshift\Attributes\Inspector::warnings(app('router'), $map->routes())) as $w) {
             $this->line("<comment>!</comment> $w");
         }
+        if (config('laneshift.allow_force_lane') && app()->environment('production')) {
+            $this->line('<comment>!</comment> allow_force_lane is on in production: any local process can pick the lane with X-Laneshift-Force-Lane');
+        }
         if (! $errors) {
             foreach ($map->lanes() as $name => $lane) {
                 $this->check(...$this->health($name, $lane['url']));

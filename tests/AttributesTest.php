@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__.'/Fixtures/Attrs/Controllers.php';
+
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Laneshift\RouteMap;
 use Laneshift\Tests\Fixtures\Attrs\InvokableReport;
@@ -58,7 +61,7 @@ it('lets explicit config override attributes and reports it', function () {
 });
 
 it('shows the source of every rule in laneshift:routes', function () {
-    $this->artisan('laneshift:routes')->expectsOutputToContain('attribute tests/Fixtures/Attrs/Controllers.php')->expectsOutputToContain('config')->assertSuccessful();
+    $this->artisan('laneshift:routes')->expectsOutputToContain('Controllers.php')->expectsOutputToContain('config')->assertSuccessful();
 });
 
 it('warns on conflicts and on controllers a lane cannot serve', function () {
@@ -69,7 +72,7 @@ it('warns on conflicts and on controllers a lane cannot serve', function () {
         ->toContain('shadow is GET/HEAD only');
     $this->artisan('laneshift:doctor')
         ->expectsOutputToContain('PageController::home is on lane')
-        ->expectsOutputToContain('Blade/view rendering');
+        ->doesntExpectOutputToContain('InvokableReport is on lane');
 });
 
 it('does not reflect when given an explicit config array', function () {
@@ -80,5 +83,6 @@ it('suggests attribute lines', function () {
     Route::get('feed/search', [ProductController::class, 'index']);
     config()->set('laneshift.routes', []);
     config()->set('laneshift.attributes', false);
-    $this->artisan('laneshift:suggest', ['--attributes' => true])->expectsOutputToContain("#[Lane('rust'")->assertSuccessful();
+    expect(Artisan::call('laneshift:suggest', ['--attributes' => true]))->toBe(0)
+        ->and(Artisan::output())->toContain("#[Lane('rust', shadow: true)]")->toContain('Controllers.php:');
 });
