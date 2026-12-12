@@ -101,10 +101,11 @@ class ShopController extends Controller
             $job = new RunLaneJob($lane, 'fulfil_order', ['order_id' => $id, 'origin' => 'php', 'kind' => 'checkout']);
             $t = microtime(true);
             $jobId = Queue::pushOn($queue, $job);
+            $pushed = microtime(true) * 1000;
             $step('Job pushed to the shared queue', $t, ['queue' => $queue, 'job_id' => $jobId,
                 'job' => $job::class, 'lane' => $job->lane, 'handler' => $job->handler, 'payload' => $job->payload]);
 
-            DB::table('orders')->where('id', $id)->update(['steps' => json_encode($steps), 'pushed_at_ms' => microtime(true) * 1000]);
+            DB::table('orders')->where('id', $id)->update(['steps' => json_encode($steps), 'pushed_at_ms' => $pushed]);
             $request->session()->push('orders', $id);
             $request->session()->forget('cart');
         } finally {
