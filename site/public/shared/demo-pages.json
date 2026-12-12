@@ -404,8 +404,8 @@
             "key": "broadcast",
             "group": "security",
             "title": "Broadcasting",
-            "desc": "Pusher and Reverb events sent from Rust.",
-            "see": "Rust signs and sends an event; your browser gets it over a WebSocket.",
+            "desc": "Pusher and Reverb events sent from any lane.",
+            "see": "A lane signs and sends an event; your browser gets it over a WebSocket.",
             "href": "/demo/broadcast",
             "lanes": [
                 "php",
