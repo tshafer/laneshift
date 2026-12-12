@@ -4,6 +4,7 @@
 <x-demo-page eyebrow="Ops" title="Doctor: one command checks everything" lanes="php,rust,go" terms="lane,proxy" docs="/docs/features/doctor" docs-label="The doctor command" next="/demo/bench" next-label="Bench">
 <x-slot:promise>Run <code>php artisan laneshift:doctor</code> and it tells you whether config, keys, sessions, each lane and the proxy rules are healthy. This page ran it just now.</x-slot:promise>
 
+@include('demo.partials.pin-note')
 <x-steps>
 <li><b>Read the badge</b>Green “exit code 0” means every check passed.</li>
 <li><b>Scan the lines</b>Each line names one check: config, APP_KEY, session driver, table columns, lane health, proxy rules.</li>

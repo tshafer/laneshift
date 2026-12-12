@@ -30,7 +30,15 @@ return [
         ['path' => '/lane/go/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Shadowed: Rust answers, the proxy replays to PHP and diffs.
         ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
+        // Pinned to PHP (feature 29): what no lane can render. One list, shared with demo/serve-matrix.md.
+        ...array_map(fn ($p) => array_filter(['path' => $p[0], 'lane' => 'php', 'methods' => match ($p[1]) {
+            'any' => null, 'POST, PUT, PATCH, DELETE' => ['POST', 'PUT', 'PATCH', 'DELETE'], default => [$p[1]],
+        }]), \App\Support\ServeMatrix::PINNED),
     ],
+
+    // Feature 29: the lane that serves every request no route above matches. The footer switch flips it live (Redis override).
+    'fallback_lane' => env('LANESHIFT_FALLBACK_LANE', 'php'),
+    'fallback_failover' => 'php', // GET/HEAD that the fallback lane fails are retried once on PHP
 
     // Contracts (§31B): PHP serves the #[Handles] classes of app/Contracts like any other lane; contracts/ is committed.
     'contracts' => [

@@ -1,0 +1,6 @@
+.serve-all{display:inline-flex;gap:.35rem;align-items:center;flex-wrap:wrap}
+.serve-all .sa-label{opacity:.75}
+.serve-all .pill{cursor:pointer;border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:.1rem .65rem;font:inherit;opacity:.65}
+.serve-all .pill[aria-pressed=true]{opacity:1;font-weight:700;background:rgba(127,127,127,.22)}
+.serve-all .pill:disabled{cursor:wait}
+.pin-note{margin:.25rem 0 1rem}

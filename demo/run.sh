@@ -35,6 +35,25 @@ php artisan db:seed --force --quiet
 php artisan config:clear --quiet
 php artisan demo:export-config
 php artisan laneshift:models
+php artisan demo:export-pages   # the pages the Rust and Go lanes serve when they are the fallback lane (feature 29)
+
+# PHP_SERVER=artisan (default) | fpm | octane. Only what is already installed is used; nothing is ever installed for you.
+PHP_SERVER=${PHP_SERVER:-artisan}
+case "$PHP_SERVER" in
+  artisan) PHP_LABEL="artisan (php -S, 4 workers)" ;;
+  fpm)
+    command -v php-fpm >/dev/null || [ -x /usr/local/sbin/php-fpm ] || { echo "PHP_SERVER=fpm needs php-fpm (brew install php ships it). Not installed here."; exit 1; }
+    command -v caddy >/dev/null || { echo "PHP_SERVER=fpm needs a FastCGI front (the proxy speaks HTTP, fpm speaks FastCGI): brew install caddy   (or run nginx yourself and use PHP_SERVER=artisan)"; exit 1; }
+    PHP_LABEL="php-fpm (4 static workers) behind caddy" ;;
+  octane)
+    php artisan list --raw 2>/dev/null | grep -q '^octane:start' || { echo "PHP_SERVER=octane needs laravel/octane in demo/:  composer require laravel/octane && php artisan octane:install"; exit 1; }
+    if command -v frankenphp >/dev/null; then OCTANE_SERVER=frankenphp
+    elif php -m | grep -qi '^swoole$'; then OCTANE_SERVER=swoole
+    else echo "PHP_SERVER=octane needs FrankenPHP or Swoole:  brew install dunglas/frankenphp/frankenphp   or   pecl install swoole"; exit 1; fi
+    PHP_LABEL="octane ($OCTANE_SERVER, 4 workers)" ;;
+  *) echo "PHP_SERVER must be artisan, fpm or octane (got '$PHP_SERVER')"; exit 1 ;;
+esac
+export LANESHIFT_PHP_SERVER="$PHP_LABEL"   # ServedBy sends it as X-Laneshift-Php-Server; the footer and the bench record it
 
 say "Docs site"
 if [ -f "$ROOT/docs/package.json" ] && command -v npm >/dev/null; then
@@ -55,8 +74,26 @@ say "Starting"
 export PHP_CLI_SERVER_WORKERS=4
 export DEMO_DB="$DEMO/database/database.sqlite" DATABASE_URL="sqlite://$DEMO/database/database.sqlite" REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0"
 _rp=$REDIS_PORT; _au=$APP_URL; set -a; . ./.env; set +a; REDIS_PORT=$_rp; APP_URL=$_au   # lanes read the same env as Laravel (APP_KEY, SESSION_*, CACHE_PREFIX, REDIS_*)
-export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json"
-start php php artisan serve --no-reload --host=127.0.0.1 --port="$PHP_PORT"
+export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json" LANESHIFT_PAGES="$DEMO/storage/laneshift/pages"
+case "$PHP_SERVER" in
+  artisan) start php php artisan serve --no-reload --host=127.0.0.1 --port="$PHP_PORT" ;;
+  fpm)
+    FPM_PORT=$((PHP_PORT + 1000))
+    cat >"$RUN/fpm.conf" <<CONF
+[global]
+daemonize = no
+error_log = $RUN/fpm-error.log
+[www]
+listen = 127.0.0.1:$FPM_PORT
+pm = static
+pm.max_children = 4
+clear_env = no
+CONF
+    printf '{\n  admin off\n  auto_https off\n}\n:%s {\n  bind 127.0.0.1\n  root * %s/public\n  php_fastcgi 127.0.0.1:%s\n  file_server\n}\n' "$PHP_PORT" "$DEMO" "$FPM_PORT" >"$RUN/Caddyfile"
+    start fpm "$(command -v php-fpm || echo /usr/local/sbin/php-fpm)" --nodaemonize --fpm-config "$RUN/fpm.conf" -d variables_order=EGPCS
+    start caddy caddy run --config "$RUN/Caddyfile" --adapter caddyfile ;;
+  octane) start php php artisan octane:start --server="$OCTANE_SERVER" --host=127.0.0.1 --port="$PHP_PORT" --workers=4 ;;
+esac
 start queue php artisan queue:work redis --queue=default --sleep=1 --tries=3
 start rust env PORT="$RUST_PORT" lanes/rust/target/release/laneshift-demo-rust
 start go env PORT="$GO_PORT" lanes/go/bin/lane-go
@@ -88,6 +125,7 @@ cat <<EOF
   Live console    $B/__laneshift/console
   Benchmarks      $B/demo/bench
   Doctor          $B/demo/doctor
+  Fallback lane   footer "Serve everything with: php | rust | go" on every page (php server: $PHP_LABEL)
   Docs            $B/docs/
 
   Ctrl-C stops everything.

@@ -37,7 +37,7 @@ class RouteMap
             if (! is_string($r['path'] ?? null) || ! str_starts_with($r['path'], '/')) {
                 $errors[] = "routes.$i.path: must be a string starting with /";
             }
-            // lane php is only meaningful as the stable side of a canary (§21) or a cached PHP route (§22)
+            // lane php pins a route to PHP (§29), is the stable side of a canary (§21) and a cached PHP route (§22)
             if (! isset($lanes[$r['lane'] ?? '']) && ($r['lane'] ?? null) !== 'php') {
                 $errors[] = "routes.$i.lane: '".($r['lane'] ?? '')."' is not a configured lane";
             }
@@ -54,6 +54,13 @@ class RouteMap
         }
         foreach ($this->config['routes'] ?? [] as $i => $r) {
             array_push($errors, ...$this->validateCanary($i, $r), ...$this->validateCache($i, $r));
+        }
+        $fb = $this->config['fallback_lane'] ?? 'php';
+        if ($fb !== 'php' && ! isset($lanes[$fb])) {
+            $errors[] = "fallback_lane: '".(is_string($fb) ? $fb : gettype($fb))."' is not php or a configured lane";
+        }
+        if (($this->config['fallback_failover'] ?? null) !== null && $this->config['fallback_failover'] !== 'php') {
+            $errors[] = 'fallback_failover: must be null or php';
         }
         $sample = $this->config['shadow']['sample'] ?? 0;
         if (! is_numeric($sample) || $sample < 0 || $sample > 1) {
@@ -151,10 +158,16 @@ class RouteMap
         return null;
     }
 
-    /** Lane name for a request; 'php' when nothing matches. */
+    /** Lane name for a request; the fallback lane (php by default, §29) when nothing matches. */
     public function laneFor(string $path, string $method = 'GET'): string
     {
-        return $this->match($path, $method)['lane'] ?? 'php';
+        return $this->match($path, $method)['lane'] ?? $this->fallbackLane();
+    }
+
+    /** Config value only; the live Redis override is Laneshift\Fallback. */
+    public function fallbackLane(): string
+    {
+        return $this->config['fallback_lane'] ?? 'php';
     }
 
     /** Anchored PCRE (also valid RE2/nginx) for a glob. */
@@ -191,7 +204,12 @@ class RouteMap
         // §31: dev/test only; absent (not false) when off so production exports are unchanged
         ! empty($this->config['allow_force_lane']) && $top['allow_force_lane'] = true;
 
-        return $top + [
+        $fb = array_filter([
+            'fallback_lane' => $this->fallbackLane() !== 'php' ? $this->fallbackLane() : null,
+            'fallback_failover' => $this->config['fallback_failover'] ?? null,
+        ]);
+
+        return $top + $fb + [
             'lanes' => (object) array_map(fn ($l) => ['url' => $l['url']], $this->lanes()),
             'routes' => $routes,
             'shadow' => [

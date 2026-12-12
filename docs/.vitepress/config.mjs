@@ -57,6 +57,7 @@ export default defineConfig({
         { text: '26. Validation', link: '/features/validation' },
         { text: '27. Resources and pagination', link: '/features/resources' },
         { text: '28. Storage and broadcasting', link: '/features/storage' },
+        { text: '29. Fallback lane', link: '/features/fallback-lane' },
         { text: '31. Contracts and lane attributes', link: '/features/contracts' },
       ]},
       { text: 'Guides', items: [

@@ -4,6 +4,7 @@ mod contracts_impl;
 mod lab;
 mod media;
 mod models;
+mod pages;
 mod r3;
 mod render;
 
@@ -131,6 +132,7 @@ async fn main() {
         .route("/lane/rust/ping", get(ping))
         .route("/lane/rust/sse", get(sse))
         .route("/lane/rust/ws", get(ws))
+        .fallback(pages::serve) // fallback lane: exported pages + static pass-through; inside web_api so it gets trace + maintenance + session
         .web_api(&app);
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())

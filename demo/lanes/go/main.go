@@ -125,6 +125,7 @@ func main() {
 	rr, err := newRenderer(a)
 	must(err)
 	rr.routes(mux)
+	newPages(a).routes(mux) // fallback lane: exported pages + static pass-through (pages.go)
 	// Api() = request id + trace, maintenance mode, session. (Web() adds CSRF; this lane's POST routes
 	// are guarded by the X-Laneshift-Demo header instead, and /lane/go/csrf checks the token itself.)
 	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: h.Api()(mux)}

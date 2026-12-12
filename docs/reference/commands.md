@@ -11,6 +11,7 @@ Verified against `php artisan list laneshift` and each command's `--help`.
 | `laneshift:models` | Generate Rust and Go structs from Eloquent models and the schema. |
 | `laneshift:shadow:report` | Summarize the shadow JSONL report. |
 | `laneshift:doctor` | Run checks; non-zero exit on failure. |
+| `laneshift:fallback` | `[php\|rust\|go\|status] [--clear]`: show or set the lane that serves every unmatched request (live, Redis override). |
 | `laneshift:canary` | `list`, `set <route> <percent>`, `promote`, `rollback` the live canary of a route. |
 | `laneshift:cache:forget` | Drop cached responses by `--tag=` or `--all`. |
 | `laneshift:top` | Terminal table of the proxy's `/__laneshift/stats`. |
