@@ -35,7 +35,30 @@ function urlGen(array $cmd): UrlGenerator {
     return $gen;
 }
 
+function validatorFor(array $cmd) {
+    global $vendor, $container;
+    $loader = new \Illuminate\Translation\ArrayLoader();
+    $loader->addMessages('en', 'validation', require $vendor . '/laravel/framework/src/Illuminate/Translation/lang/en/validation.php');
+    $factory = new \Illuminate\Validation\Factory(new \Illuminate\Translation\Translator($loader, 'en'), $container);
+    if (! empty($cmd['db'])) {
+        $cap = new \Illuminate\Database\Capsule\Manager($container);
+        $cap->addConnection(['driver' => 'sqlite', 'database' => $cmd['db']]);
+        $factory->setPresenceVerifier(new \Illuminate\Validation\DatabasePresenceVerifier($cap->getDatabaseManager()));
+    }
+    $rules = [];
+    foreach ($cmd['rules'] as [$f, $r]) { $rules[$f] = $r; }
+    return $factory->make($cmd['data'], $rules, $cmd['messages'] ?? [], $cmd['attributes'] ?? []);
+}
+
 switch ($cmd['op']) {
+    case 'validate':
+        $v = validatorFor($cmd);
+        if ($v->fails()) {
+            $e = new \Illuminate\Validation\ValidationException($v);
+            $errs = $v->errors()->toArray();
+            out(['passes' => false, 'fields' => array_keys($errs), 'errors' => (object) $errs, 'message' => $e->getMessage()]);
+        }
+        out(['passes' => true, 'validated' => (object) $v->validated()]);
     case 'signed_make':
         $gen = urlGen($cmd);
         $params = ['id' => $cmd['id']] + ($cmd['params'] ?? []);
