@@ -78,6 +78,9 @@ class FrameworkPagesParityTest extends TestCase
                 // inertia: page object from the lane, assets load, its POST goes to the same lane
                 $r = $this->http()->get($this->base.'/demo/inertia');
                 $this->assertSame([200, $lane], [$r->status(), $r->header('X-Laneshift-Lane')], "$lane inertia");
+                foreach (['<header id="lsh"', 'href="/demo/ui/ui.css"', 'class="ph-dio"', 'id="sb-lane">'.$lane.'<'] as $part) {
+                    $this->assertStringContainsString($part, $r->body(), "$lane inertia shell");
+                }
                 $page = $this->inertiaPage($r->body());
                 $this->assertSame('Demo/Items', $page['component']);
                 $this->assertSame($lane, $page['props']['lane']);

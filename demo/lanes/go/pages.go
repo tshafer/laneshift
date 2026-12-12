@@ -120,16 +120,7 @@ func (p *pages) page(w http.ResponseWriter, r *http.Request, set pageSet) {
 		http.Redirect(w, r, "/lane/boot?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
 		return
 	}
-	file, csrf, uid, email := set.Guest, "", "", ""
-	if sess != nil {
-		csrf = sess.CSRFToken
-		if sess.Authenticated() {
-			if err := p.a.db.QueryRowContext(r.Context(), "SELECT email FROM users WHERE id = ?", sess.UserID).Scan(&email); err == nil {
-				file, uid = set.User, sess.UserID
-			}
-		}
-	}
-	b, err := os.ReadFile(filepath.Join(p.dir, file))
+	html, err := p.render(r, set)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -139,7 +130,7 @@ func (p *pages) page(w http.ResponseWriter, r *http.Request, set pageSet) {
 	h.Set("Cache-Control", "no-cache, private")
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
-		_, _ = w.Write([]byte(fill(string(b), p.lane, csrf, uid, email)))
+		_, _ = w.Write([]byte(html))
 	}
 }
 
@@ -200,4 +191,23 @@ func serveFile(w http.ResponseWriter, r *http.Request, file string) {
 		w.Header().Set("Content-Type", ct)
 	}
 	http.ServeContent(w, r, file, st.ModTime(), f)
+}
+
+// render fills one exported page for this visitor: guest or user variant, CSRF token, email, lane.
+func (p *pages) render(r *http.Request, set pageSet) (string, error) {
+	sess := laneshift.FromContext(r.Context())
+	file, csrf, uid, email := set.Guest, "", "", ""
+	if sess != nil {
+		csrf = sess.CSRFToken
+		if sess.Authenticated() {
+			if err := p.a.db.QueryRowContext(r.Context(), "SELECT email FROM users WHERE id = ?", sess.UserID).Scan(&email); err == nil {
+				file, uid = set.User, sess.UserID
+			}
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(p.dir, file))
+	if err != nil {
+		return "", err
+	}
+	return fill(string(b), p.lane, csrf, uid, email), nil
 }

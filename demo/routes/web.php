@@ -177,4 +177,6 @@ Route::middleware(HandleInertiaDemo::class)->prefix('demo/inertia')->group(funct
     Route::get('/', [InertiaDemoController::class, 'index'])->name('demo.inertia');
     Route::post('/items', [InertiaDemoController::class, 'store']);
     Route::get('/start', [InertiaDemoController::class, 'start']);
+    // exported for the Rust and Go lanes (demo:export-pages): same layout, their Inertia tags go where the marker is
+    Route::get('/shell', fn () => view('inertia', ['tag' => '<!--ls-inertia-->']));
 });
