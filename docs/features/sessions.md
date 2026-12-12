@@ -1,5 +1,7 @@
 # 3. Shared sessions, auth, CSRF
 
+<ClientOnly><SessionCookieLab/></ClientOnly>
+
 Lanes read the Laravel session directly, so there is no second login.
 
 - **Cookie**: Laravel's encrypted cookie (AES-256-CBC or GCM, per `APP_KEY`). The `base64:` prefix is handled and `APP_PREVIOUS_KEYS` are tried. The decrypted value is the `session_id`, including the HMAC cookie-value prefix used by Laravel 11/12 `EncryptCookies`.

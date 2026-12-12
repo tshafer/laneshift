@@ -1,0 +1,1 @@
+{ "title": "Session cookie lab", "feature": "3 · Sessions, auth, CSRF", "link": "/features/sessions", "blurb": "Encrypt a real Laravel cookie, watch Rust and Go decrypt it, break the CSRF token." }

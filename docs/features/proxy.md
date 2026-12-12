@@ -1,5 +1,7 @@
 # 4. Proxy rules
 
+<ClientOnly><ProxyRulesGenerator/></ClientOnly>
+
 Two ways to route traffic. Both read the same route map.
 
 ## laneshift-proxy (recommended)

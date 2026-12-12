@@ -73,7 +73,7 @@
 .wg-code-bar .wg-tab[aria-selected='true'] { color: var(--foreground); box-shadow: inset 0 -2px var(--c, var(--signal)); }
 .wg-code-bar .wg-file { padding: 6px 12px; align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wg-code-bar .wg-btn { margin: 3px 4px 3px auto; }
-.wg-code pre { margin: 0; padding: 10px 12px; overflow: auto; max-height: 360px; font: 12px/1.55 var(--font-mono); color: var(--foreground); white-space: pre; tab-size: 2; }
+.wg-code pre, .vp-doc .wg .wg-code pre { margin: 0; padding: 10px 12px; overflow: auto; max-height: 360px; font: 12px/1.55 var(--font-mono); color: var(--foreground); white-space: pre; tab-size: 2; }
 .wg-code pre .k { color: var(--t-k); } .wg-code pre .s { color: var(--t-s); } .wg-code pre .n { color: var(--t-n); } .wg-code pre .c { color: var(--t-c); }
 
 /* log / table-ish */
@@ -85,7 +85,7 @@
 .wg-step .ic { color: var(--muted-foreground); text-align: center; } .wg-step.ok .ic { color: var(--signal-ink); } .wg-step.bad .ic { color: var(--destructive); }
 .wg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .wg-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 @media (max-width: 640px) { .wg-two, .wg-three { grid-template-columns: 1fr; } .wg-body { --wg-pad: 10px; } .wg-code pre { font-size: 11.5px; } }
-.vp-doc .wg pre, .vp-doc .wg code { background: none; border: 0; padding: 0; color: inherit; font-family: var(--font-mono); }
+.vp-doc .wg pre, .vp-doc .wg code { background: none; border: 0; color: inherit; font-family: var(--font-mono); }
 .vp-doc .wg table { margin: 0; display: table; }
 .vp-doc .wg a { background: none; }
 @media (prefers-reduced-motion: reduce) { .wg-line .wg-pkt { display: none; } .wg-live i { animation: none; } .wg * { transition: none !important; } }
