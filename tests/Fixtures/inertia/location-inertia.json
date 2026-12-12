@@ -1,0 +1,24 @@
+{
+    "name": "location-inertia",
+    "respond": {
+        "location": "https://example.com/away"
+    },
+    "version": "v1",
+    "request": {
+        "method": "POST",
+        "uri": "/go",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        }
+    },
+    "response": {
+        "status": 409,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "vary": "X-Inertia",
+            "x-inertia-location": "https://example.com/away"
+        },
+        "body": ""
+    }
+}

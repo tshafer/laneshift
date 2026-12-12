@@ -1,0 +1,24 @@
+{
+    "name": "delete-redirect-303",
+    "respond": {
+        "redirect": "/users"
+    },
+    "version": "v1",
+    "request": {
+        "method": "DELETE",
+        "uri": "/users/1",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        }
+    },
+    "response": {
+        "status": 303,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "location": "http://localhost/users",
+            "vary": "X-Inertia"
+        },
+        "body": "<!DOCTYPE html>\n<html>\n    <head>\n        <meta charset=\"UTF-8\" />\n        <meta http-equiv=\"refresh\" content=\"0;url='http://localhost/users'\" />\n\n        <title>Redirecting to http://localhost/users</title>\n    </head>\n    <body>\n        Redirecting to <a href=\"http://localhost/users\">http://localhost/users</a>.\n    </body>\n</html>"
+    }
+}

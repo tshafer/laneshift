@@ -1,0 +1,40 @@
+{
+    "name": "partial-optional-requested",
+    "component": "Users/Index",
+    "version": "v1",
+    "props": {
+        "users": [
+            1
+        ],
+        "stats": {
+            "$": "optional",
+            "value": {
+                "n": 9
+            }
+        },
+        "later": {
+            "$": "defer",
+            "value": "x",
+            "group": "slow"
+        }
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/users",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1",
+            "X-Inertia-Partial-Component": "Users/Index",
+            "X-Inertia-Partial-Data": "stats,later"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Index\",\"props\":{\"errors\":{},\"stats\":{\"n\":9},\"later\":\"x\"},\"url\":\"\\/users\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}"
+    }
+}

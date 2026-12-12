@@ -1,0 +1,37 @@
+{
+    "name": "once-already-loaded",
+    "component": "Dash",
+    "version": "v1",
+    "props": {
+        "plans": {
+            "$": "once",
+            "value": [
+                1,
+                2
+            ],
+            "as": "plans-key"
+        },
+        "lang": {
+            "$": "once",
+            "value": "en"
+        }
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/dash",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1",
+            "X-Inertia-Except-Once-Props": "plans-key"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Dash\",\"props\":{\"errors\":{},\"auth\":{\"user\":{\"id\":1,\"name\":\"Demo\"}},\"app\":\"laneshift\",\"lang\":\"en\"},\"url\":\"\\/dash\",\"version\":\"v1\",\"sharedProps\":[\"errors\",\"auth\",\"app\"],\"onceProps\":{\"plans-key\":{\"prop\":\"plans\",\"expiresAt\":null},\"lang\":{\"prop\":\"lang\",\"expiresAt\":null}}}"
+    }
+}

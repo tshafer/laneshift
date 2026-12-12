@@ -1,0 +1,52 @@
+{
+    "name": "shared-and-nested-partial",
+    "component": "Dash",
+    "version": "v1",
+    "shared": {
+        "auth": {
+            "$": "object",
+            "props": {
+                "user": {
+                    "$": "lazy",
+                    "value": {
+                        "id": 1,
+                        "name": "Demo"
+                    }
+                }
+            }
+        },
+        "app": "laneshift"
+    },
+    "props": {
+        "stats": {
+            "$": "object",
+            "props": {
+                "a": 1,
+                "b": {
+                    "$": "lazy",
+                    "value": 2
+                }
+            }
+        },
+        "x.y": 5
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/dash",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1",
+            "X-Inertia-Partial-Component": "Dash",
+            "X-Inertia-Partial-Data": "auth.user,stats.b"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Dash\",\"props\":{\"errors\":{},\"auth\":{\"user\":{\"id\":1,\"name\":\"Demo\"}},\"stats\":{\"b\":2}},\"url\":\"\\/dash\",\"version\":\"v1\",\"sharedProps\":[\"errors\",\"auth\",\"app\"]}"
+    }
+}
