@@ -19,6 +19,9 @@ export const PAGES: Record<string, PageArt> = {
   'reference/helpers': { icon: 'helper-rust' },
   // features that exist today
   'features/route-map': f('route-map'),
+  // no hero art: sidebar icon only
+  'features/fallback-lane': { icon: 'fallback' },
+  'features/contracts': { icon: 'export-config' },
   'features/scaffolding': f('scaffold', 'scaffolding'),
   'features/sessions': f('sessions'),
   'features/proxy': f('proxy'),
@@ -51,6 +54,9 @@ export const PAGES: Record<string, PageArt> = {
   'features/dev': f('dev'),
   'ROADMAP-IDEAS': { icon: 'suggest' },
 }
+
+// sidebar dropdown headers (config.mjs puts an .ls-g[data-i] marker in their text)
+export const GROUPS = ['route-map', 'sessions', 'shadow', 'bench', 'signed-urls', 'compose']
 
 // near-miss slugs from other workstreams resolve by their last path segment
 const ALIASES: Record<string, string> = {

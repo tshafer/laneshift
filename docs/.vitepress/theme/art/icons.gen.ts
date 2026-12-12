@@ -25,6 +25,12 @@ export const ICONS: { name: string; title: string; group: string; body: string }
   "body": "<rect x=\"8\" y=\"7\" width=\"8\" height=\"10\" rx=\"1.5\" fill=\"var(--icon-fill,none)\" fill-opacity=\".22\" stroke=\"none\"/><rect x=\"8\" y=\"7\" width=\"8\" height=\"10\" rx=\"1.5\"/><path d=\"M2 12h6M16 12h4.5\"/><path d=\"M18.5 9.5l3 2.5-3 2.5\" stroke=\"var(--signal-ink,#c6ff3d)\"/>"
  },
  {
+  "name": "fallback",
+  "title": "Fallback lane",
+  "group": "routing",
+  "body": "<path d=\"M3 6h10c4 0 4 6 8 6M3 12h18\"/><path d=\"M3 18h10c4 0 4-6 8-6\" stroke=\"var(--signal-ink,#c6ff3d)\"/><circle cx=\"21\" cy=\"12\" r=\"1.4\" fill=\"var(--signal-ink,#c6ff3d)\" stroke=\"none\"/>"
+ },
+ {
   "name": "health",
   "title": "Health contract",
   "group": "routing",
