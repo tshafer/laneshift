@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DemoController;
+use App\Http\Controllers\InertiaDemoController;
+use App\Http\Middleware\HandleInertiaDemo;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\Round3Controller;
 use App\Http\Controllers\ShopController;
@@ -93,3 +95,10 @@ Route::get('/docs/{path?}', [DemoController::class, 'docs'])->where('path', '.*'
 
 // Every lane answers the health contract; the proxy aggregates it.
 Route::get('/__laneshift/health', fn () => response()->json(['ok' => true, 'lane' => 'php']));
+
+// Inertia (feature 29): the same page served by PHP here, and by the Rust and Go lanes at /lane/{rust,go}/inertia.
+Route::middleware(HandleInertiaDemo::class)->prefix('demo/inertia')->group(function () {
+    Route::get('/', [InertiaDemoController::class, 'index'])->name('demo.inertia');
+    Route::post('/items', [InertiaDemoController::class, 'store']);
+    Route::get('/start', [InertiaDemoController::class, 'start']);
+});

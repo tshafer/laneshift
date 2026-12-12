@@ -36,6 +36,9 @@ php artisan config:clear --quiet
 php artisan demo:export-config
 php artisan laneshift:models
 
+say "Demo assets (Vue + Inertia)"
+[ -f package.json ] && command -v npm >/dev/null && { { [ -d node_modules ] || npm ci --silent; } && npm run build --silent >"$RUN/demo-build.log" 2>&1 && echo "  built demo assets (public/build)" || echo "  demo asset build failed, see demo/.run/demo-build.log"; }
+
 say "Docs site"
 if [ -f "$ROOT/docs/package.json" ] && command -v npm >/dev/null; then
   (cd "$ROOT/docs" && { [ -d node_modules ] || npm ci --silent; } && npm run build --silent >"$RUN/docs-build.log" 2>&1) && echo "  built docs" || echo "  docs build failed, see demo/.run/docs-build.log"

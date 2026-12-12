@@ -262,11 +262,13 @@ pub struct InertiaRequest {
     pub origin: String,
     pub headers: HeaderMap,
     pub session: SessionState,
+    /// Request-scoped shared props (`Inertia::share` called from a middleware), e.g. `auth.user`.
+    pub shared: Props,
 }
 
 impl InertiaRequest {
     pub fn new(method: &str, url: &str, headers: HeaderMap) -> Self {
-        Self { method: method.to_uppercase(), url: url.into(), origin: String::new(), headers, session: SessionState::default() }
+        Self { method: method.to_uppercase(), url: url.into(), origin: String::new(), headers, session: SessionState::default(), shared: Props::new() }
     }
     pub fn with_origin(mut self, origin: &str) -> Self {
         self.origin = origin.trim_end_matches('/').into();
@@ -274,6 +276,10 @@ impl InertiaRequest {
     }
     pub fn with_session(mut self, s: SessionState) -> Self {
         self.session = s;
+        self
+    }
+    pub fn with_shared(mut self, shared: Props) -> Self {
+        self.shared = shared;
         self
     }
     pub fn header(&self, name: &str) -> Option<&str> {
@@ -347,6 +353,9 @@ impl Inertia {
             for (k, p) in f(req).0 {
                 shared.put(&k, p);
             }
+        }
+        for (k, p) in req.shared.0.iter().cloned() {
+            shared.put(&k, p);
         }
         let mut r = Resolver::new(req, component);
         let resolved = r.resolve(&shared, &props);
