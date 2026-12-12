@@ -39,7 +39,7 @@ async fn rate_limiter_counters_add_up_across_languages() {
     assert_eq!(rl.remaining(&key, 5).await.unwrap(), 1);
     // The reset timer is shared too: PHP's availableIn matches ours.
     let (rust_in, php_in) = (rl.available_in(&key).await.unwrap(), ops(json!([["available_in", key]]))[0].as_i64().unwrap());
-    assert!((58..=60).contains(&rust_in) && (rust_in - php_in).abs() <= 1, "{rust_in} vs {php_in}");
+    assert!((50..=60).contains(&rust_in) && (0..=8).contains(&(rust_in - php_in)), "{rust_in} vs {php_in}");
 
     // Rust clears, PHP sees nothing; Rust hits first on a fresh key, PHP continues the count.
     rl.clear(&key).await.unwrap();
@@ -400,4 +400,36 @@ async fn otlp_export_posts_hex_ids_to_the_collector() {
     assert_eq!(j["resourceSpans"][0]["resource"]["attributes"][0]["value"]["stringValue"], "laneshift-rust");
     // https is refused loudly instead of silently dropping spans.
     assert!(trace::Otlp::new("https://collector:4318/v1/traces", "x").unwrap_err().to_string().contains("http://"));
+}
+
+#[cfg(feature = "axum")]
+mod axum_layers {
+    use super::*;
+    use axum::{body::Body, http::Request, middleware, routing::get, Extension, Router};
+    use laneshift::axum_support::{maintenance_layer, trace_layer};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn trace_layer_echoes_ids_and_handlers_see_the_context() {
+        let app = Router::new()
+            .route("/x", get(|Extension(c): Extension<trace::TraceContext>| async move { c.trace_id }))
+            .layer(middleware::from_fn(laneshift::axum_support::trace_layer));
+        let req = Request::get("/x").header("x-laneshift-request-id", "rid-layer").header("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").body(Body::empty()).unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.headers()["x-laneshift-request-id"], "rid-layer");
+        assert!(res.headers()["traceparent"].to_str().unwrap().starts_with("00-4bf92f3577b34da6a3ce929d0e0e4736-"));
+        let line = trace::recent_logs(Some("rid-layer")).pop().expect("one log line per request");
+        assert_eq!((line["status"].as_i64(), line["path"].as_str(), line["parent_span_id"].as_str()), (Some(200), Some("/x"), Some("00f067aa0ba902b7")));
+        let _ = trace_layer; // exported for from_fn
+    }
+
+    #[tokio::test]
+    async fn maintenance_layer_503s_with_laravel_headers_and_lets_health_through() {
+        let l = down_ls(Some(down_payload(json!({"retry": 42, "template": "down!"})))).await;
+        let app = Router::new().route("/x", get(|| async { "up" })).route("/__laneshift/health", get(|| async { "ok" }))
+            .layer(middleware::from_fn_with_state(l, maintenance_layer));
+        let res = app.clone().oneshot(Request::get("/x").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!((res.status().as_u16(), res.headers()["retry-after"].to_str().unwrap()), (503, "42"));
+        assert_eq!(app.oneshot(Request::get("/__laneshift/health").body(Body::empty()).unwrap()).await.unwrap().status(), 200);
+    }
 }

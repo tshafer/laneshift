@@ -2,9 +2,9 @@
 //! Needs `php`, `composer` (first run only) and Redis at $LANESHIFT_TEST_REDIS (default db 15 on localhost).
 mod common;
 use common::*;
-use laneshift::{crypt::{Cipher, Encrypter}, session::verify_csrf, Config, Lock, Laneshift, Session, Value};
+use laneshift::{crypt::{Cipher, Encrypter}, session::verify_csrf, Lock, Laneshift, Session, Value};
 use serde_json::{json, Value as J};
-use std::{process::Command, time::Duration};
+use std::time::Duration;
 
 const SID: &str = "abcdefghij0123456789abcdefghij0123456789";
 
