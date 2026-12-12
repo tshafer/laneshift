@@ -104,7 +104,11 @@ body { font-feature-settings: 'cv11', 'ss01'; }
 .vp-doc a { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; background-size: 100% 1px; padding-bottom: 1px; transition: background-size .25s; }
 .vp-doc a:hover { background: linear-gradient(var(--signal-ink), var(--signal-ink)) 0 100% / 100% 2px no-repeat; }
 .vp-doc a.header-anchor { background: none; }
-.vp-doc :not(pre) > code { border: 1px solid color-mix(in srgb, var(--signal) 16%, transparent); border-radius: 2px; font-size: .86em; padding: 1px 5px; }
+/* prose: 17px / 1.7, dimmer lime chips for inline code, long inline code wraps instead of overflowing */
+.vp-doc p, .vp-doc li { font-size: 17px; line-height: 1.7; }
+.vp-doc li > p { margin: 8px 0; }
+.vp-doc :not(pre) > code { color: color-mix(in srgb, var(--signal-ink) 78%, var(--foreground)); background: color-mix(in srgb, var(--signal) 5%, transparent); border: 1px solid color-mix(in srgb, var(--signal) 11%, transparent); border-radius: 2px; font-size: .84em; padding: 1px 5px; overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+.vp-doc td, .vp-doc th { font-size: 15px; line-height: 1.6; }
 .vp-doc table { display: table; width: 100%; border: 1px solid var(--border); border-collapse: collapse; }
 .vp-doc th { font: 500 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted-foreground); background: var(--card); }
 .vp-doc tr { background: transparent; border-top: 1px solid var(--border); }

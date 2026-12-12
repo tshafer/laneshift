@@ -4,6 +4,30 @@
 // summary = laneshift:shadow:report (per-route count, status≠, body≠, p50/p95 via Report::pct).
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { randHex, sha256hex } from './kit/util'
+import { useLive } from './kit/live'
+import { sleep } from './kit/util'
+
+// live mode: real GETs to /api/v2/* (rust answers, the proxy replays to php and appends a line to shadow.jsonl); we read that very line back by request id.
+const { st, call } = useLive()
+const isLive = computed(() => st.value.mode === 'live')
+interface LiveRow { n: number; req: string; lane: string; status: number; ms: number; rid: string; line?: any; note?: string }
+const lrows = ref<LiveRow[]>([]), lview = ref<LiveRow | null>(null)
+async function lsend(method: string, path: string) {
+  const h = await call(path, { method })
+  if (!h) return
+  const rid = (h.headers['x-laneshift-request-id'] || '').split(',')[0].trim() // the proxy and the lane both set it: fetch joins duplicates with ", "
+  const row: LiveRow = { n: lrows.value.length + 1, req: `${method} ${path}`, lane: h.lane, status: h.status, ms: h.ms, rid }
+  lrows.value = [row, ...lrows.value].slice(0, 30)
+  if (!rid) return
+  for (let i = 0; i < 8 && !row.line; i++) {  // the proxy writes the shadow line after the replay finishes
+    await sleep(250)
+    const r = await call('/lane/php/widgets/shadow/report?request_id=' + rid)
+    row.line = r?.json?.lines?.[0]
+    lrows.value = [...lrows.value]
+  }
+  if (!row.line) { row.note = 'not shadowed (sampling / method)'; lrows.value = [...lrows.value] }
+}
+const lbad = (l: any) => l && (!l.status_match || !l.body_match)
 
 type Side = { lane: string; status: number; ms: number }
 type Row = { id: number; method: string; path: string; sampled: boolean; why: string; line?: any; pBody?: string; sBody?: string; open?: boolean }
@@ -77,7 +101,35 @@ const bad = (r: Row) => r.line && (!r.line.status_match || !r.line.body_match)
 </script>
 
 <template>
-  <WidgetFrame title="storage/laneshift/shadow.jsonl" :announce="ann" @reset="reset">
+  <WidgetFrame title="storage/laneshift/shadow.jsonl" :announce="ann" :live="st" @reset="isLive ? (lrows = [], lview = null) : reset()">
+    <template v-if="isLive">
+      <div class="wg-row">
+        <button class="wg-btn primary" type="button" @click="lsend('GET', '/api/v2/products')">GET /api/v2/products</button>
+        <button class="wg-btn" type="button" @click="lsend('GET', '/api/v2/products?tag=home')">GET …?tag=home</button>
+        <button class="wg-btn" type="button" @click="lsend('HEAD', '/api/v2/products')">HEAD</button>
+        <button class="wg-btn" type="button" @click="lsend('GET', '/lane/rust/ping')">GET /lane/rust/ping (not shadowed)</button>
+      </div>
+      <div class="wg-flow stack">
+        <LaneBox lane="proxy" title="proxy" sub="answers from the primary lane" on />
+        <PacketLine lane="rust" on :fire="lrows.length" />
+        <LaneBox lane="rust" title="rust" sub="primary, the client sees this" :on="lrows.length > 0" />
+        <PacketLine lane="php" :fire="lrows.filter((r) => r.line).length" dash label="replay" />
+        <LaneBox lane="php" title="php" sub="shadow, the client never sees it" :on="false" />
+      </div>
+      <p class="wg-hint" style="margin:0">Each row is a real request; the shadow side is read back from the proxy's own <code>shadow.jsonl</code> by <code>X-Laneshift-Request-Id</code>. Click a row for the raw line.</p>
+      <div class="wg-log" role="log" aria-label="Request stream" style="min-height:120px">
+        <p v-if="!lrows.length" class="wg-dim">no requests yet</p>
+        <button v-for="r in lrows" :key="r.n + r.rid" type="button" class="wg-btn ghost" style="display:flex;width:100%;gap:10px;text-align:left;border:0;border-bottom:1px dashed var(--border);min-height:24px;align-items:baseline" @click="lview = lview === r ? null : r">
+          <span class="wg-dim">#{{ r.n }}</span><LanePill :lane="r.lane as any" /><span>{{ r.req }}</span><span class="wg-dim">{{ r.status }}</span>
+          <span v-if="r.line" :class="lbad(r.line) ? 'wg-bad' : 'wg-ok'" style="margin-left:auto">{{ lbad(r.line) ? '≠ diff' : '✔ match' }} · {{ r.line.primary.lane }} {{ r.line.primary.ms }}ms vs {{ r.line.shadow.lane }} {{ r.line.shadow.ms }}ms</span>
+          <span v-else class="wg-dim" style="margin-left:auto">{{ r.note || 'waiting for the shadow line…' }}</span>
+        </button>
+      </div>
+      <CodeOut v-if="lview && lview.line" lang="json" :code="JSON.stringify(lview.line, null, 2)" />
+      <CodeOut lang="shell" code="curl -si localhost:8080/api/v2/products | grep -iE 'x-laneshift-(lane|request-id)'
+php artisan laneshift:shadow:report" />
+    </template>
+    <template v-else>
     <Presets v-model="pick" :items="presets" label="diverge" @pick="preset" />
     <div class="wg-row">
       <label class="wg-check"><input v-model="div.extra" type="checkbox" /> extra field</label>
@@ -111,5 +163,6 @@ const bad = (r: Row) => r.line && (!r.line.status_match || !r.line.body_match)
       <p class="wg-hint" style="grid-column:1/-1;margin:0">Bodies shown after normalization (JSON keys sorted), exactly what is compared. Latency delta {{ view.line.latency_delta_ms }}ms (primary − shadow).</p>
     </div>
     <CodeOut :tabs="[{ id: 'r', label: 'laneshift:shadow:report', code: report }, { id: 'j', label: 'shadow.jsonl', code: jsonl || '(no sampled requests yet)' }, { id: 'c', label: 'config', code: cfg }]" copy-label="copy" />
+    </template>
   </WidgetFrame>
 </template>

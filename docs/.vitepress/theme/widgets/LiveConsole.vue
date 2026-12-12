@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Feature 23: the proxy's live console. Numbers are SIMULATED from a small model (load, lane capacity, cache, canary, errors);
 // the snapshot shape follows §23's stats, one per second like /__laneshift/stream.
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { stackBase, useLive } from './kit/live'
 
 type L = 'php' | 'rust' | 'go'
 const LANES: L[] = ['php', 'rust', 'go']
@@ -16,6 +17,32 @@ const hist = reactive<Record<L, { rps: number[]; p95: number[] }>>({ php: { rps:
 const routeHits = reactive<Record<string, number>>({ '/search*': 0, '/export/*': 0, '/checkout/*': 0, '/api/v2/*': 0, '*': 0 })
 const snap = ref<any>(null)
 const ann = ref('')
+
+// live mode: the proxy's real /__laneshift/stream (SSE, one snapshot per second). The model below only runs when the stack is offline.
+const { st, call } = useLive()
+const isLive = computed(() => st.value.mode === 'live')
+let es: EventSource | undefined
+function ingest(d: any) {
+  state.uptime = Math.round(d.uptime || 0)
+  const lanes: Record<string, any> = {}
+  for (const l of LANES) {
+    const x = d.lanes?.[l] || { rps: 0, p50: 0, p95: 0, p99: 0, errors: 0, inflight: 0 }
+    lanes[l] = x; hist[l].rps.push(x.rps); hist[l].p95.push(x.p95)
+    if (hist[l].rps.length > H) { hist[l].rps.shift(); hist[l].p95.shift() }
+  }
+  snap.value = { uptime_s: state.uptime, lanes, routes: (d.routes || []).map((r: any) => ({ path: r.route + (r.methods ? ' ' + r.methods.join(',') : ''), lane: r.lane, hits: r.hits,
+    canary: r.canary ? (r.canary.rolled_back ? 'rolled_back' : `${r.canary.percent}% → ${r.canary.lane}`) : null, cache_hit_rate: r.cache_hit_rate ?? null, shadow_diff_rate: r.shadow_diff_rate ?? null })) }
+}
+watch(isLive, (v) => {
+  es?.close(); es = undefined
+  if (!v) return
+  for (const l of LANES) { hist[l].rps = []; hist[l].p95 = [] }
+  call('/__laneshift/stats').then((h) => h && ingest(h.json))
+  es = new EventSource(stackBase() + '/__laneshift/stream')
+  es.onmessage = (e) => { if (!paused.value) ingest(JSON.parse(e.data)) }
+}, { immediate: true })
+const TRAFFIC = ['/lane/php/ping', '/lane/go/ping', '/lane/rust/products', '/api/v2/products', '/search?q=lamp', '/lane/go/tagged', '/demo/canary-live/hit', '/lane/php/products']
+async function traffic(n = 40) { for (let i = 0; i < n; i++) await call(TRAFFIC[i % TRAFFIC.length] + (i < TRAFFIC.length ? '' : '')) }
 const jit = (x: number, p = 0.08) => x * (1 + (Math.random() * 2 - 1) * p)
 
 function tick() {
@@ -51,8 +78,8 @@ function tick() {
 }
 for (let i = 0; i < H; i++) tick()
 state.uptime = 0
-const timer = window.setInterval(() => { if (!paused.value) tick() }, 1000)
-onBeforeUnmount(() => clearInterval(timer))
+const timer = window.setInterval(() => { if (!paused.value && !isLive.value) tick() }, 1000)
+onBeforeUnmount(() => { clearInterval(timer); es?.close() })
 
 const spark = (v: number[], w = 120, h = 30) => {
   const max = Math.max(...v, 1), min = Math.min(...v), span = Math.max(max - min, max * 0.2, 1)
@@ -81,12 +108,17 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 </script>
 
 <template>
-  <WidgetFrame title="127.0.0.1:8080/__laneshift/console" :announce="ann" note="SIMULATED numbers from a small load model, not a real proxy" @reset="reset">
-    <Presets :items="presets" label="scenario" @pick="preset($event.id)" />
+  <WidgetFrame title="127.0.0.1:8080/__laneshift/console" :announce="ann" 
+    :live="st" :note="isLive ? 'snapshots streamed from the proxy\'s /__laneshift/stream' : 'SIMULATED numbers from a small load model, not a real proxy'" @reset="reset">
+    <Presets v-if="!isLive" :items="presets" label="scenario" @pick="preset($event.id)" />
+    <div v-else class="wg-row">
+      <button type="button" class="wg-btn primary" @click="traffic(40)">send 40 real requests</button>
+      <span class="wg-hint">through the proxy to php, rust and go; the cards below are the proxy's own measurements (rolling window), not a model</span>
+    </div>
     <div class="lc">
       <div class="lc-top">
         <span><b>{{ fmt(totalRps) }}</b> req/s</span><span class="wg-dim">uptime {{ hms(state.uptime) }}</span>
-        <span class="lc-stream" :class="{ off: paused }"><i />{{ paused ? 'paused' : 'simulated stream · 1/s' }}</span>
+        <span class="lc-stream" :class="{ off: paused }"><i />{{ paused ? 'paused' : isLive ? 'live SSE stream · 1/s' : 'simulated stream · 1/s' }}</span>
       </div>
       <div class="lc-lanes">
         <div v-for="l in LANES" :key="l" class="lc-card" :data-lane="l">
@@ -113,11 +145,11 @@ const fmt = (n: number) => n.toLocaleString('en-US')
         </table>
       </div>
     </div>
-    <div class="wg-row">
+    <div v-if="!isLive" class="wg-row">
       <label class="wg-label" for="lc-load">load</label><input id="lc-load" v-model.number="load" type="range" min="20" max="2000" step="20" class="wg-range" style="flex:1;min-width:100px" /><b>{{ load }} rps</b>
       <label class="wg-label" for="lc-can">canary</label><input id="lc-can" v-model.number="canaryPct" type="range" min="0" max="100" class="wg-range" style="width:100px" @input="state.canary = 'active'" /><b>{{ canaryPct }}%</b>
     </div>
-    <div class="wg-row">
+    <div v-if="!isLive" class="wg-row">
       <label class="wg-check"><input v-model="cacheOn" type="checkbox" /> cache /search*</label>
       <label class="wg-check"><input v-model="injectRust" type="checkbox" /> rust 5xx</label>
       <label class="wg-check"><input v-model="injectGo" type="checkbox" /> go 5xx</label>

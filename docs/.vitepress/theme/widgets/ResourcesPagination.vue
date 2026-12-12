@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Feature 27. Laravel 11/12 paginator JSON: LengthAware (with UrlWindow links), simple, cursor; as Resource::collection or raw.
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useLive } from './kit/live'
 import { lengthAware, simple, cursor } from './lib/paginate.ts'
 
 type Mode = 'length' | 'simple' | 'cursor'
@@ -19,7 +20,7 @@ function pick(p: { id: string }) {
   const m: Record<string, [number, number, number]> = { mid: [3, 15, 240], deep: [50, 15, 1500], small: [2, 15, 40], empty: [1, 15, 0], last: [16, 15, 232] }
   ;[s.page, s.perPage, s.total] = m[p.id]; cur.value = null
 }
-function reset() { Object.assign(s, init()); mode.value = 'length'; cur.value = null; preset.value = ''; tab.value = 'json' }
+function reset() { livePage.value = 1; livePer.value = 5; Object.assign(s, init()); mode.value = 'length'; cur.value = null; preset.value = ''; tab.value = 'json' }
 const num = (v: unknown, d: number, lo = 0) => Math.max(lo, Math.floor(Number(v)) || d)
 const per = computed(() => num(s.perPage, 15, 1)), total = computed(() => num(s.total, 0)), lastPage = computed(() => Math.max(Math.ceil(total.value / per.value), 1))
 const page = computed(() => Math.min(num(s.page, 1, 1), lastPage.value))
@@ -28,7 +29,28 @@ const row = (id: number) => ({ id, name: `User ${id}` })
 const ids = computed(() => Array.from({ length: total.value }, (_, i) => i + 1))
 const offset = computed(() => (page.value - 1) * per.value)
 const items = computed(() => ids.value.slice(offset.value, offset.value + per.value).map(row))
+// live mode: fetch the real paginator JSON from the chosen lane (php /lane/php/products/page, rust /lane/rust/products/page, go /lane/go/resources)
+const { st, call } = useLive()
+const liveOn = computed(() => st.value.mode === 'live')
+type L = 'php' | 'rust' | 'go'
+const lane = ref<L>('rust')
+const livePer = ref(5)
+const livePage = ref(1)
+const liveData = ref<any>(null)
+const liveRes = ref<{ status: number; lane: string; ms: number; url: string } | null>(null)
+async function fetchLive() {
+  if (!liveOn.value) return
+  const kind = mode.value === 'length' ? 'length' : mode.value
+  const path = lane.value === 'go' ? '/lane/go/resources' : `/lane/${lane.value}/products/page`
+  const q = new URLSearchParams({ kind, per_page: String(livePer.value) })
+  if (mode.value === 'cursor') { if (cur.value) q.set('cursor', cur.value) } else q.set('page', String(livePage.value))
+  const h = await call(`${path}?${q}`)
+  if (h?.json) { liveData.value = h.json; liveRes.value = { status: h.status, lane: h.lane, ms: h.ms, url: h.url } }
+}
+watch([lane, mode, livePer, livePage, cur, liveOn], () => { if (liveOn.value) fetchLive() }, { immediate: true })
+const showLive = computed(() => liveOn.value && !!liveData.value)
 const result = computed<any>(() => {
+  if (showLive.value) return liveData.value
   const o = { path: s.path, query: query.value, perPage: per.value, page: page.value }
   if (mode.value === 'length') return lengthAware(items.value, { ...o, total: total.value }, s.wrap)
   if (mode.value === 'simple') return simple(items.value, { ...o, hasMore: total.value > page.value * per.value }, s.wrap)
@@ -38,7 +60,7 @@ const result = computed<any>(() => {
 const meta = computed(() => (result.value.meta ?? result.value))
 const links = computed<any[]>(() => meta.value.links ?? [])
 const dec = (l: string) => l.replace('&laquo;', '«').replace('&raquo;', '»')
-function go(url: string | null) { if (!url) return; const m = /[?&]page=(\d+)/.exec(url); if (m) s.page = +m[1] }
+function go(url: string | null) { if (!url) return; const m = /[?&]page=(\d+)/.exec(url); if (m) { s.page = +m[1]; livePage.value = +m[1] } }
 function curGo(c: string | null) { if (c) cur.value = c }
 function setMode(m: string) { mode.value = m as Mode; cur.value = null }
 const next = computed(() => (result.value.links ? result.value.links.next : result.value.next_page_url))
@@ -57,14 +79,19 @@ const snippets = computed(() => {
     { id: 'php', label: 'PHP', lane: 'php', code: `// the shape both lanes reproduce\nreturn UserResource::collection(\n    User::query()->orderBy('name')->${phpFn}(${per.value})\n);${s.wrap ? '' : '\n// raw paginator JSON (no data/links/meta wrapper): return the paginator itself'}` },
   ]
 })
-const ann = computed(() => mode.value === 'cursor' ? `cursor page, ${result.value.data.length} items` : `page ${page.value} of ${lastPage.value}, ${items.value.length} items`)
+const ann = computed(() => showLive.value ? `live ${lane.value} page, ${result.value.data.length} items` : mode.value === 'cursor' ? `cursor page, ${result.value.data.length} items` : `page ${page.value} of ${lastPage.value}, ${items.value.length} items`)
 </script>
 
 <template>
-  <WidgetFrame title="GET /api/users → paginator JSON" :announce="ann" @reset="reset">
+  <WidgetFrame title="GET /api/users → paginator JSON" :announce="ann" :live="st" @reset="reset">
     <Presets :model-value="mode" :items="modes" label="method" @pick="setMode($event.id)" />
-    <Presets v-model="preset" :items="presets" label="try" @pick="pick" />
-    <div class="wg-row">
+    <div v-if="liveOn" class="wg-row">
+      <label class="wg-check"><span class="wg-label">answered by</span><select v-model="lane" class="wg-select" aria-label="lane" @change="livePage = 1; cur = null"><option>php</option><option>rust</option><option>go</option></select></label>
+      <label class="wg-check"><span class="wg-label">per_page</span><input v-model.number="livePer" type="number" min="1" max="50" class="wg-input" style="width:72px" @change="livePage = 1; cur = null" /></label>
+      <span v-if="liveRes" class="wg-dim"><code>GET {{ liveRes.url }}</code> → <b :class="liveRes.status === 200 ? 'wg-ok' : 'wg-bad'">{{ liveRes.status }}</b> <LanePill :lane="(liveRes.lane as any)" /> {{ liveRes.ms }}ms · real rows from the products table</span>
+    </div>
+    <Presets v-if="!liveOn" v-model="preset" :items="presets" label="try" @pick="pick" />
+    <div v-if="!liveOn" class="wg-row">
       <template v-if="mode !== 'cursor'"><label class="wg-label" for="rp-page">page</label><input id="rp-page" v-model="s.page" class="wg-input" style="width:72px" inputmode="numeric" /></template>
       <label class="wg-label" for="rp-per">per_page</label><input id="rp-per" v-model="s.perPage" class="wg-input" style="width:72px" inputmode="numeric" />
       <label class="wg-label" for="rp-total">{{ mode === 'cursor' ? 'rows' : 'total' }}</label><input id="rp-total" v-model="s.total" class="wg-input" style="width:84px" inputmode="numeric" />
@@ -79,7 +106,7 @@ const ann = computed(() => mode.value === 'cursor' ? `cursor page, ${result.valu
       </template>
       <template v-else-if="mode === 'simple'">
         <button type="button" class="wg-btn sm" :disabled="!prev" @click="go(prev)">« Previous</button>
-        <span class="wg-dim">page {{ page }}</span>
+        <span class="wg-dim">page {{ showLive ? livePage : page }}</span>
         <button type="button" class="wg-btn sm" :disabled="!next" @click="go(next)">Next »</button>
       </template>
       <template v-else>
