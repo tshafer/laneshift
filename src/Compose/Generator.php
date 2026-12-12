@@ -98,7 +98,7 @@ D;
 
     private static function proxy(bool $local): string
     {
-        $get = $local ? "COPY proxy .\nRUN CGO_ENABLED=0 go build -o /out/laneshift-proxy ." : 'RUN CGO_ENABLED=0 GOBIN=/out go install github.com/tshafer/laneshift/proxy@latest && mv /out/proxy /out/laneshift-proxy';
+        $get = $local ? "COPY proxy .\nRUN CGO_ENABLED=0 go build -o /out/laneshift-proxy ." : 'RUN CGO_ENABLED=0 GOBIN=/out go install github.com/dply-io/laneshift/proxy@latest && mv /out/proxy /out/laneshift-proxy';
 
         return <<<D
 FROM golang:1 AS build

@@ -8,17 +8,18 @@ A **lane** is an HTTP server bound to `127.0.0.1:<port>`. There are three:
 |---|---|
 | `php` | Default. Your Laravel app. Receives every request no route claims. |
 | `rust` | A Rust service built on the `laneshift` crate. |
-| `go` | A Go service built on `github.com/tshafer/laneshift/go`. |
+| `go` | A Go service built on `github.com/dply-io/laneshift/go`. |
 
 The proxy forwards the original request unchanged, plus these headers:
 
 | Header | Meaning |
 |---|---|
 | `X-Laneshift-Lane` | Lane that received the request. |
-| `X-Laneshift-Request-Id` | Id shared by the primary and shadow request. |
+| `X-Laneshift-Request-Id` | Id shared by the primary and shadow request. Lanes echo it on the response. |
+| `traceparent`, `tracestate` | W3C trace context. The lane continues the trace as a child span ([Tracing](/features/tracing)). |
 | `X-Forwarded-*` | Standard forwarding headers (host, proto, for). |
 
-Every lane must answer `GET /__laneshift/health` with `{"ok":true,"lane":"<name>"}`.
+Every lane must answer `GET /__laneshift/health` with `{"ok":true,"lane":"<name>"}`. Lanes that honour maintenance mode add `"maintenance": true|false`.
 
 ## Route map
 
@@ -33,9 +34,11 @@ The PHP side validates it with `Laneshift\RouteMap`; the proxy and lanes read th
         ┌──────────────────────────────────────────────────┐
         │                  laneshift-proxy                 │
  req ──►│ 1. match path/method against route map           │
-        │ 2. add X-Laneshift-* headers                     │
-        │ 3. forward to lane, stream response back         │
-        │ 4. (shadow routes) replay GET to PHP, diff, log  │
+        │ 2. optional edge rate limit (shared counter)     │
+        │ 3. add X-Laneshift-* headers and traceparent     │
+        │ 4. forward to lane; stream SSE, tunnel WebSocket │
+        │ 5. (shadow routes) replay GET to PHP, diff, log  │
+        │ 6. one JSON access-log line                      │
         └───────┬───────────────┬──────────────┬───────────┘
                 ▼               ▼              ▼
              Rust lane       Go lane       Laravel (PHP)
@@ -56,3 +59,22 @@ config/laneshift.php ──laneshift:export-config──► storage/laneshift/co
 ```
 
 The proxy hot-reloads the JSON when it changes (or on `SIGHUP`) and keeps the previous config if the new one is invalid.
+
+## What lanes share with Laravel
+
+Every item is a **format** that both sides read and write; there is no laneshift service in the middle.
+
+| Shared thing | Where it lives | Page |
+|---|---|---|
+| Session, user id, CSRF token | Redis or the `sessions` table, encrypted cookie | [Sessions](/features/sessions) |
+| Cache, locks | Redis keys `<prefix><key>` | [Cache and locks](/features/cache) |
+| Jobs | Redis lists `queues:<name>` | [Queue bridge](/features/queue) |
+| API tokens | `personal_access_tokens` table | [Sanctum](/features/sanctum) |
+| Rate-limit counters | Redis `<prefix><key>` and `<key>:timer` | [Rate limiting](/features/rate-limit) |
+| Request id and trace | `X-Laneshift-Request-Id`, `traceparent` | [Tracing](/features/tracing) |
+| Maintenance state | `storage/framework/down` or the cache | [Flags and maintenance](/features/flags-maintenance) |
+| Feature flags | Redis `<prefix>laneshift:feature:<name>` | [Flags and maintenance](/features/flags-maintenance) |
+
+## Lane lifecycle
+
+[`make:lane`](/features/make-lane) scaffolds one, [`suggest`](/features/make-lane#laneshift-suggest) tells you what to move, [shadow requests](/features/shadow) prove it matches, [`laneshift:dev`](/reference/commands#laneshift-dev) or [`compose`](/features/compose) runs the stack, and the [benchmarks](/features/bench) show what you gained.

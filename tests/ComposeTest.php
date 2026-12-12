@@ -26,7 +26,7 @@ it('generates compose and Dockerfiles for the lanes that exist', function () {
         ->and($y['services']['proxy']['command'])->toContain('/laravel/storage/laneshift/config.json')
         ->and($y['services']['proxy']['ports'])->toBe(['8080:8080']);
     expect(file_get_contents(base_path('docker/rust.Dockerfile')))->toContain('COPY lanes/reports .', '/out/bin/reports')
-        ->and(file_get_contents(base_path('docker/proxy.Dockerfile')))->toContain('go install github.com/tshafer/laneshift/proxy@latest')
+        ->and(file_get_contents(base_path('docker/proxy.Dockerfile')))->toContain('go install github.com/dply-io/laneshift/proxy@latest')
         ->and(file_get_contents(base_path('docker/php.Dockerfile')))->toContain('install-php-extensions redis')
         ->and(file_exists(base_path('docker/go.Dockerfile')))->toBeFalse();
 

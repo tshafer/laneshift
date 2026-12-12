@@ -1,3 +1,3 @@
-module github.com/tshafer/laneshift/proxy
+module github.com/dply-io/laneshift/proxy
 
 go 1.22

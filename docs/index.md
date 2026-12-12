@@ -28,8 +28,14 @@ that routes by a single config file.
 |---|---|
 | **Route map** | One PHP config decides which path goes to which lane. |
 | **Shared state** | Sessions, auth, CSRF, cache, locks and queues interoperate with Laravel. |
-| **Generators** | Scaffold lanes, import Eloquent models as Rust/Go structs, emit proxy config. |
+| **API tokens** | Sanctum bearer tokens work in lanes and are mintable from Go. |
+| **Rate limiting** | One Redis counter shared by PHP, lanes and the proxy. |
+| **Tracing** | Request id, W3C `traceparent`, JSON logs and optional OTLP export. |
+| **Streaming** | SSE flushed per write; WebSocket tunnelled by the proxy. |
+| **Flags and maintenance** | `php artisan down` and shared feature flags honoured by every lane. |
+| **Generators** | `make:lane`, `suggest`, `compose`, model import, proxy config. |
 | **Shadow requests** | Replay traffic against PHP and diff the results before you cut over. |
+| **Benchmarks** | Reproducible numbers, rendered from the file the tool wrote. |
 | **Doctor** | One command that tells you what is misconfigured. |
 
 ## Pieces
@@ -38,7 +44,7 @@ that routes by a single config file.
 |---|---|---|
 | Laravel package (`laneshift:*` commands, `RouteMap`) | `src/` | PHP |
 | Rust helper crate `laneshift` | `crates/laneshift/` | Rust |
-| Go helper module `github.com/tshafer/laneshift/go` | `go/` | Go |
+| Go helper module `github.com/dply-io/laneshift/go` | `go/` | Go |
 | `laneshift-proxy` | `proxy/` | Go |
 
 Start with the [Quick start](/quick-start), then read [Concepts](/concepts).

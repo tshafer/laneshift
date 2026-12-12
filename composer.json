@@ -1,5 +1,5 @@
 {
-    "name": "tomshafer/laneshift",
+    "name": "dply-io/laneshift",
     "description": "Serve selected Laravel routes from Rust or Go behind one domain.",
     "type": "library",
     "license": "MIT",

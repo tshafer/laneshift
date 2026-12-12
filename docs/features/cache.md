@@ -12,21 +12,42 @@ Cache::put('report:42', $data, 600);
 Cache::lock('export:42', 30)->get(function () { /* ... */ });
 ```
 ```rust [Rust]
-let cache = laneshift::Cache::connect(&redis_url, "laravel_cache:").await?;
-cache.put("report:42", &data, Duration::from_secs(600)).await?;
-let v = cache.remember("report:42", ttl, || async { compute() }).await?;
+use laneshift::{Laneshift, Lock, Value};
+use std::time::Duration;
 
-if let Some(guard) = laneshift::Lock::acquire(&cache, "export:42", Duration::from_secs(30)).await? {
-    // work; lock is released when `guard` is dropped/released
+async fn demo(ls: &Laneshift) -> laneshift::Result<()> {
+    let cache = ls.cache()?;   // prefix = redis.prefix + cache.prefix from the config
+    cache.put("report:42", &Value::str("payload"), Duration::from_secs(600)).await?;
+    let v = cache.remember("report:42", Duration::from_secs(600), || async { Value::str("computed") }).await?;
+
+    if let Some(guard) = Lock::acquire(&cache, "export:42", Duration::from_secs(30)).await? {
+        // work; release compares the owner token so it never frees someone else's lock
+        guard.release().await?;
+    }
+    let _ = v;
+    Ok(())
 }
 ```
 ```go [Go]
-cache := laneshift.NewCache(rdb, "laravel_cache:")
-cache.Put(ctx, "report:42", data, 10*time.Minute)
-v, err := cache.Remember(ctx, "report:42", ttl, compute)
+import (
+	"context"
+	"time"
 
-if guard, ok := laneshift.AcquireLock(ctx, cache, "export:42", 30*time.Second); ok {
-    defer guard.Release(ctx)
+	laneshift "github.com/dply-io/laneshift/go"
+)
+
+func demo(ctx context.Context, cache *laneshift.Cache) error {
+	// cache := laneshift.NewCacheFromConfig(rdb, cfg)   // prefix from cache.prefix or CACHE_PREFIX
+	if err := cache.Put(ctx, "report:42", "payload", 10*time.Minute); err != nil {
+		return err
+	}
+	if _, err := cache.Remember(ctx, "report:42", 10*time.Minute, func() (any, error) { return "computed", nil }); err != nil {
+		return err
+	}
+	_, err := cache.WithLock(ctx, "export:42", 30*time.Second, func() error {
+		return nil // work; the lock is released afterwards, only by its owner
+	})
+	return err
 }
 ```
 :::

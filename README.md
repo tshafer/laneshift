@@ -45,7 +45,7 @@ client ──► proxy (Caddy/Nginx) ─┬─ /search   ──► Rust service
 
 ## Plan (v0)
 
-1. `composer require tomshafer/laneshift` — Laravel package.
+1. `composer require dply-io/laneshift` — Laravel package.
 2. `php artisan laneshift:install` — writes `config/laneshift.php` (route → lane map) and scaffolds `lanes/rust` and `lanes/go`.
 3. `php artisan laneshift:proxy` — generates the Caddy/Nginx rules from the route map.
 4. Shared state the lanes read: sessions, auth, CSRF, cache, queues (Redis/Postgres), via small crates/modules in `crates/` and `go/`.

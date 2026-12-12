@@ -10,38 +10,49 @@ It produces:
 
 ```
 config/laneshift.php
-lanes/rust/   Cargo.toml, src/main.rs      (axum-style server, health endpoint, one example route)
-lanes/go/     go.mod, main.go              (net/http server, health endpoint, one example route)
-storage/laneshift/config.json
+lanes/rust/   Cargo.toml, src/main.rs      (std-only hello-world server on $PORT, default 7001)
+lanes/go/     go.mod, main.go              (net/http hello-world server on $PORT, default 7002)
+storage/laneshift/                         (empty; run laneshift:export-config to fill it)
 ```
 
-Each scaffold already serves `/__laneshift/health` and loads the exported route map.
+These are deliberately dependency-free. Add a route, then move to the helper libraries when the handler needs shared state. To start a lane that already has a health route, maintenance mode, a feature flag and your models, use [`laneshift:make:lane`](/features/make-lane) instead.
+
+## Next step: share the user's session
+
+Once a handler needs the Laravel session, depend on the `laneshift` crate (with `axum`) or the Go module.
 
 ::: code-group
 ```rust [Rust lane]
-// lanes/rust/src/main.rs
-use laneshift::{Session, verify_csrf};
+use axum::{extract::State, http::HeaderMap, Json};
+use laneshift::{Laneshift, Session};
+use serde_json::json;
 
 // handler: read the Laravel session, respond as JSON
-async fn whoami(req: Request) -> Response {
-    let session = Session::load(&req).await?;
-    Json(json!({ "user_id": session.user_id }))
+async fn whoami(State(ls): State<Laneshift>, headers: HeaderMap) -> Json<serde_json::Value> {
+    let user_id = Session::load(&ls, &headers).await.ok().and_then(|s| s.user_id);
+    Json(json!({ "user_id": user_id }))
 }
 ```
 ```go [Go lane]
-// lanes/go/main.go
+import (
+	"encoding/json"
+	"net/http"
+
+	laneshift "github.com/dply-io/laneshift/go"
+)
+
+// once, in main: sessions, _ := laneshift.NewSessionManager(cfg, rdb, nil); handler := sessions.Middleware(mux)
 func whoami(w http.ResponseWriter, r *http.Request) {
-    s, err := laneshift.LoadSession(r)
-    if err != nil { http.Error(w, "unauthorized", 401); return }
-    json.NewEncoder(w).Encode(map[string]any{"user_id": s.UserID})
+	s := laneshift.FromContext(r.Context())
+	if s == nil || !s.Authenticated() {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"user_id": s.UserID})
 }
 ```
 ```php [PHP side]
 // nothing to write: PHP keeps serving unclaimed routes.
 // Declare the route in config/laneshift.php, then re-export.
 ```
-:::
-
-::: tip
-Exact generated file names follow the build you installed; check `lanes/` after install.
 :::

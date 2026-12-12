@@ -18,4 +18,6 @@
 - Only `GET`/`HEAD` are shadowed.
 - Glob `*` crosses `/`: `/api*` also matches `/apiary`. Use `/api/*`.
 - The proxy sets `X-Forwarded-*`; configure Laravel's trusted proxies so URL generation uses the public host.
-- Middleware does not run for lane routes. Auth, throttling and logging you rely on must be reimplemented in the lane.
+- Middleware does not run for lane routes. Auth, throttling and logging you rely on must be reimplemented in the lane. laneshift ships [Sanctum tokens](/features/sanctum), [rate limiting](/features/rate-limit), [tracing](/features/tracing) and [maintenance mode](/features/flags-maintenance) for exactly that; anything else (policies, custom middleware) is yours.
+- Redis keys are `<connection prefix><cache prefix><key>`. Rust adds both; Go and the proxy use the single prefix you give them, so include the connection prefix (`database.redis.options.prefix`) or set it empty in Laravel.
+- Sanctum expiry is compared in UTC. Keep `app.timezone` at UTC, or configure the lane.
