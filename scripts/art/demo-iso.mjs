@@ -29,6 +29,7 @@ const EXTRA = {
   trace: '<path d="M4 6h8M7 12h10M11 18h9"/>',
   pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>',
   scaffold: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M12 8v8M8 12h8"/>',
+  heart: '<path d="M12 20S4 15 4 9.5A4 4 0 0112 7a4 4 0 018 2.5C20 15 12 20 12 20z"/>',
   flag: '<path d="M6 21V4M6 5h11l-2 4 2 4H6"/>',
   stack: '<rect x="8" y="3.5" width="8" height="7" rx="1"/><rect x="3" y="13.5" width="8" height="7" rx="1"/><rect x="13" y="13.5" width="8" height="7" rx="1"/><path d="M12 10.5v3"/>',
 }
@@ -39,6 +40,8 @@ const FEATURES = [
   { key: 'f-trace', lanes: ['rust', 'go'], glyph: 'trace' }, { key: 'f-sse', lanes: ['go', 'rust'], glyph: 'pulse' },
   { key: 'f-scaffold', lanes: ['rust', 'go', 'php'], glyph: 'scaffold' }, { key: 'f-flags', lanes: ['php', 'rust'], glyph: 'flag' },
   { key: 'f-compose', lanes: ['go', 'php', 'rust'], glyph: 'stack' },
+  { key: 'f-proxy', lanes: ['go', 'rust', 'php'], glyph: 'proxy' }, { key: 'f-health', lanes: ['go', 'php'], glyph: 'heart' },
+  { key: 'f-suggest', lanes: ['rust', 'php'], glyph: 'suggest' },
 ]
 const S = 17, OX = 32, OY = 16, fx = n => +n.toFixed(1)
 const GL = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }

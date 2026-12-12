@@ -1,5 +1,5 @@
 /* Docs: the shared header replaces VitePress's navbar. It is fixed, so VPContent's padding-top (= --vp-nav-height) keeps working. */
 .VPNav{display:none}
-:root{--vp-nav-height:52px}
+:root{--vp-nav-height:var(--lsh-h,52px)}
 .Layout .lsh{position:fixed;inset:0 0 auto 0}
-@media(max-width:959px){.Layout{padding-top:52px}.VPLocalNav{top:52px}}
+@media(max-width:959px){.Layout{padding-top:var(--lsh-h,52px)}.VPLocalNav{top:var(--lsh-h,52px)}}

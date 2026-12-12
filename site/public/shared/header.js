@@ -19,6 +19,6 @@
   // static pages (docs, site) ship the guest account links; PHP knows who is logged in
   const acct = document.querySelector('#lsh .lsh-acct')
   if (acct?.querySelector('[data-static]')) fetch('/shared/account').then(r => { if (!r.ok) throw 0; return r.text() }).then(h => (acct.innerHTML = h)).catch(() => {})
-  // the DEMO mega-menu + breadcrumb (demo-menu.js); without it the Demo link goes to the hub
+  // the Features and DEMO mega-menus + breadcrumb (demo-menu.js); without it both stay plain links
   if (nav.querySelector('a[data-s="demo"]')) { const s = document.createElement('script'); s.src = new URL('demo-menu.js', document.currentScript?.src || location.origin + '/shared/header.js').href; document.head.append(s) }
 })()
