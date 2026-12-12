@@ -1,6 +1,31 @@
 import { defineConfig } from 'vitepress'
+import fs from 'node:fs'
+import path from 'node:path'
+
+// AI-readable docs: every page's markdown source is published next to its HTML (/docs/features/cache.md), plus /docs/llms.txt (an index)
+// and /docs/llms-full.txt (every page in one file), the llms.txt convention.
+function publishMarkdown({ srcDir, outDir }) {
+  const pages = []
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    if (e.name.startsWith('.') || e.name === 'node_modules' || e.name === 'public') return
+    const f = path.join(d, e.name)
+    if (e.isDirectory()) return walk(f)
+    if (!e.name.endsWith('.md')) return
+    const rel = path.relative(srcDir, f), text = fs.readFileSync(f, 'utf8')
+    const title = (text.match(/^#\s+(.+)$/m)?.[1] ?? rel).replace(/[`*_]/g, '')
+    const first = text.replace(/^---[\s\S]*?---\n/, '').split('\n').find((l) => l.trim() && !l.startsWith('#') && !l.startsWith('<') && !l.startsWith(':::') && !l.startsWith('```')) ?? ''
+    pages.push({ rel, title, desc: first.replace(/[`*_]/g, '').slice(0, 160), text })
+    fs.mkdirSync(path.dirname(path.join(outDir, rel)), { recursive: true }); fs.writeFileSync(path.join(outDir, rel), text)
+  })
+  walk(srcDir)
+  pages.sort((a, b) => (a.rel === 'index.md' ? -1 : b.rel === 'index.md' ? 1 : a.rel.localeCompare(b.rel)))
+  const url = (rel) => `/docs/${rel}`
+  fs.writeFileSync(path.join(outDir, 'llms.txt'), `# laneshift\n\n> Serve selected Laravel routes from Rust or Go behind one domain; the proxy shares sessions, auth, CSRF, cache, locks and queues with PHP.\n\nEvery page below is plain markdown. All pages in one file: /docs/llms-full.txt\n\n## Docs\n\n` + pages.map((p) => `- [${p.title}](${url(p.rel)})${p.desc ? ': ' + p.desc : ''}`).join('\n') + '\n')
+  fs.writeFileSync(path.join(outDir, 'llms-full.txt'), pages.map((p) => `<!-- ${url(p.rel)} -->\n${p.text.trim()}\n`).join('\n---\n\n'))
+}
 
 export default defineConfig({
+  buildEnd: publishMarkdown,
   title: 'laneshift',
   description: 'Serve selected Laravel routes from Rust or Go, behind one domain.',
   base: '/docs/',

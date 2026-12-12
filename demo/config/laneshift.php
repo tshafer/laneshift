@@ -70,8 +70,8 @@ return [
     // Livewire's own routes and full-page components are pinned automatically by laneshift:export-config.
     'pins' => ['/demo/livewire'],
 
-    // Live console (feature 23): loopback only, no token.
-    'console' => ['token' => null],
+    // Live console (feature 23): a demo token, since behind a TLS terminator (Paddock) every visitor carries forwarding headers and loopback alone is refused.
+    'console' => ['token' => env('DEMO_CONSOLE_TOKEN', 'demo')],
 
     // laneshift:suggest: don't suggest the demo's own showcase pages and lane endpoints.
     'suggest' => ['ignore' => ['#^(demo|lane|docs|login|logout)(/|$)#']],
