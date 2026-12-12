@@ -19,7 +19,7 @@ const form = useForm({ name: props.old?.name ?? '', qty: props.old?.qty ?? 1 });
 const roundTrip = ref(null);
 const reloads = ref(0);
 const lanes = [
-    ['php', '/demo/inertia'],
+    ['php', '/lane/php/inertia'],
     ['rust', '/lane/rust/inertia'],
     ['go', '/lane/go/inertia'],
 ];

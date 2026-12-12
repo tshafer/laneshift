@@ -1,6 +1,7 @@
 <?php
 
 // Fallback lane tooling for the demo (ARCHITECTURE §29).
+use App\Http\Controllers\ContractsDemoController;
 use App\Models\User;
 use App\Support\ServeMatrix;
 use Illuminate\Contracts\Http\Kernel;
@@ -53,6 +54,17 @@ Artisan::command('demo:export-pages', function () {
         }
     }
     Auth::guard('web')->forgetUser();
+    // /demo/contracts/data is source files cut into excerpts: the lanes serve PHP's own answer, captured here.
+    foreach (ContractsDemoController::OPS as $op => $_) {
+        $resp = $kernel->handle($req = Request::create('/demo/contracts/data?op='.$op, 'GET'));
+        if ($resp->getStatusCode() !== 200) {
+            $this->error("contracts data $op: HTTP {$resp->getStatusCode()}");
+
+            return 1;
+        }
+        file_put_contents("$dir/contracts.$op.json", $resp->getContent());
+        $kernel->terminate($req, $resp);
+    }
     $root = dirname(base_path());
     $site = "$root/site/dist";
     $manifest['static'] = [
@@ -62,6 +74,7 @@ Artisan::command('demo:export-pages', function () {
         ['exact' => '/favicon.svg', 'file' => "$site/favicon.svg"],
         ['exact' => '/favicon.ico', 'file' => public_path('favicon.ico')],
         ['exact' => '/robots.txt', 'file' => public_path('robots.txt')],
+        ['prefix' => '/build/', 'dir' => public_path('build')],
         ['prefix' => '/assets/', 'dir' => "$site/assets"],
         ['prefix' => '/shared/', 'dir' => "$site/shared"],
         ['prefix' => '/art/', 'dir' => "$site/art"],

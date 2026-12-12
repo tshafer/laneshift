@@ -143,6 +143,15 @@ fn file_response(f: &Path, path: &str, req: &HeaderMap) -> Response {
     }
 }
 
+/// The JSON PHP produced for this op at export time (demo:export-pages). Whitelisted op names only.
+fn contracts_data(query: &str) -> Response {
+    let op = query.split('&').find_map(|p| p.strip_prefix("op=")).map(percent_decode);
+    match op.as_deref().filter(|o| !o.is_empty()).unwrap_or("billing.invoice.find") {
+        op @ ("billing.invoice.find" | "billing.invoice.list" | "billing.invoice.create") => file_response(&dir().join(format!("contracts.{op}.json"))),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 /// Router fallback: every GET/HEAD no other route claims.
 pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers: HeaderMap) -> Response {
     if method != Method::GET && method != Method::HEAD {
@@ -152,6 +161,9 @@ pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers:
         return (StatusCode::SERVICE_UNAVAILABLE, "fallback lane has no exported pages: run php artisan demo:export-pages").into_response();
     };
     let path = uri.path();
+    if path == "/demo/contracts/data" {
+        return contracts_data(uri.query().unwrap_or(""));
+    }
     if let Some(set) = m.pages.get(path) {
         let sess = Session::load(&s.ls, &headers).await.ok().filter(|x| x.exists);
         let booted = uri.query().map_or(false, |q| q.split('&').any(|p| p == "booted=1"));

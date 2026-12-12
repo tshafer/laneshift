@@ -29,9 +29,10 @@ class ServeMatrix
         '/demo/validation-rust' => ['view demo.validation-rust', 'static shell, JS calls /lane/rust/*'],
         '/demo/resources-rust' => ['view demo.resources-rust', 'static shell, JS calls /lane/rust/*'],
         '/demo/sanctum' => ['view demo.sanctum', 'static shell, JS calls /lane/*/tokens'],
-        '/demo/contracts' => ['ContractsDemoController@index', 'static shell; data and the matrix are PHP-pinned (/demo/contracts/*)'],
         '/demo/rust-broadcast' => ['MediaController@broadcast', 'static shell (user id substituted)'],
         '/demo/console' => ['Round3Controller@console', 'static shell'],
+        '/demo/contracts' => ['ContractsDemoController@index', 'static shell; lanes serve /demo/contracts/data from PHP output captured at export time'],
+        '/demo/livewire' => ['routes/livewire.php', 'static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update'],
     ];
 
     public const STATIC = [
@@ -56,6 +57,10 @@ class ServeMatrix
         ['/demo/ops*', 'any', 'needs artisan: `down`/`up`, `laneshift:suggest`, `laneshift:compose`'],
         ['/demo/routes', 'GET', 'needs artisan: `laneshift:proxy` snippets, health fan-out'],
         ['/demo/shadow/data', 'GET', 'needs artisan: `laneshift:shadow:report`'],
+        ['/demo/contracts/matrix', 'POST', 'needs artisan: the PHP contract tester (`laneshift:contracts:test`) drives all three lanes'],
+        ['/demo/contracts/break', 'POST', 'needs artisan: the PHP differ (`laneshift:contracts:diff`)'],
+        ['/demo/inertia/start', 'GET', 'creates the Laravel session a lane cannot mint, then redirects back'],
+        ['/demo/livewire/counter', 'GET', 'Livewire renders the component and signs its state for this origin'],
         ['/demo/events', 'GET', 'Eloquent LaneEvent list (JSON)'],
         ['/demo/edge/*', 'any', 'access-log reader and PHP RateLimiter'],
         ['/demo/canary*', 'any', 'Laneshift\Canary (PHP package) and live Redis state'],
@@ -67,10 +72,8 @@ class ServeMatrix
         ['/demo/validation', 'GET', 'a redirect to /demo/validation-rust; same'],
         ['/demo/resources', 'GET', 'a redirect to /demo/resources-rust; same'],
         ['/demo/storage', 'GET', 'a redirect to /demo/rust-storage; same'],
-        ['/demo/inertia*', 'any', 'rendered by the Inertia PHP adapter; the lanes serve their own at /lane/rust/inertia and /lane/go/inertia'],
         ['/demo/rust-storage*', 'GET', 'lists and serves files through Laravel Storage'],
         ['/demo/r3/*', 'any', 'the PHP side of the signed, crypt and validation comparisons'],
-        ['/demo/contracts/*', 'any', 'runs the PHP contract package and its test matrix'],
         ['/storage/*', 'GET', 'Laravel public disk'],
         ['/_inertia/*', 'GET', 'Inertia devtools, part of the PHP adapter'],
         ['/login', 'any', 'validation, flash and auth guard'],
@@ -107,6 +110,7 @@ class ServeMatrix
         foreach (self::STATIC as $path => $src) {
             $o .= "| `$path` |$yes $src |\n";
         }
+        $o .= "\n## Lane-rendered pages (each lane builds them itself)\n\n`/demo/inertia`: Rust and Go serve it as the fallback lane with their own Inertia handlers; its buttons then call `/lane/{rust,go}/inertia*`.\n\n";
         $o .= "\n## Lane APIs (own routes, already mapped to their lane)\n\n`/search*`, `/export/*`, `/api/v2/*`, `/lane/rust/*`, `/lane/go/*`: routed by explicit route-map entries, unaffected by the fallback.\n";
         $o .= "\n## Pinned to PHP\n\n".$head('Route | Methods', 'Why it is pinned');
         foreach (self::PINNED as [$path, $m, $why]) {

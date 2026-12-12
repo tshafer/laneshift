@@ -35,7 +35,8 @@ fn inertia() -> &'static Inertia {
 }
 
 pub fn routes() -> Router<AppState> {
-    Router::new().route(BASE, get(page)).route(&format!("{BASE}/items"), post(store))
+    // /demo/inertia is the fallback-lane URL of the same page; its buttons call BASE
+    Router::new().route(BASE, get(page)).route("/demo/inertia", get(page)).route(&format!("{BASE}/items"), post(store))
 }
 
 fn origin(h: &HeaderMap) -> String {

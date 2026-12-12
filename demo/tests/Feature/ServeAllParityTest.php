@@ -77,6 +77,7 @@ class ServeAllParityTest extends TestCase
     private function norm(string $h): string
     {
         $h = LaneParityTest::normalize($h);
+        $h = preg_replace('#data-csrf="[^"]*"#', 'data-csrf="X"', $h); // /demo/livewire: @livewireScripts carries the CSRF token
 
         return preg_replace(['#\s*aria-current="(true|page)"#', '#\s+>#'], ['', '>'], $h);
     }

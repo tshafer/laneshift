@@ -12,7 +12,7 @@ use Laneshift\Contracts\Tester;
 /** /demo/contracts: the billing contract, what was generated from it, the cross-lane matrix and "break the contract". */
 class ContractsDemoController extends Controller
 {
-    private const OPS = [
+    public const OPS = [
         'billing.invoice.find' => ['FindInvoice.php', 'FindInvoice'],
         'billing.invoice.list' => ['ListInvoices.php', 'ListInvoices'],
         'billing.invoice.create' => ['CreateInvoice.php', 'CreateInvoice'],

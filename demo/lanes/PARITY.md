@@ -134,3 +134,13 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 ## Fallback lane (whole site, per visitor)
 
 With the `laneshift_lane` cookie on `rust` or `go`, that lane answers every unrouted GET: the marketing site, the docs, `/shared/*`, `/art/*`, `/build/*`, the exported demo shells and `/shop`, `/shop/{slug}`, `/cart` (rendered natively). Same content types and cache policy in all three lanes. PHP-only routes are listed with reasons in `demo/serve-matrix.md`. Checked by `tests/Feature/ServeAllParityTest.php` (`LANESHIFT_TEST_BASE=...`).
+
+## Framework pages: contracts, inertia, livewire (ws21)
+
+Served by Rust and Go when they are the fallback lane; `tests/Feature/FrameworkPagesParityTest.php` checks all three lanes.
+
+| page | from the lane | stays on PHP, and why |
+|---|---|---|
+| `/demo/contracts` | exported shell; `GET /demo/contracts/data?op=` (the JSON PHP produced at `demo:export-pages` time) | `POST /matrix` and `/break`: `laneshift:contracts:test` / `diff` are PHP tools |
+| `/demo/inertia` | `GET /demo/inertia` (lane's own Inertia handler), `POST /lane/<lane>/inertia/items`, `/build/*` | `/demo/inertia/start`: creates the Laravel session |
+| `/demo/livewire` | exported shell; search and CSRF calls go to the lane that built the page (Rust when PHP did) | `GET /demo/livewire/counter` + `/livewire/*`: PHP renders the component and signs its state for the request's origin |

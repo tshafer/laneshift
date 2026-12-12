@@ -74,6 +74,7 @@ func (d *inertiaDemo) user(id string) any {
 
 func (d *inertiaDemo) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+inertiaBase, d.page)
+	mux.HandleFunc("GET /demo/inertia", d.page) // fallback lane: same page, its buttons call inertiaBase
 	mux.HandleFunc("POST "+inertiaBase+"/items", d.store)
 }
 

@@ -23,9 +23,10 @@ whatever the visitor picked; the header badge says why.
 | `/demo/validation-rust` | yes | yes | yes | static shell, JS calls /lane/rust/* |
 | `/demo/resources-rust` | yes | yes | yes | static shell, JS calls /lane/rust/* |
 | `/demo/sanctum` | yes | yes | yes | static shell, JS calls /lane/*/tokens |
-| `/demo/contracts` | yes | yes | yes | static shell; data and the matrix are PHP-pinned (/demo/contracts/*) |
 | `/demo/rust-broadcast` | yes | yes | yes | static shell (user id substituted) |
 | `/demo/console` | yes | yes | yes | static shell |
+| `/demo/contracts` | yes | yes | yes | static shell; lanes serve /demo/contracts/data from PHP output captured at export time |
+| `/demo/livewire` | yes | yes | yes | static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update |
 
 ## Rendered natively by every lane
 
@@ -53,6 +54,11 @@ whatever the visitor picked; the header badge says why.
 | `/site/*` | yes | yes | yes | site/dist |
 | `/docs/*` | yes | yes | yes | docs/.vitepress/dist (x, x.html, x/index.html) |
 
+## Lane-rendered pages (each lane builds them itself)
+
+`/demo/inertia`: Rust and Go serve it as the fallback lane with their own Inertia handlers; its buttons then call `/lane/{rust,go}/inertia*`.
+
+
 ## Lane APIs (own routes, already mapped to their lane)
 
 `/search*`, `/export/*`, `/api/v2/*`, `/lane/rust/*`, `/lane/go/*`: routed by explicit route-map entries, unaffected by the fallback.
@@ -67,6 +73,10 @@ whatever the visitor picked; the header badge says why.
 | `/demo/ops*` | any | yes | no | no | needs artisan: `down`/`up`, `laneshift:suggest`, `laneshift:compose` |
 | `/demo/routes` | GET | yes | no | no | needs artisan: `laneshift:proxy` snippets, health fan-out |
 | `/demo/shadow/data` | GET | yes | no | no | needs artisan: `laneshift:shadow:report` |
+| `/demo/contracts/matrix` | POST | yes | no | no | needs artisan: the PHP contract tester (`laneshift:contracts:test`) drives all three lanes |
+| `/demo/contracts/break` | POST | yes | no | no | needs artisan: the PHP differ (`laneshift:contracts:diff`) |
+| `/demo/inertia/start` | GET | yes | no | no | creates the Laravel session a lane cannot mint, then redirects back |
+| `/demo/livewire/counter` | GET | yes | no | no | Livewire renders the component and signs its state for this origin |
 | `/demo/events` | GET | yes | no | no | Eloquent LaneEvent list (JSON) |
 | `/demo/edge/*` | any | yes | no | no | access-log reader and PHP RateLimiter |
 | `/demo/canary*` | any | yes | no | no | Laneshift\Canary (PHP package) and live Redis state |
@@ -78,10 +88,8 @@ whatever the visitor picked; the header badge says why.
 | `/demo/validation` | GET | yes | no | no | a redirect to /demo/validation-rust; same |
 | `/demo/resources` | GET | yes | no | no | a redirect to /demo/resources-rust; same |
 | `/demo/storage` | GET | yes | no | no | a redirect to /demo/rust-storage; same |
-| `/demo/inertia*` | any | yes | no | no | rendered by the Inertia PHP adapter; the lanes serve their own at /lane/rust/inertia and /lane/go/inertia |
 | `/demo/rust-storage*` | GET | yes | no | no | lists and serves files through Laravel Storage |
 | `/demo/r3/*` | any | yes | no | no | the PHP side of the signed, crypt and validation comparisons |
-| `/demo/contracts/*` | any | yes | no | no | runs the PHP contract package and its test matrix |
 | `/storage/*` | GET | yes | no | no | Laravel public disk |
 | `/_inertia/*` | GET | yes | no | no | Inertia devtools, part of the PHP adapter |
 | `/login` | any | yes | no | no | validation, flash and auth guard |
