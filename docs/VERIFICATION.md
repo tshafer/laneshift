@@ -33,7 +33,7 @@ Re-run the live checks any time: `PORT=8190 PHP_PORT=8091 ./run.sh`, then `BASE=
 
 ## 3. Features (rounds 1 and 2; round 3 is listed in the docs sidebar)
 
-Round 1 are the numbered docs pages; round 2 follow ARCHITECTURE §11-§20 (and the 8 round-2 cells on the site).
+Round 1 is the core docs pages; round 2 follow ARCHITECTURE §11-§20 (and the 8 round-2 cells on the site).
 
 | # | Feature | Demo page | Docs | Verified live |
 |---|---|---|---|---|
