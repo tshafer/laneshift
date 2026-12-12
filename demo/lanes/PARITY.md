@@ -123,7 +123,7 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 - **S3 presign**: no AWS SDK installed; the SigV4 query presign is computed by hand with sample credentials unless `AWS_*` is configured (nothing is contacted, like Go's sample disk).
 
 ## Known shape differences (not PHP's)
-- Rust `/s3/presign` needs a `path` query (400 without) and Go `/storage/s3` answered 500 in this stack; PHP answers 200 with both lanes' keys.
+- Rust `/s3/presign` needs a `path` query (400 without) and Go `/storage/s3` shows a labelled sample when no S3 disk has credentials; PHP answers 200 with both lanes' keys.
 
 # Ops pages on all three lanes (ws21-pages-ops)
 
