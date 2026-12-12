@@ -87,9 +87,12 @@ fn demo_crypt(s: &AppState) -> Result<laneshift::Crypt, laneshift::Error> {
     use hmac::{Hmac, Mac};
     let key = s.ls.config().app_key.trim();
     let raw = match key.strip_prefix("base64:") {
-        Some(b) => B64.decode(b).unwrap_or_default(),
+        Some(b) => B64.decode(b).map_err(|e| laneshift::Error::Config(format!("APP_KEY base64: {e}")))?,
         None => key.as_bytes().to_vec(),
     };
+    if raw.is_empty() {
+        return Err(laneshift::Error::Config("APP_KEY is empty".into()));
+    }
     let mut m = <Hmac<sha2::Sha256> as Mac>::new_from_slice(&raw).expect("hmac accepts any key length");
     m.update(b"laneshift-demo-crypt");
     let cipher = if s.ls.config().cipher.eq_ignore_ascii_case("AES-256-GCM") { laneshift::crypt::Cipher::Gcm } else { laneshift::crypt::Cipher::Cbc };
