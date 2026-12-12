@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 	"laneshift-demo-go/models"
 )
 
