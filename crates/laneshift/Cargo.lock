@@ -940,6 +940,7 @@ dependencies = [
  "hex",
  "hmac",
  "http",
+ "md-5",
  "percent-encoding",
  "rand",
  "redis",
@@ -951,6 +952,7 @@ dependencies = [
  "subtle",
  "thiserror 1.0.69",
  "tokio",
+ "tower",
  "uuid",
 ]
 

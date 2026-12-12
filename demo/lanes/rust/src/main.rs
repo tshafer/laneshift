@@ -1,4 +1,5 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
+mod lab;
 mod models;
 
 use axum::{
@@ -6,7 +7,7 @@ use axum::{
     http::{HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
+    middleware, Json, Router,
 };
 use laneshift::{Laneshift, Lock, Session, Value};
 use models::Product;
@@ -52,6 +53,7 @@ async fn main() {
     let ls = Laneshift::connect(cfg).await.expect("connect (REDIS_URL, DATABASE_URL, APP_KEY)");
     let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = SqlitePool::connect(&db_url).await.expect("open sqlite");
+    lab::ensure_tables(&pool).await;
     let state = AppState { ls: ls.clone(), pool };
 
     // Worker for jobs addressed to the rust lane (queue "rust").
@@ -80,8 +82,9 @@ async fn main() {
         eprintln!("queue worker stopped: {r:?}");
     });
 
-    let app = Router::new()
-        .merge(laneshift::axum_support::health_router())
+    // Everything that does real work is held back while `php artisan down` is active; the lab page, the
+    // maintenance status and the logs stay reachable so you can watch it happen.
+    let guarded = Router::new()
         .route("/search", get(search))
         .route("/api/v2/products", get(api_products))
         .route("/lane/rust/session", get(session_info))
@@ -91,6 +94,20 @@ async fn main() {
         .route("/lane/rust/lock", post(lock))
         .route("/lane/rust/queue", post(queue_push))
         .route("/lane/rust/products", get(products))
+        .route("/lane/rust/whoami", get(lab::whoami))
+        .route("/lane/rust/tokens", post(lab::mint))
+        .route("/lane/rust/protected", get(lab::protected))
+        .route("/lane/rust/limited", get(lab::limited).delete(lab::limited_reset))
+        .route("/lane/rust/trace", get(lab::trace_info))
+        .route("/lane/rust/flags", get(lab::flags))
+        .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer));
+    let app = Router::new()
+        .merge(laneshift::axum_support::health_router())
+        .route("/lane/rust/lab", get(lab::page))
+        .route("/lane/rust/maintenance", get(lab::maintenance_status))
+        .route("/lane/rust/logs", get(lab::logs))
+        .merge(guarded)
+        .layer(middleware::from_fn(laneshift::axum_support::trace_layer))
         .with_state(state);
 
     let port = std::env::var("PORT").unwrap_or_else(|_| "7001".into());

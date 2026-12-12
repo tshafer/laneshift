@@ -29,6 +29,19 @@ impl Cache {
         Ok(())
     }
 
+    /// Laravel `Cache::add`: store only if the key is absent. True if stored.
+    pub async fn add(&self, key: &str, value: &Value, ttl: Duration) -> Result<bool> {
+        let secs = ttl.as_secs_f64().ceil().max(1.0) as u64;
+        let r: Option<String> =
+            redis::cmd("SET").arg(self.key(key)).arg(encode(value)).arg("EX").arg(secs).arg("NX").query_async(&mut self.conn.clone()).await?;
+        Ok(r.is_some())
+    }
+
+    /// Laravel `Cache::increment` on the Redis store (`INCRBY`, creates the key without TTL if absent).
+    pub async fn increment(&self, key: &str, by: i64) -> Result<i64> {
+        Ok(redis::cmd("INCRBY").arg(self.key(key)).arg(by).query_async(&mut self.conn.clone()).await?)
+    }
+
     pub async fn forget(&self, key: &str) -> Result<bool> {
         let n: i64 = redis::cmd("DEL").arg(self.key(key)).query_async(&mut self.conn.clone()).await?;
         Ok(n > 0)
