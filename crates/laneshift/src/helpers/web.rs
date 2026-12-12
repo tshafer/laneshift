@@ -175,7 +175,7 @@ struct Throttle {
 async fn throttle_layer(State(t): State<Arc<Throttle>>, req: Request, next: Next) -> Response {
     let by = match req.extensions().get::<Ctx>().and_then(Ctx::user_id) {
         Some(id) => id.to_string(),
-        None => req.headers().get("x-forwarded-for").and_then(|v| v.to_str().ok()).and_then(|v| v.split(',').next()).map(str::trim).unwrap_or("local").to_string(),
+        None => req.headers().get("x-forwarded-for").and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit(',').next()).map(str::trim).unwrap_or("local").to_string(),
     };
     let key = named_key(&t.name, &by);
     let r = match t.app.raw().rate_limiter() {
@@ -214,7 +214,7 @@ pub trait RouterExt: Sized {
     fn web(self, app: &App) -> Self;
     /// Laravel's `api` group: same without CSRF (handlers can still take the `Csrf` extractor).
     fn web_api(self, app: &App) -> Self;
-    /// `throttle:name,max` per minute, by user id else client IP, same Redis keys as `Illuminate\Cache\RateLimiter`.
+    /// `throttle:name,max` per minute, by user id else client IP (right-most `X-Forwarded-For` hop, which the laneshift proxy sets; lanes bind 127.0.0.1 so clients cannot reach them directly), same Redis keys as `Illuminate\Cache\RateLimiter`.
     /// raw: `rate_limiter().throttle(&named_key(name, by), max, 60s)`
     fn throttle(self, app: &App, name: &str, per_minute: u32) -> Self;
     /// `auth:sanctum` + `abilities:..`: 401 `Unauthenticated.`, 403 `Invalid ability provided.`
