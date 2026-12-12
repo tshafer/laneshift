@@ -29,4 +29,4 @@ Route-map reverse proxy with shadow requests (see ARCHITECTURE.md §1, §9).
 
 ## Forced lane (dev/test only)
 
-Config `allow_force_lane: true` (default off; ARCHITECTURE §31) lets a request from a loopback peer pick its lane with `X-Laneshift-Force-Lane: php|rust|go`. It bypasses routes, canary, response cache and shadowing; the answer carries `X-Laneshift-Forced`. The header is always stripped before forwarding. Used by `laneshift:contracts:test`; never enable in production.
+Config `allow_force_lane: true` (default off; ARCHITECTURE §31) lets a request from a loopback peer (and without `X-Forwarded-For/-Host`, `Forwarded` or `X-Real-Ip`, so a local TLS terminator or reverse proxy is refused) pick its lane with `X-Laneshift-Force-Lane: php|rust|go`. It bypasses routes, canary, response cache and shadowing; the answer carries `X-Laneshift-Forced`. The header is always stripped before forwarding. Used by `laneshift:contracts:test`; never enable in production.

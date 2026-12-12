@@ -74,3 +74,20 @@ func TestForceLaneNonLoopback(t *testing.T) {
 		}
 	}
 }
+
+// A loopback TLS terminator / reverse proxy adds forwarding headers: the visitor is not local, so refuse.
+func TestForceLaneRefusedBehindForwarder(t *testing.T) {
+	cfg, err := ParseConfig([]byte(`{"lanes":{"rust":{"url":"http://127.0.0.1:1"}},"routes":[],"allow_force_lane":true}`), "http://127.0.0.1:2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []string{"X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-Ip"} {
+		r := httptest.NewRequest("GET", "/x", nil)
+		r.RemoteAddr = "127.0.0.1:5"
+		r.Header.Set(forceLaneHeader, "rust")
+		r.Header.Set(h, "198.51.100.7")
+		if got := forcedLane(cfg, r); got != "" {
+			t.Errorf("%s present: forced %q", h, got)
+		}
+	}
+}
