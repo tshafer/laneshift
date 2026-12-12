@@ -1,5 +1,7 @@
 # 1. Route map
 
+<ClientOnly><RouteMapPlayground/></ClientOnly>
+
 One PHP file decides which lane serves each path.
 
 ```php
