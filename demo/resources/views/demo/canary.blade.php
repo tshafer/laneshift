@@ -19,7 +19,7 @@
 <p class="sec-sub">Pick a share of visitors for the canary. PHP writes it to Redis, and the proxy picks it up within about 2 seconds.</p>
     <div id="pb-split" data-pct="{{ $route['canary']['percent'] ?? 0 }}"></div>
     <div class="row"><button data-act="set" data-p="10">10%</button><button data-act="set" data-p="50" class="alt">50%</button><button data-act="promote" class="alt">promote (100%)</button><button data-act="rollback" class="alt">rollback (0%)</button></div>
-    <div id="state" class="card out"><pre>{{ json_encode($state, JSON_PRETTY_PRINT) }}</pre></div>
+    <div id="state" class="card out"><pre data-hl="json">{{ json_encode($state, JSON_PRETTY_PRINT) }}</pre></div>
   
 
   <h2>Send 40 visitors</h2>

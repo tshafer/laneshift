@@ -19,6 +19,9 @@ class ServeAllParityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        if (! getenv("LANESHIFT_TEST_SERVEALL")) {
+            $this->markTestSkipped("switches the live stack's fallback lane (and shares Redis with every stack); run with LANESHIFT_TEST_SERVEALL=1 and a private stack");
+        }
         $this->base = rtrim(getenv('LANESHIFT_TEST_BASE') ?: 'http://127.0.0.1:8080', '/');
         try {
             Http::timeout(2)->get($this->base.'/__laneshift/fallback')->throw();

@@ -30,8 +30,8 @@
 
 <h2>Proxy rules for Caddy, Nginx or Traefik</h2>
 <p class="sec-sub">Prefer your own front door? <code>php artisan laneshift:proxy</code> prints the same map as server config.</p>
-@if (!$snippets['available'])<p class="err">{{ $snippets['output'] }}</p>@else<details class="raw"><summary>show generated rules</summary><pre>{{ $snippets['output'] }}</pre></details>@endif
-@if ($exported)<h3>Exported for the lanes and proxy</h3><details class="raw"><summary>show exported JSON</summary><pre>{{ $exported }}</pre></details>@endif
+@if (!$snippets['available'])<p class="err">{{ $snippets['output'] }}</p>@else<details class="raw"><summary>show generated rules</summary><pre data-hl>{{ $snippets['output'] }}</pre></details>@endif
+@if ($exported)<h3>Exported for the lanes and proxy</h3><details class="raw"><summary>show exported JSON</summary><pre data-hl="json">{{ $exported }}</pre></details>@endif
 <x-lane-views id="lv" path="/search" title="Ask every lane" />
 </x-demo-page>
 @endsection

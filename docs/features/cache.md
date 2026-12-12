@@ -1,4 +1,4 @@
-# 6. Cache and locks
+# Cache and locks
 
 <ClientOnly><CacheLockRace/></ClientOnly>
 

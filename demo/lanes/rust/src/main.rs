@@ -1,14 +1,13 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
 mod contracts;
 mod contracts_impl;
-mod canary;
-mod export;
 mod info;
 mod inertia_demo;
 mod lab;
 mod media;
 mod models;
 mod pages;
+mod parity;
 mod r3;
 mod render;
 
@@ -40,7 +39,7 @@ impl FromRef<AppState> for Laneshift {
 }
 
 /// JSON response tagged with the lane that produced it.
-fn reply(status: u16, body: J) -> Response {
+pub(crate) fn reply(status: u16, body: J) -> Response {
     let mut r = (StatusCode::from_u16(status).unwrap(), Json(body)).into_response();
     r.headers_mut().insert("x-served-by", HeaderValue::from_static("rust"));
     r
@@ -54,6 +53,7 @@ pub(crate) fn fail(e: impl std::fmt::Display) -> Response {
 async fn main() {
     info::boot();
     // HELPER: one line boots config (LANESHIFT_CONFIG, SESSION_*), Redis and the DB from the env Laravel reads.
+    std::sync::LazyLock::force(&parity::STARTED);
     let app = boot().await.expect("boot (LANESHIFT_CONFIG, REDIS_URL, DATABASE_URL, APP_KEY)");
     let ls = app.raw().clone();
     media::init_secret(&ls.config().app_key);
@@ -96,12 +96,16 @@ async fn main() {
         .route("/search", get(search))
         .route("/lane/rust/search", get(search))
         .route("/lane/rust/info", get(info::info))
-        .route("/demo/canary-live/hit-rust", get(canary::hit))
-        .route("/lane/rust/canary/failing", get(canary::failing_get).post(canary::failing_set))
-        .route("/lane/rust/tagged", get(canary::tagged))
-        .route("/lane/rust/tagged/forget", post(canary::forget))
-        .route("/lane/rust/export/products.csv", get(export::csv))
-        .route("/lane/rust/export/products.json", get(export::json))
+        .route("/demo/canary-live/hit-rust", get(parity::canary_hit))
+        .route("/export/products.csv", get(parity::export_csv))
+        .route("/export/products.json", get(parity::export_json))
+        .route("/lane/rust/export/products.csv", get(parity::export_csv))
+        .route("/lane/rust/export/products.json", get(parity::export_json))
+        .route("/lane/rust/tagged", get(parity::tagged))
+        .route("/lane/rust/tagged/forget", post(parity::forget))
+        .route("/lane/rust/rcache/catalog", get(parity::catalog))
+        .route("/lane/rust/rcache/product", post(parity::update_product))
+        .route("/demo/rcache/catalog", get(parity::catalog))
         .route("/lane/rust/shop", get(render::shop))
         .route("/lane/rust/shop/{slug}", get(render::show))
         .route("/lane/rust/cart", get(render::cart))
@@ -151,6 +155,11 @@ async fn main() {
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())
         .route("/lane/rust/lab", get(lab::page))
+        .route("/lane/rust/features", get(parity::features))
+        .route("/lane/rust/maintenance/down", post(parity::down))
+        .route("/lane/rust/maintenance/up", post(parity::up))
+        .route("/lane/rust/canary/failing", get(parity::canary_get).post(parity::canary_set))
+        .route("/demo/canary-live/hit", get(parity::canary_hit))
         .route("/lane/rust/maintenance", get(lab::maintenance_status))
         .route("/lane/rust/logs", get(lab::logs))
         .merge(inertia_demo::routes())
@@ -172,7 +181,7 @@ struct SearchQ {
     limit: Option<i64>,
 }
 
-const COLS: &str = "id, name, slug, description, printf('%.2f', price) AS price, stock, featured, tags, released_at, created_at, updated_at";
+pub(crate) const COLS: &str = "id, name, slug, description, printf('%.2f', price) AS price, stock, featured, tags, released_at, created_at, updated_at";
 
 async fn find(pool: &SqlitePool, q: &str, limit: i64) -> Result<Vec<Product>, sqlx::Error> {
     let like = format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
@@ -186,7 +195,7 @@ async fn find(pool: &SqlitePool, q: &str, limit: i64) -> Result<Vec<Product>, sq
 }
 
 /// Same JSON shape as the PHP lane's Product::toApi().
-fn api(p: &Product) -> J {
+pub(crate) fn api(p: &Product) -> J {
     json!({"id": p.id, "name": p.name, "slug": p.slug, "price": p.price, "stock": p.stock, "featured": p.featured,
            "tags": p.tags, "released": p.released_at.format("%Y-%m-%d").to_string()})
 }

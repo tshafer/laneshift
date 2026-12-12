@@ -25,6 +25,11 @@ class LaneInfoController extends Controller
             'uptime_s' => $started ?: null,
             'checks' => ['redis' => $ok(fn () => Redis::connection()->ping()), 'database' => $ok(fn () => DB::select('select 1'))],
             'maintenance' => app()->isDownForMaintenance(),
+            // parity fields (demo/lanes/PARITY.md)
+            'php' => PHP_VERSION, 'laravel' => app()->version(), 'health' => 'ok', 'version' => app()->version(),
+            'server' => $_SERVER['LANESHIFT_PHP_SERVER'] ?? getenv('LANESHIFT_PHP_SERVER') ?: PHP_SAPI,
+            'flags' => array_keys(app(\Laneshift\Flags::class)->all()), 'livewire_pinned' => true,
+            'request_id' => $r->header('X-Laneshift-Request-Id'),
             'routes' => count($map->routes()),
             'route_for' => ['method' => $method, 'path' => $path, 'lane' => $map->laneFor($path, $method)],
         ]);

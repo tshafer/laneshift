@@ -42,6 +42,7 @@
 </x-pb.page>
 @endsection
 @push('scripts')<script>
+const base = () => snd() === 'php' ? '/lane/php/broadcast/signed' : `/lane/${snd()}/broadcast`; // php's real signed sender
 const recv = () => document.getElementById('receiver').value, snd = () => document.getElementById('sender').value;
 function lanes() { // rust and go send to their own receiver; php picks
   const r = document.getElementById('receiver'); if (snd() !== 'php') r.value = snd(); r.disabled = snd() !== 'php';
@@ -63,18 +64,18 @@ document.querySelectorAll('[data-sub]').forEach(b => b.onclick = async () => {
   if (!sid) { log('bad', 'connect first'); return; }
   const channel = b.dataset.sub; const data = { channel };
   if (/^(private|presence)-/.test(channel)) {
-    const r = await fetch(`/lane/${snd()}/broadcast/auth`, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ socket_id: sid, channel_name: channel, receiver: recv() }) });
+    const r = await fetch(`${base()}/auth`, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ socket_id: sid, channel_name: channel, receiver: recv() }) });
     const j = await r.json(); log(r.ok ? 'ok' : 'bad', 'auth by ' + (r.headers.get('x-laneshift-lane') || '?') + ' ' + r.status + ' ' + JSON.stringify(j));
     if (!r.ok) return; Object.assign(data, j);
   }
   ws.send(JSON.stringify({ event: 'pusher:subscribe', data }));
 });
 document.getElementById('send').onclick = async () => {
-  const r = await lane(`/lane/${snd()}/broadcast`, { method: 'POST', json: { receiver: recv(), channel: chan.value, event: evt.value, message: msg.value, socket_id: excl.checked ? sid : null } });
+  const r = await lane(base(), { method: 'POST', json: { receiver: recv(), channel: chan.value, event: evt.value, message: msg.value, socket_id: excl.checked ? sid : null } });
   const d = r.data || {}, q = d.request;
   document.getElementById('mode').innerHTML = 'Receiver: ' + esc(d.receiver || 'unknown');
-  document.getElementById('req').innerHTML = q ? `${badge(r.lane)} <pre style="white-space:pre-wrap;word-break:break-all">${esc(q.method + ' ' + q.url + '\n\nbody: ' + q.body + '\nbody_md5: ' + q.body_md5 + '\n\nstring to sign:\n' + q.string_to_sign + '\n\nauth_signature: ' + q.auth_signature)}</pre>` : `<pre>${esc(r.body)}</pre>`;
-  document.getElementById('del').innerHTML = `<span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${d.ms ? d.ms.toFixed(1) : '?'} ms</span><pre>${esc(JSON.stringify(d.delivery || d.response || d.error || r.body, null, 2))}</pre>`;
+  document.getElementById('req').innerHTML = q ? `${badge(r.lane)} <pre data-hl="http" style="white-space:pre-wrap;word-break:break-all">${esc(q.method + ' ' + q.url + '\n\nbody: ' + q.body + '\nbody_md5: ' + q.body_md5 + '\n\nstring to sign:\n' + q.string_to_sign + '\n\nauth_signature: ' + q.auth_signature)}</pre>` : `<pre>${esc(r.body)}</pre>`;
+  document.getElementById('del').innerHTML = `<span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${d.ms ? d.ms.toFixed(1) : '?'} ms</span><pre data-hl="json">${esc(JSON.stringify(d.delivery || d.response || d.error || r.body, null, 2))}</pre>`;
 };
 document.getElementById('sender').onchange = lanes; document.getElementById('receiver').onchange = lanes; lanes();
 </script>@endpush

@@ -1,4 +1,4 @@
-# 8. Model import
+# Model import
 
 <ClientOnly><ModelImport/></ClientOnly>
 

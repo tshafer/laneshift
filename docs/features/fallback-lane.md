@@ -1,4 +1,4 @@
-# 29. Fallback lane
+# Fallback lane
 
 Today the route map sends a few routes to Rust or Go and **everything else to PHP**. The fallback lane makes "everything else" a setting: PHP, Rust or Go.
 

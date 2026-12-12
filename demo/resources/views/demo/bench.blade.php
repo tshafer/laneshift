@@ -13,7 +13,7 @@
 <p class="sec-sub">No results yet. This page only shows numbers measured by <code>laneshift-bench</code>; it has none of its own.</p>
 @if ($error)<p class="err">{{ $path }} is not valid JSON: {{ $error }}</p>@endif
 <div class="card"><p>Start the stack, then run the harness from the repository root:</p>
-<pre>./demo/run.sh            # in one terminal
+<pre data-hl="shell">./demo/run.sh            # in one terminal
 cd proxy && go run ./cmd/bench \
   --base http://127.0.0.1:8080 \
   --config ../demo/storage/laneshift/config.json \

@@ -1,4 +1,4 @@
-# 13. Tracing and JSON logs
+# Tracing and JSON logs
 
 <ClientOnly><TraceWaterfall/></ClientOnly>
 

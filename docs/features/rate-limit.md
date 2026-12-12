@@ -1,4 +1,4 @@
-# 12. Shared rate limiting
+# Shared rate limiting
 
 <ClientOnly><RateLimitLab/></ClientOnly>
 

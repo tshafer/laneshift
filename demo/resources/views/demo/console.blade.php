@@ -10,7 +10,7 @@
 <li><b>Read the raw JSON</b>The console page is just a picture of this.</li>
 </x-steps>
 <h2>Terminal view</h2>
-<p class="sec-sub">The proxy serves its console at <a href="/__laneshift/console">/__laneshift/console</a> and the JSON behind it at <code>/__laneshift/stats</code>. <code>php artisan laneshift:top</code> prints the same numbers.</p>
+<p class="sec-sub">The proxy serves its console at <a href="/__laneshift/console?token=demo">/__laneshift/console</a> and the JSON behind it at <code>/__laneshift/stats</code>. <code>php artisan laneshift:top</code> prints the same numbers.</p>
 <div class="row"><button id="topbtn">Run <code>laneshift:top --once</code></button></div>
 <div id="top-out" class="card out"><span class="mut">not run yet</span></div>
 <h2>Raw JSON</h2>
@@ -24,5 +24,5 @@
 @endsection
 @push('scripts')<script>
 topbtn.onclick=async()=>{const r=await lane('/demo/console/top');show('#top-out',r,'');document.querySelector('#top-out pre').textContent=r.data.output;};
-jsonbtn.onclick=async()=>show('#json-out',await lane('/__laneshift/stats'));
+jsonbtn.onclick=async()=>show('#json-out',await fetch('/__laneshift/stats',{headers:{Authorization:'Bearer demo'}}).then(r=>r.json()));
 </script>@endpush

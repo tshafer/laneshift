@@ -115,6 +115,9 @@ class LaneStorageController extends Controller
     /** A presigned S3 GET (SigV4, hand-rolled) with the same throwaway credentials as the other lanes; nothing goes to AWS. */
     public function presign(Request $request): JsonResponse
     {
+        if (! $request->has('path')) {
+            return app(LaneParityController::class)->s3(); // parity's fixed-object sample (demo/lanes/PARITY.md)
+        }
         $path = (string) $request->query('path');
         $parts = explode('/', $path);
         if ($path === '' || in_array('..', $parts, true) || in_array('', $parts, true)) {

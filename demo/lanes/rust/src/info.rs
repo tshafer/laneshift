@@ -62,7 +62,10 @@ pub async fn info(State(s): State<AppState>, Query(q): Query<Q>) -> Response {
     };
     let database = sqlx::query("SELECT 1").execute(&s.pool).await.is_ok();
     let down = maintenance::load(&s.ls).await.map(|d| d.is_some()).unwrap_or(false);
+    let flags = match s.ls.flags() { Ok(f) => f.all().await.map(|a| a.len()).unwrap_or(0), Err(_) => 0 };
     reply(200, json!({"lane": "rust", "runtime": "Rust / axum", "pid": std::process::id(),
-        "uptime_s": booted().elapsed().as_secs(), "checks": {"redis": redis, "database": database}, "maintenance": down,
+        "uptime_s": booted().elapsed().as_secs(), "checks": {"redis": redis, "database": database, "maintenance_down": down}, "maintenance": down,
+        // parity fields (demo/lanes/PARITY.md)
+        "version": env!("CARGO_PKG_VERSION"), "flags": flags, "siblings": ["/lane/rust/shop", "/search", "/lane/rust/session", "/lane/rust/inertia", "/lane/rust/lab"],
         "routes": routes.len(), "route_for": {"method": method, "path": path, "lane": lane}}))
 }

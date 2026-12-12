@@ -110,7 +110,7 @@ const ann = computed(() => (fails.value ? `${fails.value} checks failed, exit co
       </fieldset>
     </div>
     <div class="wg-log" role="log" aria-label="Doctor output" style="min-height:120px;max-height:none">
-      <div class="wg-dim">$ php artisan laneshift:doctor</div>
+      <div><Hl lang="shell" text="$ php artisan laneshift:doctor" /></div>
       <div v-for="(c, i) in checks.slice(0, shown)" :key="c.label" class="wg-step" :class="c.ok ? 'ok' : 'bad'">
         <span class="ic">{{ c.ok ? '✔' : '✘' }}</span>
         <span>{{ c.label }}<span v-if="!c.ok" class="wg-bad">{{ ' — ' + c.hint }}</span></span>

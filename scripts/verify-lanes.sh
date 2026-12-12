@@ -109,7 +109,7 @@ for l in php rust go; do
     PL=$l; [ "$(python3 -c 'import json;print(json.load(open("'$T'/body"))["route_for"]["lane"])')" = "$2" ] && ok "routes: $l's own matcher sends $1 to $2" || bad "routes: $l's own matcher sends $1 to $(jqs route_for lane), want $2"
   done
   pk doctor; get "$BASE/lane/$l/info" >/dev/null; PL=$l
-  python3 -c 'import json,sys;c=json.load(open("'$T'/body"))["checks"];sys.exit(0 if all(c.values()) else 1)' && ok "doctor: $l reaches redis and the database" || bad "doctor: $l checks failed: $(jqs checks)"
+  python3 -c 'import json,sys;c=json.load(open("'$T'/body"))["checks"];sys.exit(0 if c["redis"] and c["database"] else 1)' && ok "doctor: $l reaches redis and the database" || bad "doctor: $l checks failed: $(jqs checks)"
   pk ops; get "$BASE/lane/$l/info" >/dev/null; PL=$l
   [ "$(jqs maintenance)" = False ] && ok "ops: $l reports maintenance off" || bad "ops: $l maintenance = $(jqs maintenance)"
   pk console; get "$BASE/lane/$l/info" >/dev/null; PL=$l

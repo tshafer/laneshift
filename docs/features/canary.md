@@ -1,4 +1,4 @@
-# 21. Canary rollout with auto-rollback
+# Canary rollout with auto-rollback
 
 Send a share of one route to another lane, and take it back automatically if that lane starts failing.
 

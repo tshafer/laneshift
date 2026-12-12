@@ -42,7 +42,7 @@ rl.onchange=()=>{history.replaceState(null,'','?lane='+rl.value);cat.innerHTML='
 rl.onchange();
 get.onclick=async()=>{const t=performance.now();const res=await fetch(cur().get,{headers:{Accept:'application/json'}});const body=await res.text();const ms=performance.now()-t;
  const c=res.headers.get('X-Laneshift-Cache')||'(none: proxy cache not active)';
- cat.innerHTML=`<div class="who"><span class="badge ${c==='HIT'?'ok':'bad'}">${esc(c)}</span> ${c==='HIT'?'<span class="badge">served from the proxy cache</span> ':''}${badge(res.headers.get('X-Laneshift-Lane')||'?')} <span class="ms">${ms.toFixed(1)} ms</span></div><pre></pre>`;
+ cat.innerHTML=`<div class="who"><span class="badge ${c==='HIT'?'ok':'bad'}">${esc(c)}</span> ${c==='HIT'?'<span class="badge">served from the proxy cache</span> ':''}${badge(res.headers.get('X-Laneshift-Lane')||'?')} <span class="ms">${ms.toFixed(1)} ms</span></div><pre data-hl="json"></pre>`;
  cat.querySelector('pre').textContent=JSON.stringify(JSON.parse(body),null,2);};
 upd.onclick=async()=>{const l=cur();show('#upd-out',await lane(l.forget,{method:'POST',json:{},headers:{'X-Laneshift-Demo':'1'}}),`<span class="mut">tag ${esc(l.tag)} forgotten</span>`);};
 </script>@endpush

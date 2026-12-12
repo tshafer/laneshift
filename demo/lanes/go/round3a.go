@@ -80,7 +80,6 @@ func (r *round3a) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /lane/go/hash/check", r.hashCheck)
 	mux.HandleFunc("POST /lane/go/validate", r.validate)
 	mux.HandleFunc("GET /lane/go/products/page", r.productsPage)
-	mux.HandleFunc("GET /lane/go/search", r.search)
 }
 
 func reply(w http.ResponseWriter, status int, v any) {
@@ -352,7 +351,7 @@ func (r *round3a) validate(w http.ResponseWriter, req *http.Request) {
 	w.Write(b.Bytes())
 }
 
-// ---- 27 resources and pagination, plus the search both lanes share -------------------------
+// ---- 27 resources and pagination (search is in parity.go) -------------------------
 
 // apiProduct is the products API row in the key order Laravel's toApi() and the Rust lane emit.
 type apiProduct struct {
@@ -378,21 +377,6 @@ func (r *round3a) apiRows(req *http.Request, where string, args ...any) ([]apiPr
 	return out, nil
 }
 
-func (r *round3a) search(w http.ResponseWriter, req *http.Request) {
-	t := time.Now()
-	term := req.URL.Query().Get("q")
-	limit, err := strconv.Atoi(req.URL.Query().Get("limit"))
-	if err != nil {
-		limit = 20
-	}
-	like := "%" + strings.NewReplacer(`%`, `\%`, `_`, `\_`).Replace(term) + "%"
-	rows, err := r.apiRows(req, `WHERE name LIKE ? ESCAPE '\' OR description LIKE ? ESCAPE '\' ORDER BY name LIMIT ?`, like, like, min(max(limit, 1), 100))
-	if err != nil {
-		reply(w, 500, map[string]any{"lane": "go", "error": err.Error()})
-		return
-	}
-	reply(w, 200, map[string]any{"lane": "go", "q": term, "ms": float64(time.Since(t).Microseconds()) / 1000, "count": len(rows), "results": rows})
-}
 
 // productsPage paginates the product table three ways (kind=length|simple|cursor) the way
 // JsonResource::collection(Product::paginate()) / simplePaginate / cursorPaginate answer in Laravel.

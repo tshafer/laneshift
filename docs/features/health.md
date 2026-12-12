@@ -1,4 +1,4 @@
-# 5. Health contract
+# Health contract
 
 Every lane, in any language, serves:
 

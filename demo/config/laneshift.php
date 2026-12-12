@@ -22,9 +22,9 @@ return [
             'percent' => 20, 'lane' => 'rust', 'sticky' => 'none',
             'rollback' => ['max_error_rate' => 0.3, 'min_requests' => 10, 'window_seconds' => 60],
         ]],
-        // Response cache: the Rust lane tags its own response, like /lane/go/tagged below (PHP's is /demo/rcache/catalog).
-        ['path' => '/lane/rust/tagged', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
         ['path' => '/lane/rust/ping', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]],
+        ['path' => '/lane/rust/tagged', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
+        ['path' => '/lane/rust/rcache/catalog', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60, 'tags' => ['products']]],
         ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'HEAD', 'POST']],
         ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Canary (feature 21): 30% of /lane/go/ping goes to PHP instead, per request; the proxy rolls it back on errors.
@@ -34,6 +34,8 @@ return [
         ['path' => '/demo/rcache/catalog', 'lane' => 'php', 'cache' => ['ttl' => 60, 'tags' => ['products']]],
         // Response cache (feature 22): the Go lane tags this response; ForgetTag on the Storage page invalidates it.
         ['path' => '/lane/go/tagged', 'lane' => 'go', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
+        // Same for the Rust lane (parity): /lane/rust/tagged is tagged demo-tagged, /lane/rust/rcache/catalog is tagged products.
+        ['path' => '/lane/php/tagged', 'lane' => 'php', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
         ['path' => '/lane/go/*', 'lane' => 'go', 'methods' => ['GET', 'HEAD', 'POST']],
         // Shadowed: Rust answers, the proxy replays to PHP and diffs.
         ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
@@ -79,8 +81,8 @@ return [
     // Livewire's own routes and full-page components are pinned automatically by laneshift:export-config.
     'pins' => ['/demo/livewire'],
 
-    // Live console (feature 23): loopback only, no token.
-    'console' => ['token' => null],
+    // Live console (feature 23): a demo token, since behind a TLS terminator (Paddock) every visitor carries forwarding headers and loopback alone is refused.
+    'console' => ['token' => env('DEMO_CONSOLE_TOKEN', 'demo')],
 
     // laneshift:suggest: don't suggest the demo's own showcase pages and lane endpoints.
     'suggest' => ['ignore' => ['#^(demo|lane|docs|login|logout)(/|$)#']],

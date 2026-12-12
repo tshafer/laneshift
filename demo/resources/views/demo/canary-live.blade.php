@@ -39,8 +39,8 @@
 
 <h2>The proxy's own console</h2>
 <p class="sec-sub">The same numbers, live, from the proxy itself.</p>
-<iframe src="/__laneshift/console" title="Laneshift live console" style="width:100%;height:700px;border:1px solid var(--border);border-radius:var(--radius);background:#08090a"></iframe>
-<p class="mut">Full page: <a href="/__laneshift/console" target="_blank" rel="noopener">/__laneshift/console</a>.</p>
+<iframe src="/__laneshift/console?token=demo" title="Laneshift live console" style="width:100%;height:700px;border:1px solid var(--border);border-radius:var(--radius);background:#08090a"></iframe>
+<p class="mut">Full page: <a href="/__laneshift/console?token=demo" target="_blank" rel="noopener">/__laneshift/console</a>.</p>
 
 <x-what>
 <p>The proxy flips a coin for each visitor, weighted by the slice, and remembers the answer for them (sticky). The header <code>X-Laneshift-Canary</code> tells you which side you landed on.</p>

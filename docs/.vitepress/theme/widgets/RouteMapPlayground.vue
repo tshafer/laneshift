@@ -59,7 +59,7 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${route.val
     <div class="wg-two">
       <div>
         <label class="wg-label" for="rm-rules">rules (path lane [METHODS] [shadow])</label>
-        <textarea id="rm-rules" v-model="text" class="wg-text" rows="5" spellcheck="false" @input="send" />
+        <CodeEdit id="rm-rules" v-model="text" lang="routes" rows="5" @input="send" />
         <p v-for="e in parsed.errors" :key="e" class="wg-bad wg-hint">{{ e }}</p>
       </div>
       <div>

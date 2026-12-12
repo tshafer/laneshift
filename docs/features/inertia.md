@@ -1,4 +1,4 @@
-# 29. Inertia protocol
+# Inertia protocol
 
 <ClientOnly><InertiaProtocol/></ClientOnly>
 
