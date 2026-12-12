@@ -201,10 +201,12 @@ pub async fn flags(State(s): State<AppState>) -> Response {
         Ok(f) => f,
         Err(e) => return fail(e),
     };
-    let (all, banner) = (f.all().await, f.active("lane-banner").await);
+    // The record is `{enabled, ..}` or a bare bool; a whole record is always "truthy", so read the field.
+    let on = |v: &serde_json::Value| laneshift::flags::truthy(v.get("enabled").unwrap_or(v));
+    let (all, banner) = (f.all().await, f.value("lane-banner").await.map(|v| v.as_ref().is_some_and(on)));
     match (all, banner) {
         (Ok(rows), Ok(banner)) => reply(200, json!({"lane": "rust", "banner": banner, "redis_hash": format!("{}laneshift:feature:*", s.ls.config().cache_key("")),
-            "flags": rows.iter().map(|(n, v)| json!({"name": n, "value": v, "active": laneshift::flags::truthy(v)})).collect::<Vec<_>>()})),
+            "flags": rows.iter().map(|(n, v)| json!({"name": n, "value": v, "active": on(v)})).collect::<Vec<_>>()})),
         (Err(e), _) | (_, Err(e)) => fail(e),
     }
 }

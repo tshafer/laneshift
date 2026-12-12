@@ -120,6 +120,8 @@ class LaneParityTest extends TestCase
                 $flag = collect(Http::get($this->base."/lane/$l/features")->json('flags'))->firstWhere('name', 'dark-banner');
                 $this->assertSame($on, $flag['enabled'], "$l enabled");
             }
+            $row = collect(Http::get($this->base.'/lane/rust/flags')->json('flags'))->firstWhere('name', 'dark-banner');
+            $this->assertSame($on, $row['active'], 'rust /flags active');
         }
     }
 }
