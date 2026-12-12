@@ -71,5 +71,6 @@ whatever the fallback is; their pages say `pinned to PHP: needs artisan` where a
 | `/demo/validation*` | GET | yes | no | no | not exported for the lanes; a fallback lane would 404 it |
 | `/shared/*` | GET | yes | no | no | the shared header, menu and art-token assets every page loads; PHP serves them from site/public so a fallback lane can never unstyle the site |
 | `/art/*` | GET | yes | no | no | the isometric art sprite the menu inlines; same reason |
+| `/build/*` | GET | yes | no | no | Vite output (the Inertia page); lanes do not serve it |
 | `/up` | GET | yes | no | no | Laravel health route |
 | `/*` | POST, PUT, PATCH, DELETE | yes | no | no | no lane implements writes outside /lane/*; one catch-all pin keeps them on PHP |

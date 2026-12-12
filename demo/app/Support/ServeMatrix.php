@@ -69,6 +69,7 @@ class ServeMatrix
         ['/demo/validation*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
         ['/shared/*', 'GET', 'the shared header, menu and art-token assets every page loads; PHP serves them from site/public so a fallback lane can never unstyle the site'],
         ['/art/*', 'GET', 'the isometric art sprite the menu inlines; same reason'],
+        ['/build/*', 'GET', 'Vite output (the Inertia page); lanes do not serve it'],
         ['/up', 'GET', 'Laravel health route'],
         ['/*', 'POST, PUT, PATCH, DELETE', 'no lane implements writes outside /lane/*; one catch-all pin keeps them on PHP'],
     ];
