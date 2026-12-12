@@ -2,7 +2,7 @@
 @section('title','Livewire coexistence')
 @section('content')
 <h1>Livewire calls → pinned to PHP</h1>
-<p class="lead">Lanes cannot run Livewire components, so the proxy pins Livewire traffic to PHP. Everything <em>else</em> a Livewire page calls can be a lane. Click +1, search, and read the trace below: <code>/livewire/update</code> says <b>php, pinned</b> while the search and CSRF calls go to the lane that built this page (Rust when PHP built it).</p>
+<p class="lead">Lanes cannot run Livewire components, so the proxy pins Livewire traffic to PHP. Everything <em>else</em> a Livewire page calls can be a lane. Click +1, search, and read the trace below: <code>/livewire/update</code> says <b>php, pinned</b> while the search and CSRF calls go to the lane that built this page.</p>
 <p class="mut">The counter itself is fetched from <code>/demo/livewire/counter</code>, pinned to PHP on every lane: Livewire renders it and signs its state.</p>
 @livewireStyles
 <div id="lw-slot"><p class="mut">loading the counter from PHP…</p></div>

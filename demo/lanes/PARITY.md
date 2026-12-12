@@ -137,10 +137,10 @@ With the `laneshift_lane` cookie on `rust` or `go`, that lane answers every unro
 
 ## Framework pages: contracts, inertia, livewire (ws21)
 
-Served by Rust and Go when they are the fallback lane; `tests/Feature/FrameworkPagesParityTest.php` checks all three lanes.
+Served by Rust and Go when the visitor's `laneshift_lane` cookie picks them; `tests/Feature/FrameworkPagesParityTest.php` checks all three lanes.
 
 | page | from the lane | stays on PHP, and why |
 |---|---|---|
 | `/demo/contracts` | exported shell; `GET /demo/contracts/data?op=` (the JSON PHP produced at `demo:export-pages` time) | `POST /matrix` and `/break`: `laneshift:contracts:test` / `diff` are PHP tools |
-| `/demo/inertia` | `GET /demo/inertia` (lane's own Inertia handler), `POST /lane/<lane>/inertia/items` | `/demo/inertia/start`: creates the Laravel session; `/build/*` (pinned for every page) |
-| `/demo/livewire` | exported shell; search and CSRF calls go to the lane that built the page (Rust when PHP did) | `GET /demo/livewire/counter` + `/livewire/*`: PHP renders the component and signs its state for the request's origin |
+| `/demo/inertia` | `GET /demo/inertia` (lane's own Inertia handler), `POST /lane/<lane>/inertia/items`, `/build/*` | `/demo/inertia/start`: creates the Laravel session |
+| `/demo/livewire` | exported shell; search and CSRF calls go to the lane that built the page | `GET /demo/livewire/counter` + `/livewire/*`: PHP renders the component and signs its state for the request's origin |
