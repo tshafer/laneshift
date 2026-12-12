@@ -43,23 +43,31 @@ class ServeAllParityTest extends TestCase
             ->merge($docs)->merge(['/shared/header.js', '/shared/lane-switch.js', '/shared/select.js', '/checkout', '/order/1'])->unique()->values()->all();
     }
 
-    /** Every lane the proxy knows, the origin first (it is the baseline). */
+    /** The host app's lane: serves pins and everything not moved, and is the baseline. */
+    private function origin(): string
+    {
+        static $origin;
+
+        return $origin ??= Http::get($this->base.'/__laneshift/fallback')->json('origin');
+    }
+
+    /** Every lane the proxy knows, the origin first. */
     private function lanes(): array
     {
         static $lanes;
 
-        return $lanes ??= array_values(array_unique(['php', ...Http::get($this->base.'/__laneshift/fallback')->json('lanes')]));
+        return $lanes ??= array_values(array_unique([$this->origin(), ...Http::get($this->base.'/__laneshift/fallback')->json('lanes')]));
     }
 
     /** null = this visitor's lane answers; else [lane, pinned] */
     private function fixedLane(string $path): ?array
     {
-        if (preg_match('#^/lane/([a-z0-9_-]+)/#', $path, $m) && in_array($m[1], $this->lanes(), true) && $m[1] !== 'php') {
+        if (preg_match('#^/lane/([a-z0-9_-]+)/#', $path, $m) && in_array($m[1], $this->lanes(), true) && $m[1] !== $this->origin()) {
             return [$m[1], false];
         }
         foreach ([...ServeMatrix::PINNED, ['/demo/livewire', 'GET', ''], ['/livewire*', 'any', '']] as [$glob, $methods]) {
             if (in_array($methods, ['any', 'GET'], true) && Str::is($glob, $path)) {
-                return ['php', true];
+                return [$this->origin(), true];
             }
         }
 
@@ -153,7 +161,7 @@ class ServeAllParityTest extends TestCase
                     str_starts_with($type, 'text/html') || $fail("content type $type");
                 }
                 $exported = isset(ServeMatrix::PAGES[$p]) || preg_match('#^/(cart|checkout|shop|order)(/|$)#', $p);
-                if ($want !== 'php' && $fixed === null) {
+                if ($want !== $this->origin() && $fixed === null) {
                     $cache = $r->header('Cache-Control');
                     if (preg_match('#^/(assets|docs/assets|build/assets)/#', $p)) {
                         str_contains($cache, 'immutable') || $fail("cache-control $cache");
@@ -167,7 +175,7 @@ class ServeAllParityTest extends TestCase
                 }
                 if ($fixed === null) {
                     $body = $p === '/shared/demo-pages.json' ? json_encode($r->json()) : ($exported ? $this->norm($r->body()) : $r->body());
-                    $lane === 'php' ? $baseline[$who][$path] = $body : ($baseline[$who][$path] ?? null) === $body || $fail('body differs from PHP');
+                    $lane === $this->origin() ? $baseline[$who][$path] = $body : ($baseline[$who][$path] ?? null) === $body || $fail('body differs from PHP');
                 }
                 if (str_starts_with($type, 'text/html') || str_starts_with($type, 'text/css')) {
                     foreach ($this->assets($p, $r->body()) as $a) {
@@ -185,15 +193,15 @@ class ServeAllParityTest extends TestCase
     {
         $uris = collect(\Illuminate\Support\Facades\Route::getRoutes()->getRoutesByMethod()['GET'])->map(fn ($r) => '/'.ltrim($r->uri(), '/'))
             ->reject(fn ($u) => str_contains($u, '{') || Str::is(['/lane/*', '/livewire*'], $u))->values();
-        $php = $this->visitor('php');
+        $php = $this->visitor($this->origin());
         $expected = $uris->mapWithKeys(fn ($u) => [$u => $this->fetch($php, $u)->status()]);
         $errors = [];
-        foreach (array_diff($this->lanes(), ['php']) as $lane) {
+        foreach (array_diff($this->lanes(), [$this->origin()]) as $lane) {
             $jar = $this->visitor($lane);
             foreach ($uris as $u) {
                 $r = $this->fetch($jar, $u);
                 // PHP answering means the lane choice did not matter (some artisan pages vary between calls)
-                if ($r->status() !== $expected[$u] && $r->header('X-Laneshift-Lane') !== 'php') {
+                if ($r->status() !== $expected[$u] && $r->header('X-Laneshift-Lane') !== $this->origin()) {
                     $errors[] = "[$lane] $u: {$r->status()}, php answers {$expected[$u]}";
                 }
             }

@@ -139,7 +139,7 @@ func (p *Proxy) fallbackStatus(cfg *Config, w http.ResponseWriter, r *http.Reque
 	sort.Strings(lanes)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"lane": lane, "source": source, "configured": cfg.FallbackLane, "cookie": cfg.FallbackCookie, "lanes": lanes,
+	_ = json.NewEncoder(w).Encode(map[string]any{"lane": lane, "source": source, "configured": cfg.FallbackLane, "cookie": cfg.FallbackCookie, "lanes": lanes, "origin": cfg.Origin,
 		"failover": cfg.FallbackFailover, "failovers": n, "served": served})
 }
 

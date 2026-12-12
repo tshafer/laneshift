@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -39,6 +40,15 @@ func TestFallbackCookiePerVisitor(t *testing.T) {
 	if l, h := get(on.URL, "/pinned", "rust"); l != "php" || h.Get("X-Laneshift-Pinned") != `needs "artisan"` ||
 		!strings.Contains(strings.Join(h.Values("Server-Timing"), ","), `pin;desc="needs \"artisan\""`) {
 		t.Fatalf("pinned route wins and says why: %q %v", l, h)
+	}
+	resp, err := http.Get(on.URL + "/__laneshift/fallback")
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(status), `"lanes":["php","rust"]`) || !strings.Contains(string(status), `"origin":"php"`) {
+		t.Fatalf("status names the lanes and the origin: %s", status)
 	}
 	off, _ := newProxyServer(t, route, lanes, ``, nil)
 	if l, _ := get(off.URL, "/x", "rust"); l != "php" {

@@ -33,7 +33,7 @@ handler in that lane**. "Move" means "switch traffic to an implementation", neve
 | 10 | Rust and Go helpers differ: Rust feature flags are read-only, Go writes them | `demo/lanes/PARITY.md` | the conformance suite (section 6) lists every contract item per implementation | Open |
 | 11 | Code generators know `rust`/`go`: `make:lane`, `compose`, `models`, contracts codegen | `src/Commands`, `src/Compose`, `src/Contracts` | one generator entry per runtime; adapters ship their own | Open |
 | 12 | `#[Lane]` and `#[Contract]` cannot set `shadow_lane` | `src/Attributes` | add the argument | Open |
-| 13 | UI names lanes: console colors (unknown lanes show as grey, not broken), demo footer switch `php\|rust\|go`, canary pages, `bench` | `proxy/console.html`, `demo/`, `proxy/cmd/bench` | render from `/__laneshift/fallback` and `/__laneshift/stats` lane lists | Open (demo pages belong to other workstreams) |
+| 13 | UI names lanes: console colors (unknown lanes show as grey, not broken), demo footer switch `php\|rust\|go`, canary pages, `bench` | `proxy/console.html`, `demo/`, `proxy/cmd/bench` | render from `/__laneshift/fallback` and `/__laneshift/stats` lane lists | Header switch done (every page, options from `/__laneshift/fallback`); console, hub filter, canary pages, `bench` open |
 | 14 | `X-Laneshift-*` and config say `php` for a non-PHP host (both adapters export their app as `lanes.php`) | adapters | export `"origin": "rails"` with `lanes.rails` | Proxy ready; adapters to adopt |
 | 15 | Only Laravel can tell the proxy what is pinned (`laneshift:export-config`) | `src/Livewire.php` | each origin exports its own `pins` | Contract below |
 

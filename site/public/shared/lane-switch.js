@@ -77,7 +77,7 @@
   // no proxy (a static host): there are no lanes to switch, so show nothing
   fetch('/__laneshift/fallback', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject())).then(async (s) => {
     state = s
-    select.append(...s.lanes.map((l) => new Option(l))) // the proxy says which lanes exist
+    select.append(...[s.origin, ...s.lanes.filter((l) => l !== s.origin)].map((l) => new Option(l))) // the proxy says which lanes exist
     window.laneshiftFallback = s.lane
     answered = fromNavigation() || await fromHeaders().catch(() => null)
     mount(); paint()
