@@ -27,6 +27,7 @@ return [
         ['path' => '/demo/rcache/catalog', 'lane' => 'php', 'cache' => ['ttl' => 60, 'tags' => ['products']]],
         // Response cache (feature 22): the Go lane tags this response; ForgetTag on the Storage page invalidates it.
         ['path' => '/lane/go/tagged', 'lane' => 'go', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
+        ['path' => '/lane/php/tagged', 'lane' => 'php', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
         ['path' => '/lane/go/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Shadowed: Rust answers, the proxy replays to PHP and diffs.
         ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
