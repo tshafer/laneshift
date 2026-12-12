@@ -68,8 +68,8 @@ const LINKS = {
 }
 const featLinks = n => { const l = LINKS[n]; if (!l) return ''; const demo = l[1].startsWith('../') ? l[1] : `../demo/${l[1]}`; return `<div class="go"><a href="../docs/features/${l[0]}">Docs <i>→</i></a><a href="${demo}">Demo <i>→</i></a></div>` }
 // Each card wears the isometric logo of the demo that shows it (symbols from art/demo-iso.svg, the same art as the Demo menu).
-const LOGO = { 1: 'routes', 2: 'session', 3: 'session', 4: 'session', 5: 'cache', 6: 'cache', 7: 'queue', 8: 'models', 9: 'shadow', 10: 'doctor',
-  11: 'sanctum', 12: 'edge', 13: 'edge', 14: 'bench', 15: 'ops', 16: 'edge', 18: 'ops', 19: 'ops', 21: 'canary', 22: 'rcache', 23: 'console',
+const LOGO = { 1: 'routes', 2: 'session', 3: 'f-auth', 4: 'f-csrf', 5: 'cache', 6: 'f-locks', 7: 'queue', 8: 'models', 9: 'shadow', 10: 'doctor',
+  11: 'sanctum', 12: 'f-rate', 13: 'f-trace', 14: 'bench', 15: 'f-scaffold', 16: 'f-sse', 18: 'f-flags', 19: 'f-compose', 21: 'canary', 22: 'rcache', 23: 'console',
   24: 'signed', 25: 'crypt', 26: 'validation', 27: 'resources', 28: 'storage' }
 const logo = n => LOGO[n] ? `<svg class="dm-ico iso fl" viewBox="0 0 64 54" data-dmi="${LOGO[n]}" aria-hidden="true"><g class="ic"></g></svg>` : ''
 const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${logo(n)}<h3>${esc(t)}</h3><p>${esc(d)}</p>${featLinks(n)}</div>`

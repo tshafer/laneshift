@@ -160,12 +160,18 @@ cache.<span class="f">put</span>(<span class="s">"report:42"</span>, &amp;data, 
     </ol>
   </div>
   <div class="frame glow reveal"><div class="bar">storage/laneshift/shadow.jsonl<span class="sp">shape only</span></div>
-<pre class="jl"><span class="s">{</span>"ts":"…", "request_id":"…", "method":"GET",
- "path":"/api/v2/products", "route":"/api/v2/*",
- "primary":{"lane":"rust","status":<span class="n">&lt;int&gt;</span>,"ms":<span class="n">&lt;int&gt;</span>},
- "shadow": {"lane":"php", "status":<span class="n">&lt;int&gt;</span>,"ms":<span class="n">&lt;int&gt;</span>},
- "status_match":<span class="ok">true</span>, "body_match":<span class="ok">true</span>,
- "latency_delta_ms":<span class="n">&lt;int&gt;</span><span class="s">}</span>
+<pre class="jl">{
+  <span class="k">"ts"</span>: <span class="s">"…"</span>,
+  <span class="k">"request_id"</span>: <span class="s">"…"</span>,
+  <span class="k">"method"</span>: <span class="s">"GET"</span>,
+  <span class="k">"path"</span>: <span class="s">"/api/v2/products"</span>,
+  <span class="k">"route"</span>: <span class="s">"/api/v2/*"</span>,
+  <span class="k">"primary"</span>: { <span class="k">"lane"</span>: <span class="s">"rust"</span>, <span class="k">"status"</span>: <span class="n">&lt;int&gt;</span>, <span class="k">"ms"</span>: <span class="n">&lt;int&gt;</span> },
+  <span class="k">"shadow"</span>: { <span class="k">"lane"</span>: <span class="s">"php"</span>, <span class="k">"status"</span>: <span class="n">&lt;int&gt;</span>, <span class="k">"ms"</span>: <span class="n">&lt;int&gt;</span> },
+  <span class="k">"status_match"</span>: <span class="ok">true</span>,
+  <span class="k">"body_match"</span>: <span class="ok">true</span>,
+  <span class="k">"latency_delta_ms"</span>: <span class="n">&lt;int&gt;</span>
+}
 
 <span style="color:var(--t-c)">$ php artisan laneshift:shadow:report</span>
 <span style="color:var(--t-c)">  match rate · slow routes · mismatches</span></pre></div>
