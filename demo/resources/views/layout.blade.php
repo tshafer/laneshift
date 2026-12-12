@@ -9,8 +9,10 @@
 <link rel="stylesheet" href="/demo/demo.css">
 </head>
 <body>
+@use('App\Support\Lane')
 @php
-  $links = [['/shop','Shop'],['/cart','Cart'],['/demo/routes','Route map'],['/demo/search','Search'],['/demo/export','Export'],['/demo/session','Session'],['/demo/cache','Cache'],['/demo/queue','Queues'],['/demo/models','Models'],['/demo/shadow','Shadow'],['/demo/ops','Ops'],['/demo/edge','Edge'],['/demo/bench','Bench'],['/demo/doctor','Doctor'],['/site/','Site'],['/docs/','Docs']];
+  $lane = Lane::current(); $sw = Lane::switchPath(); $cartN = Lane::cartCount();
+  $links = [[Lane::url('/shop'),'Shop'],[Lane::url('/cart'),'Cart'.($cartN ? " ($cartN)" : '')],['/demo/routes','Route map'],['/demo/search','Search'],['/demo/export','Export'],['/demo/session','Session'],['/demo/cache','Cache'],['/demo/queue','Queues'],['/demo/models','Models'],['/demo/shadow','Shadow'],['/demo/ops','Ops'],['/demo/edge','Edge'],['/demo/bench','Bench'],['/demo/doctor','Doctor'],['/site/','Site'],['/docs/','Docs']];
 @endphp
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="topbar-in">
@@ -33,12 +35,25 @@
 </main>
 <footer class="statusbar" role="status" aria-label="Lane and timing">
   <div class="statusbar-in">
-    <span title="Lane that rendered this page"><span class="badge php" id="sb-lane">php</span> <span class="hide-s">rendered this page</span></span>
+    <span title="Lane that rendered this page"><span class="badge {{ $lane }}" id="sb-lane">{{ $lane }}</span> <span class="hide-s">rendered this page</span></span>
+    @if ($sw !== null)
+    <span class="pills" role="group" aria-label="Render this page with"><span class="hide-s mut">render with</span>@foreach (['php','rust','go'] as $l)<a class="pill {{ $l }}" data-lane="{{ $l }}" href="/lane/{{ $l }}{{ $sw }}" @if ($l === $lane) aria-current="true" @endif>{{ $l }}</a>@endforeach</span>
+    @endif
     <span>ttfb <b class="ms" id="sb-ttfb">…</b></span>
     <span class="hide-s">load <b class="ms" id="sb-load">…</b></span>
+    @if ($sw !== null)
+    <span class="hide-s" id="sb-hist" title="Last 5 loads per lane: ttfb / server render"></span>
+    <button type="button" class="alt cmp-btn" id="cmp-btn" aria-expanded="false" aria-controls="cmp">Compare</button>
+    @endif
     <span id="sb-last" class="push" aria-live="polite"><span class="mut">no lane calls yet</span></span>
     <span class="hide-s"><kbd>t</kbd> theme</span>
   </div>
+  @if ($sw !== null)
+  <div class="cmp" id="cmp" hidden data-path="{{ $sw }}">
+    <div class="cmp-head"><b>Same page, three lanes</b> <span class="mut">fetched 3 warm-up + 20 timed times per lane from this browser; dev machine, includes proxy hop; no caching</span></div>
+    <div class="cmp-body" id="cmp-body"><span class="mut">press Compare</span></div>
+  </div>
+  @endif
 </footer>
 <script src="/demo/demo.js"></script>
 @stack('scripts')
