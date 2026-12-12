@@ -41,6 +41,9 @@ export default defineConfig({
         { text: '16. SSE and WebSocket', link: '/features/streaming' },
         { text: '18. Flags and maintenance', link: '/features/flags-maintenance' },
         { text: '19. Docker compose', link: '/features/compose' },
+        { text: '22. Response-cache tags', link: '/features/response-cache-tags' },
+        { text: '28. Storage and uploads', link: '/features/storage' },
+        { text: '28. Broadcasting', link: '/features/broadcasting' },
       ]},
       { text: 'Guides', items: [
         { text: 'Migration guide', link: '/migration' },
