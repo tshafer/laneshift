@@ -37,7 +37,7 @@ func newInertiaDemo(a *app) *inertiaDemo {
 	}
 	d.in = laneshift.NewInertia(laneshift.InertiaConfig{
 		PublicDir: "public",
-		Sessions:  a.sessions,
+		Sessions:  a.h.Raw().Sessions,
 		RootView: func(pageJSON string, page *laneshift.InertiaPage) string {
 			e := manifest["resources/js/inertia.js"]
 			var head strings.Builder
@@ -79,7 +79,7 @@ func (d *inertiaDemo) routes(mux *http.ServeMux) {
 
 func (d *inertiaDemo) items(r *http.Request) []map[string]any {
 	var out []map[string]any
-	if v, ok, _ := d.a.cache.Get(r.Context(), inertiaKey); ok {
+	if v, ok, _ := d.a.h.Raw().Cache.Get(r.Context(), inertiaKey); ok {
 		if s, ok := v.(string); ok {
 			_ = json.Unmarshal([]byte(s), &out)
 		}
@@ -144,7 +144,7 @@ func (d *inertiaDemo) store(w http.ResponseWriter, r *http.Request) {
 		d.needSession(w, req)
 		return
 	}
-	if !d.a.sessions.VerifyCSRF(r, laneshift.FromContext(r.Context())) {
+	if !d.a.h.Raw().Sessions.VerifyCSRF(r, laneshift.FromContext(r.Context())) {
 		http.Error(w, "CSRF token mismatch.", 419)
 		return
 	}
@@ -165,13 +165,13 @@ func (d *inertiaDemo) store(w http.ResponseWriter, r *http.Request) {
 			all = all[len(all)-20:]
 		}
 		b, _ := json.Marshal(all)
-		_ = d.a.cache.Put(r.Context(), inertiaKey, string(b), 300*time.Second)
+		_ = d.a.h.Raw().Cache.Put(r.Context(), inertiaKey, string(b), 300*time.Second)
 		flash.Flash = map[string]any{"toast": "Added " + name + " (go lane)"}
 	} else {
 		flash.Errors = laneshift.ErrorBags{"default": errs}
 		flash.Old = map[string]any{"name": in["name"], "qty": in["qty"]}
 	}
-	if err := laneshift.WriteFlash(r.Context(), d.a.sessions, req.Session.ID, flash); err != nil {
+	if err := laneshift.WriteFlash(r.Context(), d.a.h.Raw().Sessions, req.Session.ID, flash); err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
