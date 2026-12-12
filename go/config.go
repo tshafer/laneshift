@@ -50,6 +50,8 @@ type Config struct {
 	Session SessionConfig `json:"session"`
 	Cache   CacheConfig   `json:"cache"`
 	Queue   QueueConfig   `json:"queue"`
+
+	Tracing TracingConfig `json:"tracing"`
 }
 
 // AppConfig carries the encryption keys.
@@ -122,6 +124,7 @@ func ParseConfig(raw []byte) (*Config, error) {
 		return nil, fmt.Errorf("laneshift: parse config: %w", err)
 	}
 	c.applyEnv()
+	c.applyTracingEnv()
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}

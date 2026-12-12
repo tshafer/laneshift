@@ -12,6 +12,10 @@ session, auth, CSRF, cache, locks and queue (see `ARCHITECTURE.md` §3, §6, §7
 | `Lock::acquire` (§6) | `Cache.Lock(name, ttl).Acquire/Release/Refresh/Block`, `Cache.WithLock` |
 | `Queue::push/work` (§7) | `Queue.Push/PushTo/Work/WorkOnce`, failures → `failed_jobs` |
 | health | `MountHealth(mux, "go")` → `/__laneshift/health` |
+| Sanctum auth (§11) | `NewSanctum(db)`, `Authenticate(r)`, `Middleware(abilities...)`, `CreateToken`, `Revoke`; `AccessToken.Can/Cant` |
+| rate limiting (§12) | `NewRateLimiter(cache)`: `Hit/Attempts/TooManyAttempts/Remaining/AvailableIn/Clear/Attempt`; `Throttle(name, resolver)`, `PerMinute(n).By(key)`, `ClientIP`, `SetTrustedProxies` |
+| tracing (§13) | `NewTracing`/`NewTracingFromConfig` → `Middleware`, `RoundTripper`; `ParseTraceparent`, `TraceFromContext`, `LoggerFromContext`, `NewOTLPExporter` |
+| maintenance + flags (§18) | `Maintenance{File, Cache}.Middleware`; `Features.Get/Set/Delete/Enabled/Require`, `Bucket` |
 
 Sessions: Laravel encrypted cookies (AES-CBC/GCM, `APP_KEY`, `APP_PREVIOUS_KEYS`, HMAC cookie-name
 prefix), `redis` and `database` stores, PHP-`serialize` and `json` session serialization.
@@ -24,10 +28,24 @@ Queue notes: `Push` writes a Laravel-valid payload (`CallQueuedHandler@call`, se
 `Work` only runs jobs addressed to its lane; others are put back at the tail, so prefer a dedicated queue per lane.
 Retries use `Queue.Tries`/payload `maxTries` and `Backoff`; exhausted jobs go to `failed_jobs`.
 
+## Round 2 wiring
+```go
+tr, shutdown, _ := laneshift.NewTracingFromConfig(cfg, "go", os.Stdout) // JSON logs (+ OTLP when configured)
+defer shutdown(ctx)
+rl := laneshift.NewRateLimiter(cache)
+san := laneshift.NewSanctum(db)
+maint := &laneshift.Maintenance{File: "storage/framework/down", Cache: cache}
+mux.Handle("GET /api/me", rl.Throttle("api", func(r *http.Request) []laneshift.Limit {
+	return []laneshift.Limit{laneshift.PerMinute(60).By(laneshift.ClientIP(r))}
+})(san.Middleware("read")(meHandler)))
+handler := tr.Middleware(sessions.Middleware(maint.Middleware(mux)))
+```
+Sanctum's session fallback is opt-in (`san.Sessions`, `san.StatefulDomains`). `laneshift.SetTrustedProxies` controls which peers may set `X-Forwarded-For` (default loopback).
+
 ## Tests
 ```
 cd go && go test ./...          # needs redis-server on PATH
-cd go/testdata && composer install   # (or LARAVEL_VENDOR=/path/to/vendor) enables the real-Laravel tests
+cd go/testdata && composer install   # laravel/framework + sanctum + predis; or LARAVEL_VENDOR=/path/to/vendor. Enables the real-Laravel tests
 ```
 Without the vendor dir the cross-language tests skip; everything else uses a real `redis-server`
 (started on a random port) and a real sqlite database.

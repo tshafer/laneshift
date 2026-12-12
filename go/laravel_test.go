@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -272,7 +273,7 @@ func TestCacheSharedWithLaravel(t *testing.T) {
 	if got := php(t, with(map[string]any{"op": "cache_get", "key": "from_go"}))["value"]; got != "bonjour" {
 		t.Fatalf("laravel read: %v", got)
 	}
-	if got := php(t, with(map[string]any{"op": "cache_get", "key": "n_from_go"}))["value"]; got != float64(99) {
+	if got := php(t, with(map[string]any{"op": "cache_get", "key": "n_from_go"}))["value"]; fmt.Sprint(got) != "99" { // predis hands numerics back as strings
 		t.Fatalf("laravel int read: %#v", got)
 	}
 	if got := php(t, with(map[string]any{"op": "cache_get", "key": "list_from_go"}))["value"]; !strings.Contains(toJSON(got), `"a"`) {

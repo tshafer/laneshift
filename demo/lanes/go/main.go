@@ -99,8 +99,18 @@ func main() {
 			log.Printf("queue worker stopped: %v", err)
 		}
 	}()
-	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: a.sessions.Middleware(mux)}
-	go func() { <-ctx.Done(); srv.Close() }()
+	r2, shutdownTracing, err := newRound2(a, cfg)
+	must(err)
+	r2.routes(mux)
+	// request id + traceparent outermost; maintenance mode after sessions so it can read cookies only it owns.
+	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: r2.tracing.Middleware(a.sessions.Middleware(r2.maint.Middleware(mux)))}
+	go func() {
+		<-ctx.Done()
+		srv.Close()
+		sctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		shutdownTracing(sctx)
+	}()
 	log.Printf("go lane listening on %s", srv.Addr)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
