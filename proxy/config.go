@@ -39,6 +39,7 @@ type rawConfig struct {
 	Console *struct {
 		Token string `json:"token"`
 	} `json:"console"`
+	AllowForceLane bool `json:"allow_force_lane"`
 }
 
 type Route struct {
@@ -63,6 +64,7 @@ type Config struct {
 	RateLimitRedis   string
 	RateLimitPrefix  *string
 	RateLimitDefault *RateLimit
+	AllowForceLane   bool   // §31: honour X-Laneshift-Force-Lane from loopback peers (dev/test only)
 	ConsoleToken     string // §23: when set, the console needs `Authorization: Bearer <token>`
 	hash             [32]byte
 }
@@ -161,6 +163,7 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 		}
 		c.RateLimitRedis, c.RateLimitPrefix, c.RateLimitDefault = rl.Redis, rl.Prefix, rl.Default
 	}
+	c.AllowForceLane = rc.AllowForceLane
 	if rc.Console != nil {
 		c.ConsoleToken = rc.Console.Token
 	}

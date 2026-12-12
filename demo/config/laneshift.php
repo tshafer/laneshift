@@ -32,6 +32,21 @@ return [
         ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
     ],
 
+    // Contracts (§31B): PHP serves the #[Handles] classes of app/Contracts like any other lane; contracts/ is committed.
+    'contracts' => [
+        'paths' => [app_path('Contracts')],
+        'out' => base_path('contracts'),
+        'rust' => base_path('lanes/rust/src/contracts.rs'),
+        'go' => base_path('lanes/go/contracts/contracts.go'),
+        'go_package' => 'contracts',
+        'php' => app_path('Http/Requests/Contracts'),
+        'php_namespace' => 'App\\Http\\Requests\\Contracts',
+        'serve' => true,
+    ],
+
+    // Dev/test only: lets the contract tests pick the lane with X-Laneshift-Force-Lane (loopback peers only).
+    'allow_force_lane' => true,
+
     // Read by the proxy (ARCHITECTURE.md §11). Redis URL and cache prefix default to $REDIS_URL / $CACHE_PREFIX.
     'rate_limit' => [
         'redis' => 'redis://127.0.0.1:'.env('REDIS_PORT', 6379).'/'.env('REDIS_CACHE_DB', 0),

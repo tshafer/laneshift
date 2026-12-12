@@ -13,6 +13,12 @@ return [
         // ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
     ],
 
+    // Read #[Lane] / #[PinnedToPhp] attributes from controllers (ARCHITECTURE §31A). Explicit `routes` above win.
+    'attributes' => true,
+
+    // Dev/test only (§31): let `X-Laneshift-Force-Lane: php|rust|go` from a loopback peer pick the lane. Never on in production.
+    'allow_force_lane' => (bool) env('LANESHIFT_ALLOW_FORCE_LANE', false),
+
     'shadow' => [
         'sample' => 0.1,
         'report' => storage_path('laneshift/shadow.jsonl'),
@@ -49,5 +55,17 @@ return [
         'rust' => base_path('lanes/rust/src/models.rs'),
         'go' => base_path('lanes/go/models/models.go'),
         'go_package' => 'models',
+    ],
+
+    // Typed contracts (ARCHITECTURE §31B): laneshift:contracts:generate|diff|test.
+    'contracts' => [
+        'paths' => [app_path('Contracts')],          // directories scanned for #[Contract] classes
+        'out' => base_path('contracts'),             // openapi.json + fixtures/
+        'rust' => base_path('lanes/rust/src/contracts.rs'),
+        'go' => base_path('lanes/go/contracts/contracts.go'),
+        'go_package' => 'contracts',
+        'php' => app_path('Http/Requests/Contracts'), // generated FormRequests
+        'php_namespace' => 'App\\Http\\Requests\\Contracts',
+        'serve' => false,                            // register routes for #[Handles] classes (PHP as a lane)
     ],
 ];

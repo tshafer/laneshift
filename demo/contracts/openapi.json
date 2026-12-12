@@ -1,0 +1,549 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "laneshift contracts",
+        "version": "1"
+    },
+    "paths": {
+        "/api/billing/invoices": {
+            "post": {
+                "operationId": "billing.invoice.create",
+                "summary": "Create a draft invoice. Validation errors are Laravel 422s.",
+                "x-laneshift": {
+                    "name": "CreateInvoice",
+                    "sideEffects": "writes",
+                    "shadowSafe": false,
+                    "timeoutMs": 5000,
+                    "status": 201
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "customer": {
+                                        "type": "string",
+                                        "x-laneshift-rules": "required|string|min:2|max:60",
+                                        "example": "Acme Ltd"
+                                    },
+                                    "currency": {
+                                        "type": "string",
+                                        "x-laneshift-rules": "sometimes|in:USD,EUR",
+                                        "default": "USD"
+                                    },
+                                    "lines": {
+                                        "type": "array",
+                                        "items": {
+                                            "$ref": "#/components/schemas/LineInput"
+                                        },
+                                        "x-laneshift-rules": "required|array|min:1"
+                                    },
+                                    "note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "x-laneshift-rules": "nullable|string"
+                                    }
+                                },
+                                "required": [
+                                    "customer",
+                                    "lines"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CreateInvoiceResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationError"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "invoice.duplicate",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "x-laneshift-errors": [
+                            {
+                                "code": "invoice.duplicate",
+                                "message": "An open invoice for :customer already exists."
+                            }
+                        ]
+                    }
+                }
+            },
+            "get": {
+                "operationId": "billing.invoice.list",
+                "summary": "Paginated invoices, optionally filtered by status.",
+                "x-laneshift": {
+                    "name": "ListInvoices",
+                    "sideEffects": "none",
+                    "shadowSafe": true,
+                    "timeoutMs": 3000,
+                    "status": 200
+                },
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/InvoiceStatus"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ListInvoicesResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/billing/invoices/{id}": {
+            "get": {
+                "operationId": "billing.invoice.find",
+                "summary": "Fetch one invoice with its lines.",
+                "x-laneshift": {
+                    "name": "FindInvoice",
+                    "sideEffects": "none",
+                    "shadowSafe": true,
+                    "timeoutMs": 2000,
+                    "status": 200
+                },
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FindInvoiceResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "invoice.not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "x-laneshift-errors": [
+                            {
+                                "code": "invoice.not_found",
+                                "message": "Invoice :id was not found."
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "CreateInvoiceRequest": {
+                "type": "object",
+                "description": "Create a draft invoice. Validation errors are Laravel 422s.",
+                "properties": {
+                    "customer": {
+                        "type": "string",
+                        "x-laneshift-rules": "required|string|min:2|max:60",
+                        "x-laneshift-in": "body",
+                        "example": "Acme Ltd"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "x-laneshift-rules": "sometimes|in:USD,EUR",
+                        "x-laneshift-in": "body",
+                        "default": "USD"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LineInput"
+                        },
+                        "x-laneshift-rules": "required|array|min:1",
+                        "x-laneshift-in": "body"
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "x-laneshift-rules": "nullable|string",
+                        "x-laneshift-in": "body"
+                    }
+                },
+                "required": [
+                    "customer",
+                    "lines"
+                ]
+            },
+            "CreateInvoiceResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/InvoiceStatus"
+                    },
+                    "total_cents": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "total_cents"
+                ]
+            },
+            "ErrorResponse": {
+                "type": "object",
+                "required": [
+                    "message",
+                    "code"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    }
+                }
+            },
+            "FindInvoiceRequest": {
+                "type": "object",
+                "description": "Fetch one invoice with its lines.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "x-laneshift-rules": "required|integer|min:1",
+                        "x-laneshift-in": "path",
+                        "example": 1
+                    }
+                },
+                "required": [
+                    "id"
+                ]
+            },
+            "FindInvoiceResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "customer": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/InvoiceStatus"
+                    },
+                    "total_cents": {
+                        "type": "integer"
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Free text, null when none."
+                    },
+                    "issued_on": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LineItem"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "customer",
+                    "status",
+                    "total_cents",
+                    "note",
+                    "issued_on",
+                    "lines"
+                ]
+            },
+            "InvoiceStatus": {
+                "type": "string",
+                "description": "Lifecycle of an invoice.",
+                "enum": [
+                    "draft",
+                    "open",
+                    "paid",
+                    "void"
+                ],
+                "x-enum-varnames": [
+                    "Draft",
+                    "Open",
+                    "Paid",
+                    "Void"
+                ]
+            },
+            "InvoiceSummary": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "customer": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/InvoiceStatus"
+                    },
+                    "total_cents": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "customer",
+                    "status",
+                    "total_cents"
+                ]
+            },
+            "LineInput": {
+                "type": "object",
+                "description": "A line the client wants on a new invoice.",
+                "properties": {
+                    "sku": {
+                        "type": "string",
+                        "x-laneshift-rules": "required|string|min:2|max:32",
+                        "example": "SKU-100"
+                    },
+                    "qty": {
+                        "type": "integer",
+                        "x-laneshift-rules": "required|integer|min:1|max:100"
+                    },
+                    "unit_cents": {
+                        "type": "integer",
+                        "x-laneshift-rules": "required|integer|min:0"
+                    }
+                },
+                "required": [
+                    "sku",
+                    "qty",
+                    "unit_cents"
+                ]
+            },
+            "LineItem": {
+                "type": "object",
+                "description": "One invoiced line.",
+                "properties": {
+                    "sku": {
+                        "type": "string"
+                    },
+                    "qty": {
+                        "type": "integer"
+                    },
+                    "unit_cents": {
+                        "type": "integer",
+                        "description": "Price of one unit in cents."
+                    }
+                },
+                "required": [
+                    "sku",
+                    "qty",
+                    "unit_cents"
+                ]
+            },
+            "ListInvoicesRequest": {
+                "type": "object",
+                "description": "Paginated invoices, optionally filtered by status.",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "x-laneshift-rules": "sometimes|integer|min:1",
+                        "x-laneshift-in": "query",
+                        "default": 1
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "x-laneshift-rules": "sometimes|integer|min:1|max:50",
+                        "x-laneshift-in": "query",
+                        "default": 10
+                    },
+                    "status": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/InvoiceStatus"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-laneshift-rules": "nullable",
+                        "x-laneshift-in": "query"
+                    }
+                }
+            },
+            "ListInvoicesResponse": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InvoiceSummary"
+                        }
+                    },
+                    "meta": {
+                        "$ref": "#/components/schemas/PageMeta"
+                    }
+                },
+                "required": [
+                    "data",
+                    "meta"
+                ]
+            },
+            "PageMeta": {
+                "type": "object",
+                "description": "Page position of a list response.",
+                "properties": {
+                    "current_page": {
+                        "type": "integer"
+                    },
+                    "per_page": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "last_page": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "current_page",
+                    "per_page",
+                    "total",
+                    "last_page"
+                ]
+            },
+            "ValidationError": {
+                "type": "object",
+                "required": [
+                    "message",
+                    "errors"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
