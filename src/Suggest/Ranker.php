@@ -28,6 +28,11 @@ class Ranker
         foreach ($routes as $r) {
             $path = '/'.ltrim($r['uri'], '/');
             $methods = array_values(array_diff(explode('|', $r['method']), ['HEAD']));
+            if (\Laneshift\Livewire::isLivewire($path, $r['name'] ?? null, $r['action'] ?? null)) {
+                $out[] = ['route' => $path, 'methods' => implode('|', $methods), 'pinned' => 'Livewire', 'action' => (string) ($r['action'] ?? '')];
+
+                continue;
+            }
             if (preg_match(self::SKIP, ltrim($path, '/')) || array_filter($ignore, fn ($re) => preg_match($re, ltrim($path, '/'))) || $map->laneFor($path, $methods[0] ?? 'GET') !== 'php') {
                 continue;
             }
@@ -75,7 +80,7 @@ class Ranker
             $out[] = ['route' => $path, 'methods' => implode('|', $methods), 'score' => (int) round(.6 * $safe + .4 * $value),
                 'safe' => $safe, 'value' => $value, 'why' => $why, 'action' => (string) ($r['action'] ?? '')];
         }
-        usort($out, fn ($a, $b) => [$b['score'], $a['route']] <=> [$a['score'], $b['route']]);
+        usort($out, fn ($a, $b) => [isset($a['pinned']), $b['score'] ?? 0, $a['route']] <=> [isset($b['pinned']), $a['score'] ?? 0, $b['route']]);
 
         return $out;
     }
