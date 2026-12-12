@@ -39,10 +39,10 @@ let ls = laneshift::Laneshift::connect(cfg).await?;              // Redis and th
 | Item | Signature |
 |---|---|
 | `Cache::get / put / add / increment / forget` | `get(key) -> Option<Value>`, `put(key, &Value, Duration)`, `add(...) -> bool`, `increment(key, by) -> i64`, `forget(key) -> bool`. |
-| `Cache::remember` | `(key, Duration, || async { Value }) -> Value`. |
+| `Cache::remember` | `(key, Duration, \|\| async { Value }) -> Value`. |
 | `Lock::acquire` | `async (&Cache, name, Duration) -> Result<Option<Guard>>`; `Guard::release()` compares the owner token. |
 | `Queue::push` / `push_to` | `(queue, display_name, handler, &serde_json::Value, Option<Duration>) -> job id`; `push_to` names the lane. |
-| `Queue::work` / `work_once` | `(queue, |Job| async { Result<(), String> })`. Needs `database.url` for `failed_jobs`. |
+| `Queue::work` / `work_once` | `(queue, \|Job\| async { Result<(), String> })`. Needs `database.url` for `failed_jobs`. |
 
 `Value` is the PHP value type (`Null`, `Bool`, `Int`, `Float`, `Str`, `Array`, `Object`) from `laneshift::php`.
 

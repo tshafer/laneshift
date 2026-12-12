@@ -5,7 +5,7 @@ Lanes accept `Authorization: Bearer <id>|<secret>` and check it against Laravel'
 | Step | Rule |
 |---|---|
 | Parse | The last case-insensitive `Bearer ` in the header, cut at `,`. |
-| Look up | `id|secret`: row `id`, then `hash_equals(token, sha256(secret))`. A bare token without `|` is looked up by `sha256(token)`. |
+| Look up | `id\|secret`: row `id`, then `hash_equals(token, sha256(secret))`. A bare token without `\|` is looked up by `sha256(token)`. |
 | Reject | `expires_at` in the past, `created_at` older than `sanctum.expiration` minutes, non-numeric id, empty secret. |
 | Provider check | A token yields a user only when `tokenable_type` equals the configured user model (default `App\Models\User`). |
 | On success | `last_used_at` is written (Rust: unless `track_last_used_at` is `false`). |

@@ -96,7 +96,7 @@ Every lane prints one JSON object per line.
 
 - **Rust** (`trace::log`): `ts`, `level`, `lane`, `msg`, `request_id`, `trace_id`, `span_id` plus your fields. The request line adds `method`, `path`, `status`, `ms`, `parent_span_id`. `trace::recent_logs(Some(id))` returns the last 200 lines, newest last, for a debug page.
 - **Go** (`slog`): `time`, `level`, `msg`, `lane`, then `request_id`, `trace_id`, `span_id` whenever the context carries a span. `LANESHIFT_LOG_LEVEL` (`debug|info|warn|error`) sets the level.
-- The access log never contains the query string, and `/__laneshift/health` is not logged.
+- The lane access logs never contain the query string. Go skips `/__laneshift/health` (`Tracing.SkipPaths`); the Rust `trace_layer` has no skip list, so it logs health probes too unless you mount the health router outside the layer.
 
 ### The proxy's access log
 
