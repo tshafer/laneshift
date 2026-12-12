@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Feature 15. make:lane preview (MakeLaneCommand validation + file list) and laneshift:suggest (exact Ranker.php port).
 import { computed, reactive, ref } from 'vue'
+import { useLive } from './kit/live'
 import { rank, validateMakeLane, scaffoldFiles, type RouteRow, type ShadowEntry } from './lib/ranker.ts'
 
 interface R { uri: string; write: boolean; auth: boolean; session: boolean; hits: number; p95: number; diffs: number }
@@ -26,6 +27,13 @@ function pick(p: { id: string }) {
 function reset() { routes.value = base(); kind.value = 'rust'; name.value = 'reports'; route.value = '/reports/*'; models.value = false; moved.value = []; preset.value = ''; tab.value = 'config' }
 function addRoute() { routes.value.push({ uri: 'api/new', write: false, auth: false, session: false, hits: 10, p95: 50, diffs: 0 }) }
 
+// Live: `php artisan laneshift:suggest --json` of the running app (artisan, so only the PHP lane can answer).
+const { st, call } = useLive()
+const app = ref<{ route: string; methods: string; score: number; safe: number; value: number; why: string[]; pinned?: string }[] | null>(null)
+async function load() {
+  const h = await call('/lane/php/widgets/suggest')
+  if (h?.json?.routes) app.value = h.json.routes.filter((r: any) => !r.pinned)
+}
 const err = computed(() => validateMakeLane(kind.value, name.value, route.value))
 const files = computed(() => (err.value ? [] : scaffoldFiles(kind.value, models.value)))
 const tree = computed(() => `lanes/${name.value}/\n` + files.value.map((f, i) => (i === files.value.length - 1 ? '└── ' : '├── ') + f).join('\n'))
@@ -48,7 +56,7 @@ const ann = computed(() => ranked.value.length ? `top candidate ${ranked.value[0
 </script>
 
 <template>
-  <WidgetFrame title="laneshift:make:lane · laneshift:suggest" :announce="ann" @reset="reset">
+  <WidgetFrame title="laneshift:make:lane · laneshift:suggest" :live="st.mode === 'live' ? st : undefined" generator="laneshift:make:lane and laneshift:suggest" note="make:lane and the sample routes are computed here; artisan only runs on the PHP lane" :announce="ann" @reset="reset(); app = null">
     <Presets v-model="preset" :items="presets" label="try" @pick="pick" />
     <h4 class="wg-label">make:lane</h4>
     <div class="wg-row">
@@ -60,7 +68,20 @@ const ann = computed(() => ranked.value.length ? `top candidate ${ranked.value[0
     </div>
     <p v-if="err" class="wg-bad" role="alert">✗ {{ err }}</p>
     <Hl v-else block class="wg-log" aria-label="scaffold tree" lang="tree" :text="tree" />
-    <h4 class="wg-label">suggest · routes (simulated traffic and shadow data)</h4>
+    <h4 class="wg-label">suggest · this app</h4>
+    <div class="wg-row">
+      <button type="button" class="wg-btn sm primary" @click="load">run laneshift:suggest on the server</button>
+      <span class="wg-hint">{{ app ? app.length + ' candidates from the real route list and shadow report (PHP lane)' : 'needs the running stack' }}</span>
+    </div>
+    <ol v-if="app" class="wg-log" aria-label="this app's candidates" style="padding-left:2.2em;list-style-position:outside">
+      <li v-for="c in app" :key="c.methods + c.route">
+        <b>{{ c.route }}</b> <span class="wg-dim">{{ c.methods }}</span> · score <b>{{ c.score }}</b> · safe {{ c.safe }} · value {{ c.value }}
+        <div class="wg-row" style="gap:4px"><span v-for="w in c.why" :key="w" class="wg-pill" data-lane="none">{{ w }}</span>
+          <button type="button" class="wg-btn sm" @click="move(c.route)">move this</button></div>
+      </li>
+      <li v-if="!app.length" class="wg-dim">nothing left on php to move</li>
+    </ol>
+    <h4 class="wg-label">suggest · try your own (made-up routes and traffic)</h4>
     <div v-for="(r, i) in routes" :key="i" class="wg-row" style="gap:6px">
       <input v-model="r.uri" class="wg-input" style="width:130px" :aria-label="'route ' + (i + 1) + ' uri'" spellcheck="false" />
       <label class="wg-check"><input v-model="r.write" type="checkbox" /> write</label>

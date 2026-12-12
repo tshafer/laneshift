@@ -124,3 +124,9 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 
 ## Known shape differences (not PHP's)
 - Rust `/s3/presign` needs a `path` query (400 without) and Go `/storage/s3` answered 500 in this stack; PHP answers 200 with both lanes' keys.
+
+## Docs widget endpoints
+
+`POST /lane/{php,rust,go}/widgets/inertia` (runs the posted request through that lane's Inertia engine, writes nothing) and
+`GET /demo/widgets/probe` (matched by no route, so the fallback lane answers; `?down=1` makes rust/go answer 503).
+`GET /lane/php/widgets/{suggest,models}` are PHP only: they are artisan commands.

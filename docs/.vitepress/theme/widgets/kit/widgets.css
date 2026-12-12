@@ -109,6 +109,7 @@
 .wg-hl { margin: 0; display: inline; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: none; }
 pre.wg-hl, pre.wg-log, .wg-log pre { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 var(--font-mono); }
 
+.wg-code code .tk-p { color: var(--muted-foreground); }
 /* CodeEdit: transparent textarea over a highlighted <pre>; both share font metrics and scroll */
 .wg-edit { border: 1px solid var(--edge); border-radius: 2px; background: var(--background); min-width: 0; }
 .wg-edit:focus-within { border-color: var(--signal-ink); box-shadow: var(--glow); }
@@ -129,3 +130,5 @@ pre.wg-hl, pre.wg-log, .wg-log pre { display: block; white-space: pre-wrap; over
 /* The docs' prose size (.vp-doc p, li: 17px) must not leak into widgets: they keep the widget's 12.5px, hints 11px. */
 .vp-doc .wg p, .vp-doc .wg li { font-size: inherit; line-height: 1.5; }
 .vp-doc .wg .wg-hint { font-size: 11px; }
+.vp-doc .wg p.wg-hint { margin: 4px 0 0; overflow-wrap: anywhere; }
+.vp-doc .wg .wg-log li { margin: 0; }

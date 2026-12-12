@@ -2,6 +2,7 @@
 // Feature 8. Port of Laneshift\Models\Generator (TYPES, castKind, columnKind, goName, rust(), go()) fed by a
 // CREATE TABLE or Schema::create parser instead of a live DB.
 import { computed, ref } from 'vue'
+import { useLive } from './kit/live'
 
 type Kind = 'int' | 'bool' | 'float' | 'string' | 'datetime' | 'date' | 'json' | 'decimal'
 const TYPES: Record<Kind, [string, string]> = {
@@ -118,6 +119,23 @@ const src = ref(SAMPLES.mysql), casts = ref('meta:array, price:decimal:2'), hidd
 function pick(p: { id: string }) { src.value = (SAMPLES as any)[p.id]; casts.value = p.id === 'mysql' ? 'meta:array, price:decimal:2' : ''; hidden.value = ''; preset.value = p.id }
 function reset() { pick({ id: 'mysql' }) }
 
+// Live: the real Laneshift\Models\Generator over the demo app's Eloquent models and database (PHP), then the rust and go lanes
+// serving a real row through the structs it generated.
+const { st, call } = useLive()
+const app = ref<{ models: { name: string; table: string; fields: unknown[] }[]; rust: string; go: string } | null>(null)
+const rows = ref<{ lane: 'rust' | 'go'; status: number; text: string }[]>([])
+const appLang = ref('rust')
+async function load() {
+  const h = await call('/lane/php/widgets/models')
+  if (!h?.json?.rust) return
+  app.value = h.json
+  rows.value = []
+  for (const lane of ['rust', 'go'] as const) {
+    const r = await call(`/lane/${lane}/products?limit=1`)
+    if (r) rows.value = [...rows.value, { lane, status: r.status, text: r.text.trim().slice(0, 300) }]
+  }
+}
+const appTabs = computed(() => [{ id: 'rust', label: 'models.rs', lane: 'rust', code: app.value?.rust ?? '' }, { id: 'go', label: 'models.go', lane: 'go', code: app.value?.go ?? '' }])
 const model = computed(() => {
   const p = /Schema::create/.test(src.value) ? parseMigration(src.value) : parseSql(src.value)
   if (typeof p === 'string') return { err: p }
@@ -156,8 +174,18 @@ const ann = computed(() => ('err' in model.value ? `parse error: ${(model.value 
 </script>
 
 <template>
-  <WidgetFrame title="database/migrations → lanes/*/models" :announce="ann" @reset="reset">
-    <Presets v-model="preset" :items="presets" label="paste" @pick="pick" />
+  <WidgetFrame title="database/migrations → lanes/*/models" :live="st.mode === 'live' ? st : undefined" generator="laneshift:models" note="pasted SQL is converted here; the button runs the real command on the PHP lane" :announce="ann" @reset="reset(); app = null">
+    <div class="wg-row">
+      <button type="button" class="wg-btn primary" @click="load">generate from this app's database</button>
+      <span class="wg-hint">{{ app ? app.models.map((m) => `${m.name} (${m.table}, ${m.fields.length})`).join(' · ') : 'needs the running stack' }}</span>
+    </div>
+    <template v-if="app">
+      <CodeOut v-model="appLang" :tabs="appTabs" copy-label="copy struct" />
+      <ul class="wg-log" style="list-style:none;margin:0;padding:6px 10px">
+        <li v-for="r in rows" :key="r.lane" style="overflow-wrap:anywhere"><LanePill :lane="r.lane" /> {{ r.status }} <span class="wg-dim">/lane/{{ r.lane }}/products?limit=1</span> <code>{{ r.text }}</code></li>
+      </ul>
+    </template>
+    <Presets v-model="preset" :items="presets" label="or paste" @pick="pick" />
     <label class="wg-label" for="mi-src">CREATE TABLE or Schema::create migration</label>
     <CodeEdit id="mi-src" v-model="src" rows="9" @input="preset = ''" />
     <div class="wg-two">

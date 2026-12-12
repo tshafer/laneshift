@@ -91,7 +91,7 @@ const ann = computed(() => (gen.value.error ? 'contract has errors' : breaking.v
 </script>
 
 <template>
-  <WidgetFrame title="php artisan laneshift:contracts:generate" :announce="ann" @reset="reset">
+  <WidgetFrame generator="laneshift:contracts:generate" title="php artisan laneshift:contracts:generate" :announce="ann" @reset="reset">
     <Presets v-model="preset" :items="presets" label="edit" @pick="(p: any) => (text = presets.find((x) => x.id === p.id)!.f(DEFAULT))" />
     <div class="wg-two">
       <div>

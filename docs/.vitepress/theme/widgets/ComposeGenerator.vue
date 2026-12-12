@@ -37,7 +37,7 @@ const ann = computed(() => `${Object.keys(files.value).length} files: ${Object.k
 </script>
 
 <template>
-  <WidgetFrame title="php artisan laneshift:compose --stdout" :announce="ann" @reset="reset">
+  <WidgetFrame generator="laneshift:compose" title="php artisan laneshift:compose --stdout" :announce="ann" @reset="reset">
     <Presets v-model="preset" :items="presets" label="stack" @pick="pick" />
     <div class="wg-row">
       <label class="wg-check"><input v-model="s.rust" type="checkbox" @change="fire++" /> <LanePill lane="rust" /> lane</label>
