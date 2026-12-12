@@ -16,7 +16,6 @@ whatever the fallback is; their pages say `pinned to PHP: needs artisan` where a
 | `/demo/queue` | yes | yes | yes | static shell, JS calls /lane/*/queue and /demo/events |
 | `/demo/models` | yes | yes | yes | generated model files, read at export time |
 | `/demo/shadow` | yes | yes | yes | static shell; the report table is a PHP-pinned fragment (/demo/shadow/data) |
-| `/demo/storage` | yes | yes | yes | static shell (user id substituted) |
 | `/demo/edge` | yes | yes | yes | static shell, JS calls /demo/edge/* and the lanes |
 | `/demo/rcache` | yes | yes | yes | static shell |
 | `/demo/console` | yes | yes | yes | static shell |

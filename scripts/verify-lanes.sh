@@ -50,6 +50,7 @@ JSON=(-H 'Content-Type: application/json' -H "X-CSRF-TOKEN: $csrf")
 # ---- every /demo page is rendered by PHP (not counted towards a lane badge: the badge is about the feature) ----
 for v in "$HERE"/demo/resources/views/demo/*.blade.php; do
   n=$(basename "$v" .blade.php)
+  case $n in serve-all|shadow-data) continue;; esac   # fragments / POST-only, not pages
   check GET "/demo/$n" php 200 '<h1'
 done
 check GET /demo/home php 200 '[Ll]aneshift'
@@ -87,7 +88,9 @@ for l in php rust go; do
   check POST "/lane/$l/cache"                   $l 200 'stored|ok' "${JSON[@]}" -d "{\"key\":\"verify-$l\",\"value\":\"v-$l-$$\"}"
   check GET  "/lane/$l/cache?key=verify-$l"     $l 200 "v-$l-$$"
   pk queue;   check POST "/lane/$l/queue"                   $l 200 'queued|lane|pushed' "${JSON[@]}" -d '{"target":"php","note":"verify-lanes"}'
-  pk bench;   check GET "/lane/$l/ping"                     "$l$([ $l = go ] && echo '|php')" 200 'pong|lane'   # go: canary sends 30% to php on purpose
+  # go's /ping is canaried 70/30 to php on purpose: retry until go answers (FAIL if it never does in 12 tries)
+  pk bench; PL=$l; got=; for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do code=$(get "$BASE/lane/$l/ping"); got=$(hdr x-laneshift-lane); [ "$got" = "$l" ] && [ "$code" = 200 ] && break; done
+  if [ "$got" = "$l" ] && [ "$code" = 200 ]; then ok "GET /lane/$l/ping -> $got"; else bad "GET /lane/$l/ping answered by '${got:-none}' ($code), want '$l'"; fi
   pk edge;    check GET "/lane/$l/sse?count=2&interval=50" $l 200 'data:' -m 5
   pk edge;    check GET "/lane/$l/trace"                    $l 200 'trace'
 done
@@ -189,7 +192,7 @@ pk storage; check GET /lane/php/storage/list php 200 '.'
 
 # ---- per-feature checks added by the lane slices ----
 for f in "$HERE"/scripts/verify-lanes.d/*.sh; do [ -f "$f" ] && . "$f"; done
-pk
+pk none
 
 # ---- the Demo menu's lane badges come from these results ----
 python3 - "$RES" "$HERE/demo/config/demo-lanes.json" "$WRITE" <<'PY' || fail=$((fail+1))

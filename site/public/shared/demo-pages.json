@@ -52,7 +52,9 @@
             "see": "Type a path and watch the table pick a lane, then a real request confirms it.",
             "href": "/demo/routes",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/route-map",
             "glyph": "route-map"
@@ -65,7 +67,9 @@
             "see": "The same query answered by PHP and by Rust, with both timings side by side.",
             "href": "/demo/search",
             "lanes": [
-                "rust"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "reference/rust",
             "glyph": "search"
@@ -78,6 +82,8 @@
             "see": "A large export streaming row by row from Go while PHP stays free.",
             "href": "/demo/export",
             "lanes": [
+                "php",
+                "rust",
                 "go"
             ],
             "docs": "features/streaming",
@@ -191,8 +197,9 @@
             "see": "The Rust answer goes out; PHP replays it in the background and any diff shows up.",
             "href": "/demo/shadow",
             "lanes": [
+                "php",
                 "rust",
-                "php"
+                "go"
             ],
             "docs": "features/shadow",
             "glyph": "shadow"
@@ -205,8 +212,9 @@
             "see": "A slider moves 10% of a route to Go; watch the split, then roll it back.",
             "href": "/demo/canary",
             "lanes": [
-                "go",
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/canary",
             "glyph": "canary"
@@ -219,8 +227,9 @@
             "see": "Move the slider, break the lane on purpose, watch the automatic rollback.",
             "href": "/demo/canary-live",
             "lanes": [
-                "go",
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/canary",
             "glyph": "health"
@@ -249,7 +258,9 @@
             "see": "Hits served by the proxy in microseconds until a tag invalidates them.",
             "href": "/demo/rcache",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/response-cache",
             "glyph": "response-cache"
@@ -262,9 +273,9 @@
             "see": "The same endpoint through the proxy in three lanes: req/s and latency, on this machine.",
             "href": "/demo/bench",
             "lanes": [
-                "go",
+                "php",
                 "rust",
-                "php"
+                "go"
             ],
             "docs": "features/bench",
             "glyph": "bench"
@@ -277,7 +288,9 @@
             "see": "A live board of lane latency and route hits; the same data as laneshift:top.",
             "href": "/demo/console",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/console",
             "glyph": "console"
@@ -290,8 +303,9 @@
             "see": "SSE and WebSocket through the proxy, request ids, an access log and a rate limiter.",
             "href": "/demo/edge",
             "lanes": [
-                "go",
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/rate-limit",
             "glyph": "rate-limit"
@@ -437,7 +451,9 @@
             "see": "artisan down hits every lane; feature flags shared with them; which routes to move next.",
             "href": "/demo/ops",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/flags-maintenance",
             "glyph": "flags"
@@ -450,7 +466,9 @@
             "see": "Green and red checks for config, sessions, tables, lanes and proxy rules.",
             "href": "/demo/doctor",
             "lanes": [
-                "php"
+                "php",
+                "rust",
+                "go"
             ],
             "docs": "features/doctor",
             "glyph": "doctor"

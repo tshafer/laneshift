@@ -79,11 +79,6 @@ class DemoController extends Controller
         return view('demo.search');
     }
 
-    public function storage()
-    {
-        return view('demo.storage');
-    }
-
     public function export()
     {
         return view('demo.export');
@@ -145,7 +140,7 @@ class DemoController extends Controller
         return view('demo.ops', [
             'down' => \Laneshift\Maintenance::payload(),
             'flags' => $flags->all(),
-            'suggest' => $suggest['available'] ? (json_decode($suggest['output'], true) ?? []) : [],
+            'suggest' => $suggest['available'] ? array_values(array_filter(json_decode($suggest['output'], true) ?? [], fn ($r) => isset($r['score']))) : [], // pinned routes (Livewire) have no score
             'suggest_raw' => $suggest,
             'compose' => $this->artisan('laneshift:compose --stdout'),
         ]);
