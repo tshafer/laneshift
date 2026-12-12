@@ -7,6 +7,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -18,14 +19,16 @@ import (
 	_ "modernc.org/sqlite"
 
 	laneshift "github.com/tshafer/laneshift/go"
+	"github.com/tshafer/laneshift/go/helpers"
 	"laneshift-demo-go/models"
 )
 
+// Most handlers below use the helper layer (go/helpers): `c := a.h.Ctx(r)` and one-line cache / queue /
+// session / flag calls. Two routes are deliberately left in RAW mode so the two styles can be read side
+// by side: GET /lane/go/cache/remember and POST /lane/go/lock. Same behaviour, same Redis keys.
 type app struct {
-	db       *sql.DB
-	sessions *laneshift.SessionManager
-	cache    *laneshift.Cache
-	queue    *laneshift.Queue
+	db *sql.DB
+	h  *helpers.App
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -64,15 +67,20 @@ func (a *app) products(ctx context.Context, where string, args ...any) ([]models
 }
 
 func main() {
-	cfg, err := laneshift.LoadConfig("")
-	must(err)
-	rdb, err := cfg.NewRedis()
-	must(err)
 	db, err := sql.Open("sqlite", "file:"+os.Getenv("DEMO_DB")+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 	must(err)
-	sessions, err := laneshift.NewSessionManager(cfg, rdb, nil)
+	logs := &logRing{}
+	// One boot from LANESHIFT_CONFIG + env replaces LoadConfig/NewRedis/NewSessionManager/NewCache/NewQueue/
+	// NewRateLimiter/NewFeatures/Maintenance/NewTracingFromConfig/NewSanctum.
+	h, err := helpers.Boot(
+		helpers.WithLane("go"),
+		helpers.WithDB(db),
+		helpers.WithLogs(io.MultiWriter(os.Stdout, logs)),
+		helpers.WithDownFile(downFile()),
+		helpers.WithMaintenanceExcept("/lane/go/round2", "/lane/go/maintenance*", "/lane/go/logs", "/__laneshift/*"),
+	)
 	must(err)
-	a := &app{db: db, sessions: sessions, cache: laneshift.NewCacheFromConfig(rdb, cfg), queue: laneshift.NewQueue(cfg, rdb, db, "go")}
+	a := &app{db: db, h: h}
 
 	mux := http.NewServeMux()
 	laneshift.MountHealth(mux, "go")
@@ -80,8 +88,8 @@ func main() {
 	mux.HandleFunc("POST /lane/go/csrf", a.csrf)
 	mux.HandleFunc("GET /lane/go/cache", a.cacheGet)
 	mux.HandleFunc("POST /lane/go/cache", a.cachePut)
-	mux.HandleFunc("GET /lane/go/cache/remember", a.cacheRemember)
-	mux.HandleFunc("POST /lane/go/lock", a.lock)
+	mux.HandleFunc("GET /lane/go/cache/remember", a.cacheRemember) // RAW mode
+	mux.HandleFunc("POST /lane/go/lock", a.lock)                   // RAW mode
 	mux.HandleFunc("POST /lane/go/queue", a.queuePush)
 	mux.HandleFunc("GET /lane/go/products", a.productsHandler)
 	mux.HandleFunc("GET /lane/go/ping", a.ping)
@@ -96,23 +104,24 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	h.Queue().Handle("record_event", a.runJob)
 	go func() {
-		err := a.queue.Work(ctx, "go", a.runJob)
-		if err != nil && !errors.Is(err, context.Canceled) {
+		if err := h.Queue().Work("go"); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("queue worker stopped: %v", err)
 		}
 	}()
-	r2, shutdownTracing, err := newRound2(a, cfg)
+	r2, err := newRound2(a, logs)
 	must(err)
 	r2.routes(mux)
-	// request id + traceparent outermost; maintenance mode after sessions so it can read cookies only it owns.
-	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: r2.tracing.Middleware(a.sessions.Middleware(r2.maint.Middleware(mux)))}
+	// Api() = request id + trace, maintenance mode, session. (Web() adds CSRF; this lane's POST routes
+	// are guarded by the X-Laneshift-Demo header instead, and /lane/go/csrf checks the token itself.)
+	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: h.Api()(mux)}
 	go func() {
 		<-ctx.Done()
 		srv.Close()
 		sctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		shutdownTracing(sctx)
+		h.Close(sctx)
 	}()
 	log.Printf("go lane listening on %s", srv.Addr)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -127,16 +136,17 @@ func must(err error) {
 }
 
 func (a *app) session(w http.ResponseWriter, r *http.Request) {
-	out := map[string]any{"lane": "go", "session_id": nil, "user_id": nil, "authenticated": false, "csrf_token": nil, "cart": map[string]any{}}
-	if s := laneshift.FromContext(r.Context()); s != nil {
-		out["session_id"], out["csrf_token"], out["authenticated"] = s.ID, s.CSRFToken, s.Authenticated()
-		if id, ok := s.UserIDInt(); ok {
+	c := a.h.Ctx(r)
+	out := map[string]any{"lane": "go", "session_id": nil, "user_id": nil, "authenticated": c.Check(), "csrf_token": nil, "cart": map[string]any{}}
+	if s := c.Session(); s != nil {
+		out["session_id"], out["csrf_token"] = s.ID, c.CSRFToken()
+		if id, ok := c.UserID(); ok {
 			out["user_id"] = id
 		}
-		if c, ok := s.Get("cart"); ok {
-			if arr, ok := c.(*laneshift.Array); ok {
+		if cart, ok := s.Get("cart"); ok {
+			if arr, ok := cart.(*laneshift.Array); ok {
 				out["cart"] = arr.Map()
-			} else if m, ok := c.(map[string]any); ok {
+			} else if m, ok := cart.(map[string]any); ok {
 				out["cart"] = m
 			}
 		}
@@ -145,7 +155,7 @@ func (a *app) session(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) csrf(w http.ResponseWriter, r *http.Request) {
-	if !a.sessions.VerifyCSRF(r, laneshift.FromContext(r.Context())) {
+	if !a.h.Ctx(r).CSRFOK() {
 		writeJSON(w, 419, map[string]any{"lane": "go", "csrf": "invalid", "message": "CSRF token mismatch."})
 		return
 	}
@@ -154,7 +164,7 @@ func (a *app) csrf(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) cacheGet(w http.ResponseWriter, r *http.Request) {
 	key := "demo:" + orDefault(r.URL.Query().Get("key"), "greeting")
-	v, ok, err := a.cache.Get(r.Context(), key)
+	v, ok, err := a.h.Ctx(r).Cache().Get(key)
 	if err != nil {
 		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
 		return
@@ -166,16 +176,19 @@ func (a *app) cachePut(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Key, Value string }
 	json.NewDecoder(r.Body).Decode(&in)
 	key := "demo:" + orDefault(in.Key, "greeting")
-	if err := a.cache.Put(r.Context(), key, in.Value, 300*time.Second); err != nil {
+	if err := a.h.Ctx(r).Cache().Put(key, in.Value, 300); err != nil {
 		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
 		return
 	}
 	writeJSON(w, 200, map[string]any{"lane": "go", "key": key, "stored": true})
 }
 
+// cacheRemember is in RAW mode on purpose: the explicit laneshift API, no helpers.
+// The helper version is `helpers.Remember(c.Cache(), "demo:remember", 20, func() (string, error) {...})`.
 func (a *app) cacheRemember(w http.ResponseWriter, r *http.Request) {
+	cache := a.h.Raw().Cache // raw: *laneshift.Cache
 	computed := false
-	v, err := a.cache.Remember(r.Context(), "demo:remember", 20*time.Second, func() (any, error) {
+	v, err := cache.Remember(r.Context(), "demo:remember", 20*time.Second, func() (any, error) {
 		computed = true
 		time.Sleep(400 * time.Millisecond)
 		b, _ := json.Marshal(map[string]any{"computed_by": "go", "at": time.Now().Format(time.RFC3339)})
@@ -192,6 +205,9 @@ func (a *app) cacheRemember(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"lane": "go", "hit": !computed, "value": val, "ttl_s": 20})
 }
 
+// lock is in RAW mode on purpose: Lock/Acquire/Release by hand, with the request context and a
+// time.Duration. The helper version is one call:
+// `_, ok, err := helpers.LockGet(c, "demo-lock", 10, func() (struct{}, error) { time.Sleep(...); return struct{}{}, nil })`.
 func (a *app) lock(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		HoldMS int `json:"hold_ms"`
@@ -200,7 +216,7 @@ func (a *app) lock(w http.ResponseWriter, r *http.Request) {
 	if in.HoldMS > 8000 {
 		in.HoldMS = 8000
 	}
-	l := a.cache.Lock("demo-lock", 10*time.Second)
+	l := a.h.Raw().Cache.Lock("demo-lock", 10*time.Second) // raw
 	ok, err := l.Acquire(r.Context())
 	if err != nil {
 		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
@@ -229,7 +245,7 @@ func (a *app) queuePush(w http.ResponseWriter, r *http.Request) {
 		queue = "default" // Laravel's own worker
 	}
 	data := map[string]any{"origin": "go", "kind": "ping", "note": in.Note}
-	id, err := a.queue.PushTo(r.Context(), queue, in.Target, "LaneJob:ping", "record_event", data, 0)
+	id, err := a.h.Ctx(r).Queue().Push(queue, "record_event", data).To(in.Target).Do()
 	if err != nil {
 		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
 		return
