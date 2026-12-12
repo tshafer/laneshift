@@ -154,8 +154,10 @@ it('laneshift:top renders the proxy stats as tables, sending the bearer token', 
     $this->artisan('laneshift:top --once --token=tok --url=http://127.0.0.1:8080/__laneshift/stats')
         ->expectsOutputToContain('uptime 1h 02m 05s')->expectsOutputToContain('12.5')->expectsOutputToContain('10% rust ROLLED BACK | 75.0%')->assertSuccessful();
     Http::assertSent(fn ($r) => $r->hasHeader('Authorization', 'Bearer tok') && $r->url() === 'http://127.0.0.1:8080/__laneshift/stats');
+    expect(Top::lanes([])[1])->toBe([]);
+});
 
+it('laneshift:top explains a refused console', function () {
     Http::fake(['*' => Http::response('no', 401)]);
     $this->artisan('laneshift:top --once')->expectsOutputToContain('console.token')->assertFailed();
-    expect(Top::lanes([])[1])->toBe([]);
 });
