@@ -3,6 +3,7 @@ mod lab;
 mod media;
 mod models;
 mod r3;
+mod render;
 
 use axum::{
     extract::{ws::{Message, WebSocket, WebSocketUpgrade}, FromRef, Query, State},
@@ -19,9 +20,9 @@ use sqlx::SqlitePool;
 use std::{collections::HashMap, time::Duration};
 
 #[derive(Clone)]
-struct AppState {
-    ls: Laneshift,
-    pool: SqlitePool,
+pub(crate) struct AppState {
+    pub(crate) ls: Laneshift,
+    pub(crate) pool: SqlitePool,
 }
 
 impl FromRef<AppState> for Laneshift {
@@ -37,7 +38,7 @@ fn reply(status: u16, body: J) -> Response {
     r
 }
 
-fn fail(e: impl std::fmt::Display) -> Response {
+pub(crate) fn fail(e: impl std::fmt::Display) -> Response {
     reply(500, json!({"lane": "rust", "error": e.to_string()}))
 }
 
@@ -88,6 +89,9 @@ async fn main() {
     // maintenance status and the logs stay reachable so you can watch it happen.
     let guarded = Router::new()
         .route("/search", get(search))
+        .route("/lane/rust/shop", get(render::shop))
+        .route("/lane/rust/shop/{slug}", get(render::show))
+        .route("/lane/rust/cart", get(render::cart))
         .route("/api/v2/products", get(api_products))
         .route("/lane/rust/session", get(session_info))
         .route("/lane/rust/csrf", post(csrf))
