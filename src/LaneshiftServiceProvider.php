@@ -3,7 +3,10 @@
 namespace Laneshift;
 
 use Illuminate\Support\ServiceProvider;
+use Laneshift\Commands\CacheForgetCommand;
+use Laneshift\Commands\CanaryCommand;
 use Laneshift\Commands\DevCommand;
+use Laneshift\Commands\TopCommand;
 use Laneshift\Commands\DoctorCommand;
 use Laneshift\Commands\ExportConfigCommand;
 use Laneshift\Commands\InstallCommand;
@@ -34,6 +37,7 @@ class LaneshiftServiceProvider extends ServiceProvider
             InstallCommand::class, ExportConfigCommand::class, DevCommand::class, ModelsCommand::class,
             DoctorCommand::class, ProxyCommand::class, ShadowReportCommand::class,
             MakeLaneCommand::class, SuggestCommand::class, FlagsCommand::class, ComposeCommand::class,
+            CanaryCommand::class, CacheForgetCommand::class, TopCommand::class,
         ]);
     }
 }

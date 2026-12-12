@@ -74,7 +74,7 @@ class DoctorCommand extends Command
     private function syncChecks(RouteMap $map): void
     {
         $exported = ExportConfigCommand::defaultPath();
-        $this->check(is_file($exported) && file_get_contents($exported) === $map->exportJson(), 'exported config.json in sync',
+        $this->check(is_file($exported) && file_get_contents($exported) === \Laneshift\ExportExtras::json($map), 'exported config.json in sync',
             'stale or missing; run `php artisan laneshift:export-config`');
         foreach (Generator::FILES as $target => $file) {
             $path = ProxyCommand::dir().'/'.$file;

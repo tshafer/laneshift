@@ -3,6 +3,17 @@
 ## Artisan
 
 Verified against `php artisan list laneshift` and each command's `--help`.
+| Command | Purpose |
+|---|---|
+| `laneshift:install` | Publish `config/laneshift.php`, scaffold `lanes/rust` and `lanes/go`, export config. |
+| `laneshift:export-config` | Write `storage/laneshift/config.json` from the route map. |
+| `laneshift:proxy` | Generate Caddy, Nginx or Traefik rules from the route map. |
+| `laneshift:models` | Generate Rust and Go structs from Eloquent models and the schema. |
+| `laneshift:shadow:report` | Summarize the shadow JSONL report. |
+| `laneshift:doctor` | Run checks; non-zero exit on failure. |
+| `laneshift:canary` | `list`, `set <route> <percent>`, `promote`, `rollback` the live canary of a route. |
+| `laneshift:cache:forget` | Drop cached responses by `--tag=` or `--all`. |
+| `laneshift:top` | Terminal table of the proxy's `/__laneshift/stats`. |
 
 | Command | Purpose | Page |
 |---|---|---|
