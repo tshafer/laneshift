@@ -10,8 +10,10 @@ composer require tomshafer/laneshift
 php artisan laneshift:install
 ```
 
-`laneshift:install` writes `config/laneshift.php`, scaffolds `lanes/rust` and `lanes/go`, and exports the
-route map to `storage/laneshift/config.json`. See [Lane scaffolding](/features/scaffolding).
+`laneshift:install` writes `config/laneshift.php` and scaffolds `lanes/rust` and `lanes/go`. Export the route
+map once you have declared a route (step 2): `php artisan laneshift:export-config` writes `storage/laneshift/config.json`.
+See [Lane scaffolding](/features/scaffolding), or start a lane with health, maintenance mode and flags already wired
+using [`laneshift:make:lane`](/features/make-lane).
 
 ## 2. Declare a route
 
@@ -24,7 +26,13 @@ route map to `storage/laneshift/config.json`. See [Lane scaffolding](/features/s
 
 ## 3. Run it
 
-Start each piece in its own terminal:
+One command starts PHP, the lanes you use and the proxy with a single multiplexed log:
+
+```bash
+php artisan laneshift:dev     # exports the config, then runs artisan serve, the lanes and the proxy
+```
+
+Or start each piece in its own terminal:
 
 ```bash
 php artisan serve                      # PHP on 127.0.0.1:8000
@@ -51,12 +59,9 @@ The proxy's health endpoint aggregates every lane and returns 503 if any is down
 If you would rather keep Caddy, Nginx or Traefik, generate rules instead of running the binary:
 
 ```bash
-php artisan laneshift:proxy --target=caddy
+php artisan laneshift:proxy caddy      # or nginx, traefik; add --write to save under storage/laneshift/proxy/
 ```
 
 See [Proxy rules](/features/proxy).
 
-::: warning
-Flags marked in [Commands](/reference/commands) are taken from the contract and may differ slightly from the
-build you have. `php artisan laneshift:<command> --help` is authoritative.
-:::
+Options for every command are in [Commands](/reference/commands); `php artisan laneshift:<command> --help` prints the same.

@@ -1,7 +1,97 @@
-# 12. Rate limiting
-
-Lanes use the same Redis keys as `Illuminate\Cache\RateLimiter`, so PHP, Rust and Go share one counter per client.
+# 12. Shared rate limiting
 
 <ClientOnly><RateLimitLab/></ClientOnly>
 
-Counter `<cache_prefix><clean(key)>` (raw integer, TTL = decay) and timer `<cache_prefix><clean(key)>:timer` (unix reset time). Named limiters key on `md5(name . limitKey)`, guests on `sha1(domain|ip)`, users on `sha1(id)`. Over the limit: `429` with `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+PHP, the lanes and the proxy can throttle the **same counter**. They use the keys and values of `Illuminate\Cache\RateLimiter`, so a client who spends its quota on a PHP route has spent it in Rust and Go too.
+
+| Piece | Key in Redis | Value |
+|---|---|---|
+| Counter | `<cache_prefix><clean(key)>` | raw integer, TTL = decay |
+| Timer | `<cache_prefix><clean(key)>:timer` | raw unix timestamp of the reset |
+
+`clean(key)` is `preg_replace('/&([a-z])[a-z]+;/i', '$1', htmlentities(key))`. `throttle:api` (a named limiter) hashes the key as `md5("api" . limitKey)`. A plain `throttle:60,1` uses `sha1(user id)` or, for guests, `sha1(domain|ip)`.
+
+Responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`; a blocked one gets `429` plus `Retry-After` and `X-RateLimit-Reset`.
+
+::: code-group
+```php [PHP]
+// app/Providers/AppServiceProvider.php
+RateLimiter::for('api', fn (Request $r) => Limit::perMinute(60)->by($r->ip()));
+
+Route::middleware('throttle:api')->get('/api/v2/products', ProductIndex::class);
+```
+```rust [Rust]
+use axum::{extract::State, http::{HeaderMap, HeaderName, HeaderValue, StatusCode}, response::{IntoResponse, Response}, Json};
+use laneshift::{ratelimit::named_key, Laneshift};
+use serde_json::json;
+use std::time::Duration;
+
+async fn products(State(ls): State<Laneshift>, headers: HeaderMap) -> Response {
+    // the proxy is the edge, so the first X-Forwarded-For entry is the real client
+    let ip = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).and_then(|v| v.split(',').next()).unwrap_or("unknown").trim();
+    let key = named_key("api", ip); // md5("api" . ip), the key `throttle:api` uses
+    let t = match ls.rate_limiter().unwrap().throttle(&key, 60, Duration::from_secs(60)).await {
+        Ok(t) => t,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    };
+    let status = if t.allowed { StatusCode::OK } else { StatusCode::TOO_MANY_REQUESTS };
+    let mut res = (status, Json(json!({ "allowed": t.allowed, "remaining": t.remaining }))).into_response();
+    for (k, v) in t.headers() {
+        res.headers_mut().insert(HeaderName::from_bytes(k.to_lowercase().as_bytes()).unwrap(), HeaderValue::from_str(&v).unwrap());
+    }
+    res
+}
+```
+```go [Go]
+import (
+	"net/http"
+
+	laneshift "github.com/tshafer/laneshift/go"
+)
+
+func limited(mux *http.ServeMux, cache *laneshift.Cache, products http.Handler) {
+	limiter := laneshift.NewRateLimiter(cache)
+	// Same counter as `throttle:api` in Laravel. Several Limits may be returned; all of them apply.
+	throttle := limiter.Throttle("api", func(r *http.Request) []laneshift.Limit {
+		return []laneshift.Limit{laneshift.PerMinute(60).By(laneshift.ClientIP(r))}
+	})
+	mux.Handle("GET /api/v2/products", throttle(products))
+}
+```
+:::
+
+`RateLimiter` methods exist in both libraries: `hit`, `attempts`, `too_many_attempts`, `remaining`, `available_in`, `clear` (Go also `Attempt`, `Increment`, `Decrement`). Rust has `throttle` for one `ThrottleRequests` step; Go's `Throttle` is the whole middleware.
+
+## Client IP
+
+Go's `ClientIP(r)` reads `X-Forwarded-For` only when the peer is a trusted proxy (default: loopback, which is where `laneshift-proxy` runs) and takes the right-most hop that is not itself trusted, so a client cannot choose its own key. Change the list at startup with `laneshift.SetTrustedProxies("10.0.0.0/8")`. The Rust crate does no IP handling; read the header yourself as above.
+
+## At the edge, in the proxy
+
+The proxy can refuse requests before any lane runs. It is optional and off until you add `rate_limit` to the route map. `window` is in seconds.
+
+```php
+// config/laneshift.php
+'routes' => [
+    ['path' => '/api/v2/*', 'lane' => 'rust', 'rate_limit' => ['max' => 60, 'window' => 60, 'name' => 'api']],
+    ['path' => '/search*',  'lane' => 'rust'],   // inherits the default below
+],
+'rate_limit' => [
+    'redis'   => env('REDIS_URL'),               // else --redis / $REDIS_URL
+    'prefix'  => 'myapp-cache-',                 // else --cache-prefix / $CACHE_PREFIX
+    'default' => ['max' => 120, 'window' => 60],
+],
+```
+
+With `name`, the key is `md5(name + ip)` like a named limiter; without it, `sha1("|" + ip)` like plain `throttle:N,M`. Counting is one atomic Lua script. Over the limit the proxy answers `429` JSON with `Retry-After`, `X-RateLimit-Limit/Remaining/Reset` and `X-Served-By: proxy`, and the blocked request does not increment the counter.
+
+::: warning Gotchas
+- **Prefix.** The key is `<prefix><hash>`, and the proxy and the Go library use exactly the prefix you give them. Laravel's real Redis key is the connection prefix (`database.redis.options.prefix`) **plus** `cache.prefix`; the Rust crate adds both (`redis.prefix`, `cache.prefix`). Pass the full string, or the counters will not meet.
+- `rate_limit.default` applies only to requests that match a route; PHP-fallback traffic is not limited by the proxy.
+- Redis errors **fail open**: the request is allowed and the access log records the error.
+- The proxy keys on the TCP peer address and ignores inbound `X-Forwarded-For`. Behind another load balancer every client looks like the balancer.
+- A route's `rate_limit` needs integer `max` and `window`; `laneshift:doctor` and `export-config` reject anything else.
+- Not covered: `ThrottleRequestsWithRedis` and `DurationLimiter` (`throttleWithRedis()`) use a different key layout.
+:::
+
+Related: [Proxy flags](/reference/commands#laneshift-proxy), [Tracing](/features/tracing) (`rate_limited` in the access log).

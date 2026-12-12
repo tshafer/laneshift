@@ -6,16 +6,69 @@ Module `github.com/tshafer/laneshift/go`.
 go get github.com/tshafer/laneshift/go
 ```
 
-| Item | Description (per contract) |
+```go
+cfg, _ := laneshift.LoadConfig("")            // $LANESHIFT_CONFIG or storage/laneshift/config.json
+rdb, _ := cfg.NewRedis()                      // REDIS_URL, else host/port
+sessions, _ := laneshift.NewSessionManager(cfg, rdb, nil)   // pass a *sql.DB for SESSION_DRIVER=database
+cache := laneshift.NewCacheFromConfig(rdb, cfg)
+```
+
+`go doc -all github.com/tshafer/laneshift/go` prints every identifier. Imports below are `laneshift`.
+
+## Core
+
+| Item | Description |
 |---|---|
-| Session load | Returns a session with `id`, `user_id`, `csrf_token`, `get(key)` |
-| CSRF verification | `verify_csrf(request, session) -> bool` |
-| Cache `Get/Put/Forget/Remember` | Laravel-compatible keys and PHP-serialized values |
-| Lock `Acquire(name, ttl)` | Returns a guard or nothing |
-| Queue `Push` / `Work` | Laravel Redis queue format; consumes `data.lane = "go"` |
+| `LoadConfig(path)`, `ParseConfig(raw)` | Route map plus optional `app`, `redis`, `session`, `cache`, `queue`, `tracing` sections, each falling back to the Laravel env var. `cfg.Match(method, path)` returns the lane. |
+| `MountHealth(mux, lane)`, `Health(lane)` | `GET /__laneshift/health`. |
+| `NewSessionManager(cfg, rdb, db)` | `.Middleware(next)` loads the session into the context, `.CSRFMiddleware(next)` answers `419`, `.Load(r)`, `.VerifyCSRF(r, s)`. |
+| `FromContext(ctx)`, `RequireAuth(next)` | The `*Session` (`ID`, `UserID`, `CSRFToken`, `Get(key)`, `Authenticated()`); `401` for guests. |
+| `NewEncrypter(key, previous...)` | Laravel's `Encrypter` (CBC and GCM), cookie helpers. |
+| `PHPSerialize`, `PHPUnserialize` | PHP `serialize()` format; `*Array`, `*Object`. |
 
-Generated models live in `lanes/go/models/models.go`.
+## Cache, locks, queue
 
-::: warning
-This page follows the architecture contract. Exact identifiers depend on the module as built; `go doc github.com/tshafer/laneshift/go` is authoritative.
-:::
+| Item | Description |
+|---|---|
+| `NewCache(rdb, prefix)`, `NewCacheFromConfig(rdb, cfg)` | `Get`, `Put`, `Add`, `Has`, `Forget`, `Increment`, `Remember`, `WithLock`; `ttl <= 0` stores forever. |
+| `cache.Lock(name, ttl, owner...)` | `Acquire`, `Block(ctx, wait)`, `Release`, `Refresh`, `ForceRelease`, `Owner`. |
+| `NewQueue(cfg, rdb, db, lane)` | `Push`, `PushTo`, `Work`, `WorkOnce`, `Size`. Handlers are `func(ctx, *Job) error`; `job.Decode(&v)`. |
+
+## Sanctum ([page](/features/sanctum))
+
+| Item | Description |
+|---|---|
+| `NewSanctum(db)` | Fields: `Table`, `Expiration`, `TokenPrefix`, `TokenableType`, `TrackLastUsed`, `Sessions`, `StatefulDomains`, `SessionTokenableType`, `Location`, `Placeholder`. |
+| `.Middleware(abilities...)` | `401 {"message":"Unauthenticated."}`, `403 {"message":"Invalid ability provided."}`. |
+| `.Authenticate(r)`, `.FindToken`, `.CreateToken`, `.Revoke` | `CreateToken(ctx, type, id, name, abilities, expiresAt) (plain, *AccessToken, error)`. |
+| `TokenFromContext(ctx)`, `AccessToken.Can / Cant` | `*` means all abilities. |
+
+## Rate limiting ([page](/features/rate-limit))
+
+| Item | Description |
+|---|---|
+| `NewRateLimiter(cache)` | `Hit`, `Attempts`, `TooManyAttempts`, `Remaining` / `RetriesLeft`, `AvailableIn`, `Clear`, `ResetAttempts`, `Increment`, `Decrement`, `Attempt`. |
+| `.Throttle(name, resolve)` | Middleware for a named limiter; `resolve` returns `[]Limit`. |
+| `PerSecond / PerMinute / PerMinutes / PerHour / PerDay(n)` `.By(key)` | `Limit`. |
+| `ClientIP(r)`, `SetTrustedProxies(cidrs...)` | Trusted-proxy aware client address. |
+| `NamedKey`, `UserSignature`, `IPSignature`, `CleanKey` | Laravel's key derivations. |
+
+## Tracing ([page](/features/tracing))
+
+| Item | Description |
+|---|---|
+| `NewTracingFromConfig(cfg, lane, logs)` | `(*Tracing, shutdown, error)`. `.Middleware(next)`, `.RoundTripper(base)`, fields `Logger`, `Exporter`, `SkipPaths`. |
+| `NewTracing(lane, logs, level, exporter)` | Same without a config. |
+| `LoggerFromContext(ctx)`, `NewJSONLogger(w, lane, level)` | `slog` logger carrying `request_id`, `trace_id`, `span_id`. |
+| `TraceFromContext`, `RequestIDFromContext`, `Inject(ctx, header)`, `ParseTraceparent` | Read or propagate the current span. |
+| `NewOTLPExporter(OTLPConfig)` | Batching OTLP/HTTP JSON exporter; `ExportSpan`, `Shutdown`. |
+
+## Maintenance and flags ([page](/features/flags-maintenance))
+
+| Item | Description |
+|---|---|
+| `Maintenance{File, Cache, CacheKey, Except, CookiePath}` | `.Middleware(next)`, `.Active(ctx)`, `.Data(ctx)`. File driver first, then the cache driver. |
+| `NewFeatures(cache, lane)` | `Get`, `Set`, `Delete`, `Enabled(ctx, name, Who)`, `Require(name, whoFn)` (404 while off). |
+| `Flag{Enabled, Percentage, Users, Lanes}` `.On(name, Who)`, `Bucket(name, user)` | The evaluation rules; `Who{UserID, Lane}`. |
+
+Generated models live in `lanes/<name>/models/models.go`.

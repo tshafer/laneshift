@@ -2,16 +2,56 @@
 
 ## Artisan
 
-| Command | Purpose |
-|---|---|
-| `laneshift:install` | Publish `config/laneshift.php`, scaffold `lanes/rust` and `lanes/go`, export config. |
-| `laneshift:export-config` | Write `storage/laneshift/config.json` from the route map. |
-| `laneshift:proxy` | Generate Caddy, Nginx or Traefik rules from the route map. |
-| `laneshift:models` | Generate Rust and Go structs from Eloquent models and the schema. |
-| `laneshift:shadow:report` | Summarize the shadow JSONL report. |
-| `laneshift:doctor` | Run checks; non-zero exit on failure. |
+Verified against `php artisan list laneshift` and each command's `--help`.
 
-Options per command: run `php artisan laneshift:<command> --help`.
+| Command | Purpose | Page |
+|---|---|---|
+| `laneshift:install` | Publish `config/laneshift.php` and scaffold `lanes/rust` and `lanes/go`. | [Scaffolding](/features/scaffolding) |
+| `laneshift:export-config` | Write `storage/laneshift/config.json` from the route map. | [Route map](/features/route-map) |
+| `laneshift:dev` | Run `artisan serve`, the lane services and the proxy with one multiplexed log. | [below](#laneshift-dev) |
+| `laneshift:proxy` | Generate Caddy, Nginx or Traefik rules from the route map. | [Proxy rules](/features/proxy) |
+| `laneshift:models` | Generate Rust and Go structs from Eloquent models and the schema. | [Model import](/features/models) |
+| `laneshift:shadow:report` | Summarize the shadow JSONL report. | [Shadow](/features/shadow) |
+| `laneshift:doctor` | Run checks; non-zero exit on failure. | [Doctor](/features/doctor) |
+| `laneshift:make:lane` | Scaffold a Rust or Go lane project at `lanes/<name>`. | [make:lane](/features/make-lane) |
+| `laneshift:suggest` | Rank routes by how safe and valuable they are to move. | [suggest](/features/make-lane#laneshift-suggest) |
+| `laneshift:compose` | Write `docker-compose.laneshift.yml` and Dockerfiles. | [Compose](/features/compose) |
+| `laneshift:flags` | List, set or forget shared feature flags. | [Flags](/features/flags-maintenance#feature-flags) |
+
+Arguments and options:
+
+| Command | Arguments | Options |
+|---|---|---|
+| `laneshift:install` | | `--force` overwrite existing files |
+| `laneshift:export-config` | | `--path=` output file (default `storage/laneshift/config.json`) |
+| `laneshift:dev` | | `--no-serve` skip `artisan serve`; `--no-proxy` skip the proxy |
+| `laneshift:proxy` | `target` = `caddy` (default), `nginx` or `traefik` | `--write` save under `storage/laneshift/proxy/` instead of printing |
+| `laneshift:models` | | `--model=*` model class (repeatable) instead of scanning `models.paths`; `--stdout` print instead of writing |
+| `laneshift:shadow:report` | | `--file=` report file; `--json`; `--fail-on-diff` exit 1 on any diff |
+| `laneshift:doctor` | | none |
+| `laneshift:make:lane` | `kind` = `rust` or `go`; `name` = project name | `--route=` glob such as `/reports/*` (default `/<name>/*`); `--force` |
+| `laneshift:suggest` | | `--limit=` (default 15); `--json`; `--file=` shadow report |
+| `laneshift:compose` | | `--force`; `--stdout` |
+| `laneshift:flags` | `action` = `list` (default), `set` or `forget`; `name`; `value` = `on` (default), `off` or `0` to `100` | `--users=` comma-separated user ids; `--lanes=` comma-separated lanes |
+
+Every command also takes Laravel's standard options (`-q`, `-v`, `--env`, ...). Quote globs in your shell: `--route='/reports/*'`.
+
+### laneshift:dev
+
+Validates the route map, writes `storage/laneshift/config.json`, then supervises: `php artisan serve` (host and port from the `php.url` in `config/laneshift.php`), every lane named in `dev.lanes` that a route actually uses (with `PORT`, `LANESHIFT_CONFIG` and `LANESHIFT_LANE` set), and the proxy from `dev.proxy.command`. Ctrl-C stops all of them.
+
+```php
+// config/laneshift.php (published defaults)
+'dev' => [
+    'lanes' => [
+        'rust' => ['command' => 'cargo run', 'cwd' => base_path('lanes/rust')],
+        'go'   => ['command' => 'go run .',  'cwd' => base_path('lanes/go')],
+    ],
+    'proxy' => ['command' => 'laneshift-proxy -config {config} -listen {listen} -php {php}', 'cwd' => base_path()],
+],
+```
+
+`laneshift-proxy` must be on your `PATH`; build it with `cd proxy && go build -o laneshift-proxy .`.
 
 ## laneshift-proxy
 
@@ -19,11 +59,43 @@ Options per command: run `php artisan laneshift:<command> --help`.
 laneshift-proxy [flags]
 ```
 
+Go's flag package accepts one or two dashes (`-listen` and `--listen`).
+
 | Flag | Default | Meaning |
 |---|---|---|
 | `--listen` | `127.0.0.1:8080` | Address to listen on. |
 | `--config` | `storage/laneshift/config.json` | Exported route map. |
 | `--php` | `http://127.0.0.1:8000` | PHP lane URL, used when the config has no `lanes.php`. |
-| `--reload-interval` | `1s` | How often to poll the config for changes. `SIGHUP` also reloads. |
+| `--reload-interval` | `1s` | How often to poll the config for changes. `SIGHUP` also reloads; an invalid config keeps the previous one. |
+| `--access-log` | `-` | JSON access log: `-` stdout, `off`, or a file that is appended to. See [Tracing](/features/tracing#the-proxy-s-access-log). |
+| `--redis` | `$REDIS_URL`, else `rate_limit.redis` | Redis URL for the [edge rate limit](/features/rate-limit#at-the-edge-in-the-proxy). |
+| `--cache-prefix` | `$CACHE_PREFIX`, else `rate_limit.prefix` | Key prefix for rate-limit counters; must be the full prefix Laravel uses. |
+| `--dial-timeout` | `5s` | Connect timeout to a lane. |
+| `--header-timeout` | `1m0s` | Max wait for a lane's response headers (`0` = none). |
+| `--ws-handshake-timeout` | `10s` | Max wait for a lane to answer a WebSocket upgrade (`0` = none). |
+| `--stream-idle-timeout` | `5m0s` | Close SSE streams and WebSockets silent this long (`0` = never). See [Streaming](/features/streaming). |
 
-Endpoints: `GET /__laneshift/health` aggregates all lanes.
+Endpoints: `GET /__laneshift/health` aggregates all lanes (503 if any is down).
+
+## laneshift-bench
+
+```bash
+cd proxy && go build -o laneshift-bench ./cmd/bench
+laneshift-bench [flags]
+```
+
+Writes the file that [Benchmarks](/features/bench) renders.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--base` | `http://127.0.0.1:8080` | `laneshift-proxy` base URL. |
+| `--path` | `/lane/{lane}/products` | Endpoint path; `{lane}` becomes `php`, `rust` or `go`. |
+| `--lanes` | `php,rust,go` | Lanes to measure, in this order. |
+| `--concurrency` | `1,16,64` | Closed-loop worker counts. |
+| `--duration` | `10s` | Measured window per cell. |
+| `--warmup` | `2s` | Warm-up per cell, discarded. |
+| `--direct` | off | Also measure each lane directly, to isolate proxy overhead. |
+| `--config` | | Exported route map; with `--direct`, lane URLs are read from it. |
+| `--php` | `http://127.0.0.1:8000` | PHP URL for `--direct` (an explicit value beats `php.url` in the config). |
+| `--out` | `docs/bench/results.json` | Output file. |
+| `--notes` | | Free text stored in `methodology.notes` (say how PHP was served). |

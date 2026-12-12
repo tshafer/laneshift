@@ -26,6 +26,7 @@ return [
 | `lane` | `rust` or `go` (must exist under `lanes`). |
 | `methods` | Optional. Omitted means any method. |
 | `shadow` | Optional. See [Shadow requests](/features/shadow). |
+| `rate_limit` | Optional `['max' => 60, 'window' => 60, 'name' => 'api']`, enforced by the proxy. A top-level `rate_limit` (`redis`, `prefix`, `default`) sets the Redis connection and a default. See [Shared rate limiting](/features/rate-limit#at-the-edge-in-the-proxy). |
 
 First match wins, PHP is the fallback. Put narrow rules above broad ones.
 
