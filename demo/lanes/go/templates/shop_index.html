@@ -1,0 +1,18 @@
+{{define "content"}}
+<h1>Shop <span class="badge go">go</span></h1>
+<p class="lead">Rendered by Laravel. Add things to the cart, then see the same cart from the Rust and Go lanes on the <a href="{{.URL "/demo/session"}}">session page</a>.</p>
+<div class="grid">
+{{range .Products}}
+<div class="card"><a href="{{$.URL "/shop/"}}{{.Slug}}"><strong>{{.Name}}</strong></a><br>
+<span class="mut">${{.Price}} · {{.Stock}} in stock</span><br>
+{{range .TagList}}<a class="badge" href="{{$.URL "/shop"}}?tag={{.}}">{{.}}</a> {{end}}
+<form method="post" action="/cart/add" class="row"><input type="hidden" name="_token" value="{{$.CSRF}}" autocomplete="off"><input type="hidden" name="product_id" value="{{.ID}}"><button>Add to cart</button></form></div>
+{{end}}
+</div>
+{{template "pagination" .Pager}}
+{{end}}
+{{define "pagination"}}{{if gt .Last 1}}<nav role="navigation" aria-label="Pagination Navigation" class="pager">
+{{if .Prev}}<a href="{{.Prev}}" rel="prev">&laquo; Previous</a>{{else}}<span aria-disabled="true">&laquo; Previous</span>{{end}}
+{{range .Pages}}{{if .Current}}<span aria-current="page">{{.N}}</span>{{else}}<a href="{{.Href}}">{{.N}}</a>{{end}}{{end}}
+{{if .Next}}<a href="{{.Next}}" rel="next">Next &raquo;</a>{{else}}<span aria-disabled="true">Next &raquo;</span>{{end}}
+</nav>{{end}}{{end}}
