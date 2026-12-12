@@ -3,7 +3,7 @@
 use crate::{fail, reply, AppState};
 use axum::{
     extract::{Extension, Query, State},
-    http::{HeaderMap, HeaderName, HeaderValue},
+    http::{HeaderMap, HeaderName, HeaderValue, StatusCode},
     response::{Html, IntoResponse, Response},
     Json,
 };
@@ -16,8 +16,12 @@ const RATE_LIMITER: &str = "rust-demo";
 const RATE_MAX: i64 = 5;
 const RATE_DECAY_S: u64 = 30;
 
-pub async fn page() -> Response {
-    let mut r = Html(include_str!("lab.html")).into_response();
+/// The exported demo.lab-rust view (shared header and UI kit), filled for this visitor.
+pub async fn page(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(html) = crate::pages::shell(&s, &headers, "/demo/lab-rust").await else {
+        return (StatusCode::SERVICE_UNAVAILABLE, "page not exported: run php artisan demo:export-pages").into_response();
+    };
+    let mut r = Html(html).into_response();
     r.headers_mut().insert("x-served-by", HeaderValue::from_static("rust"));
     r
 }

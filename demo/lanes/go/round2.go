@@ -1,8 +1,8 @@
 package main
 
 import (
-	_ "embed"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,13 +14,21 @@ import (
 	laneshift "github.com/dply-io/laneshift/go"
 )
 
-//go:embed round2.html
-var round2HTML []byte
-
+// page is the exported demo.lab-go view (shared header and UI kit), filled for this visitor.
 func (r *round2) page(w http.ResponseWriter, req *http.Request) {
+	var html string
+	m := r.pages.load()
+	err := errors.New("no manifest")
+	if m != nil {
+		html, err = r.pages.render(req, m.Pages["/demo/lab-go"])
+	}
+	if err != nil {
+		http.Error(w, "page not exported: run php artisan demo:export-pages", http.StatusServiceUnavailable)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Served-By", "go")
-	w.Write(round2HTML)
+	_, _ = w.Write([]byte(html))
 }
 
 // demoFlags are the flags the demo page exposes; they live in the Laravel cache like any shared flag.
@@ -55,6 +63,7 @@ func (l *logRing) last() []json.RawMessage {
 }
 
 type round2 struct {
+	pages *pages
 	*app
 	logs     *logRing
 	downFile string
@@ -73,7 +82,7 @@ func newRound2(a *app, logs *logRing) (*round2, error) {
 	}
 	raw := a.h.Raw()
 	raw.Sanctum.TokenableType = `App\Models\User`
-	return &round2{app: a, logs: logs, downFile: downFile(), otlp: raw.Config.Tracing.OTLPEndpoint != ""}, nil
+	return &round2{pages: newPages(a), app: a, logs: logs, downFile: downFile(), otlp: raw.Config.Tracing.OTLPEndpoint != ""}, nil
 }
 
 // downFile is storage/framework/down, next to storage/laneshift/config.json in the Laravel app.

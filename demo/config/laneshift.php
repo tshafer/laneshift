@@ -25,6 +25,7 @@ return [
         ['path' => '/lane/rust/ping', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]],
         ['path' => '/lane/rust/tagged', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
         ['path' => '/lane/rust/rcache/catalog', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60, 'tags' => ['products']]],
+        ['path' => '/lane/rust/limited', 'lane' => 'rust', 'methods' => ['DELETE']], // the Rust lab's Reset button
         ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'HEAD', 'POST']],
         ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Canary (feature 21): 30% of /lane/go/ping goes to PHP instead, per request; the proxy rolls it back on errors.

@@ -38,6 +38,8 @@ class ServeMatrix
         '/demo/bench' => ['DemoController@bench', 'static shell; every lane serves docs/bench/results.json per request (/demo/bench/results.json)'],
         '/demo/canary' => ['Round3Controller@canary', 'static shell (route from config), state read and written by /lane/*/canary/*'],
         '/demo/canary-live' => ['ProxyDemoController@canary', 'static shell, state read and written by /lane/*/canary/*'],
+        '/demo/lab-rust' => ['view demo.lab-rust', 'static shell; the Rust lane also serves it as /lane/rust/lab'],
+        '/demo/lab-go' => ['view demo.lab-go', 'static shell; the Go lane also serves it as /lane/go/round2'],
         '/demo/contracts' => ['ContractsDemoController@index', 'static shell; lanes serve /demo/contracts/data from PHP output captured at export time'],
         '/demo/inertia/shell' => ['view inertia', 'the layout around /demo/inertia; the lanes put their own Inertia data and Vite tags in it'],
         '/demo/livewire' => ['routes/livewire.php', 'static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update'],
