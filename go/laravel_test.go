@@ -2,6 +2,7 @@ package laneshift
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -401,5 +402,46 @@ func TestLockExpiryRefreshBlockAndWithLock(t *testing.T) {
 	c.Lock("busy", time.Minute).Acquire(ctx)
 	if acq, _ := c.WithLock(ctx, "busy", time.Minute, func() error { t.Fatal("ran while busy"); return nil }); acq {
 		t.Fatal("acquired busy lock")
+	}
+}
+
+func TestDatabaseSessionExpiryAndExactGuardKey(t *testing.T) {
+	db, path := testSQLite(t)
+	out := makeSession(t, "database", path, "php", 3)
+	m := sessionManager(t, "database", path)
+	m.DB = db
+	req := reqWithCookie("GET", "/", out["cookie"].(string))
+	if _, err := m.Load(req); err != nil {
+		t.Fatal(err)
+	}
+	m.Now = func() time.Time { return time.Now().Add(121 * time.Minute) }
+	if _, err := m.Load(req); err != ErrNoSession {
+		t.Fatalf("expired session accepted: %v", err)
+	}
+	m.Cfg.Lifetime = 300
+	if _, err := m.Load(req); err != nil {
+		t.Fatalf("custom lifetime: %v", err)
+	}
+	// A look-alike key must not authenticate.
+	a := &Array{}
+	a.Set("login_web_deadbeef", int64(1))
+	a.Set("_token", "t")
+	b, _ := PHPSerialize(a)
+	db.Exec("update sessions set payload = ?", base64.StdEncoding.EncodeToString(b))
+	m.Now = nil
+	s, err := m.Load(req)
+	if err != nil || s.Authenticated() {
+		t.Fatalf("forged guard key authenticated: %+v %v", s, err)
+	}
+}
+
+func TestValidateUserHook(t *testing.T) {
+	flush(t)
+	out := makeSession(t, "redis", "", "php", 8)
+	m := sessionManager(t, "redis", "")
+	m.ValidateUser = func(*Session) bool { return false }
+	s, err := m.Load(reqWithCookie("GET", "/", out["cookie"].(string)))
+	if err != nil || s.Authenticated() {
+		t.Fatalf("%+v %v", s, err)
 	}
 }

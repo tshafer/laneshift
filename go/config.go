@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -77,6 +78,7 @@ type SessionConfig struct {
 	Table         string `json:"table"`         // sessions
 	Serialization string `json:"serialization"` // php | json
 	Guard         string `json:"guard"`         // auth guard name, default web
+	Lifetime      int    `json:"lifetime"`      // minutes; SESSION_LIFETIME, default 120 (database driver expiry)
 }
 
 // CacheConfig describes cache key naming.
@@ -174,6 +176,11 @@ func (c *Config) applyEnv() {
 	}
 	if s.Serialization == "" {
 		s.Serialization = "php"
+	}
+	if s.Lifetime == 0 {
+		if n, err := strconv.Atoi(os.Getenv("SESSION_LIFETIME")); err == nil && n > 0 {
+			s.Lifetime = n
+		}
 	}
 	if s.Guard == "" {
 		s.Guard = "web"

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -27,7 +28,12 @@ type Session struct {
 	UserID    string // "" when guest; string form of the auth id (int or uuid)
 	CSRFToken string
 	Data      *Array
+	// PasswordHash is the session's password_hash_<guard> value (AuthenticateSession).
+	PasswordHash string
 }
+
+// sessionGuardHash is sha1('Illuminate\\Auth\\SessionGuard').
+const sessionGuardHash = "59ba36addc2b2f9401580f014c7f58ea4e30989d"
 
 // Get returns a raw session attribute.
 func (s *Session) Get(key string) (any, bool) { return s.Data.Get(key) }
@@ -48,6 +54,12 @@ type SessionManager struct {
 	Redis  redis.Cmdable // required for the redis driver
 	DB     *sql.DB       // required for the database driver
 	Prefix string        // cache prefix, used by the redis driver
+	// ValidateUser, when set, is called for logged-in sessions; return false
+	// to treat the session as a guest. Mirror AuthenticateSession here by
+	// comparing s.PasswordHash with the user's current password hash.
+	ValidateUser func(s *Session) bool
+	// Now overrides the clock (tests).
+	Now func() time.Time
 	// Placeholder renders the n-th (1-based) bind parameter; default "?".
 	// Use PgPlaceholder for pgx/lib/pq.
 	Placeholder func(n int) string
@@ -120,12 +132,15 @@ func (m *SessionManager) LoadByID(ctx context.Context, id string) (*Session, err
 	if guard == "" {
 		guard = "web"
 	}
-	prefix := "login_" + guard + "_"
-	for i, k := range data.Keys {
-		if ks, ok := k.(string); ok && strings.HasPrefix(ks, prefix) {
-			s.UserID = fmt.Sprint(data.Values[i])
-			break
-		}
+	// Exact key, as SessionGuard::getName(): login_<guard>_sha1(SessionGuard::class)
+	if v, ok := data.Get("login_" + guard + "_" + sessionGuardHash); ok && v != nil {
+		s.UserID = fmt.Sprint(v)
+	}
+	if h, ok := data.Get("password_hash_" + guard); ok {
+		s.PasswordHash, _ = h.(string)
+	}
+	if s.UserID != "" && m.ValidateUser != nil && !m.ValidateUser(s) {
+		s.UserID = "" // invalidated (e.g. password changed): treat as guest
 	}
 	return s, nil
 }
@@ -165,12 +180,25 @@ func (m *SessionManager) readDB(ctx context.Context, id string) ([]byte, error) 
 		return nil, errors.New("laneshift: bad session table name")
 	}
 	var payload string
-	err := m.DB.QueryRowContext(ctx, "SELECT payload FROM "+m.Cfg.Table+" WHERE id = "+m.ph(1), id).Scan(&payload)
+	var last int64
+	err := m.DB.QueryRowContext(ctx, "SELECT payload, last_activity FROM "+m.Cfg.Table+" WHERE id = "+m.ph(1), id).Scan(&payload, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoSession
 	}
 	if err != nil {
 		return nil, err
+	}
+	// Laravel's DatabaseSessionHandler::expired(): last_activity older than the lifetime.
+	life := m.Cfg.Lifetime
+	if life <= 0 {
+		life = 120
+	}
+	now := time.Now()
+	if m.Now != nil {
+		now = m.Now()
+	}
+	if last <= now.Add(-time.Duration(life)*time.Minute).Unix() {
+		return nil, ErrNoSession
 	}
 	b, err := base64.StdEncoding.DecodeString(payload)
 	if err != nil {
