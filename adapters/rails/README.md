@@ -1,5 +1,7 @@
 # laneshift for Rails
 
+Try it: `adapters/rails/demo/run.sh`, then open <http://127.0.0.1:3920>.
+
 Keep Rails; move single routes to Rust or Go behind `laneshift-proxy`. Lanes see the same signed-in user,
 check Rails' own CSRF tokens and share `Rails.cache`. Formats and limits: [DESIGN.md](DESIGN.md).
 
@@ -29,6 +31,7 @@ app, err := rails.Open("storage/laneshift/config.json") // module .../adapters/r
 
 s, err := app.Session(r)            // ErrNoSession for guests
 ok := app.VerifyCSRF(r, s)          // true for GET/HEAD
+http.ListenAndServe(addr, rails.MethodOverride(mux)) // if Rails forms use method: :put/:patch/:delete
 id, ok, err := app.UserID(r, rails.Auth{
     // Devise: return encrypted_password[0, 29] for the user
     DeviseScope: "user", DeviseSalt: saltFor,
@@ -46,7 +49,7 @@ let rails = laneshift_rails::Rails::open("storage/laneshift/config.json").await?
 
 let session = rails.session(&headers).await?;                 // None for guests
 let ok = rails.verify_csrf(&method, uri.path(), &headers,
-    CsrfParams { authenticity_token, method_override }, session.as_ref()); // you parse the form
+    authenticity_token, session.as_ref()); // you parse the form
 let user = rails.rails_user(&headers, |session_id| async move { /* SELECT user_id */ }).await?;
 let user = rails.devise_user(&session, "user", |id| async move { /* salt */ }).await?;
 rails.cache_read(key).await?; rails.cache_write(key, &value, ttl).await?;
@@ -54,15 +57,11 @@ rails.cache_read(key).await?; rails.cache_write(key, &value, ttl).await?;
 
 ## Demo
 
-```sh
-cd demo
-./run.sh          # http://127.0.0.1:3920, ada@example.com / correct-horse-demo
-./run.sh smoke    # 27 end-to-end checks through the proxy
-SESSION_STORE=cache ./run.sh smoke
-```
+One command, from the repository root ([what it shows](demo/README.md)):
 
-Needs Ruby >= 3.2, Go, Cargo and a running Redis (`REDIS_URL`). Gems go to `demo/vendor/bundle`.
-On macOS with rvm, put a newer Ruby first on `PATH` (`/opt/homebrew/opt/ruby/bin`).
+```sh
+adapters/rails/demo/run.sh        # then open http://127.0.0.1:3920
+```
 
 ## Tests
 
