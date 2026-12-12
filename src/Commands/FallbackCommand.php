@@ -8,7 +8,7 @@ use Laneshift\RouteMap;
 
 class FallbackCommand extends Command
 {
-    protected $signature = 'laneshift:fallback {lane? : php|rust|go to serve every unmatched request, or "status"} {--clear : drop the live override, config applies}';
+    protected $signature = 'laneshift:fallback {lane? : a lane name (php or a configured lane) to serve every unmatched request, or "status"} {--clear : drop the live override, config applies}';
 
     protected $description = 'Show or change the lane that serves every request no route matches (live, the proxy picks it up within a second)';
 

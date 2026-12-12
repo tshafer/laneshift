@@ -146,7 +146,7 @@ const trunc = (h: string) => h.slice(0, 16) + '…'
       <template v-else-if="section === 'event'"><button type="button" class="wg-btn primary" data-lane="rust" @click="liveSend('rust')">Broadcast::event from rust → {{ rustChan() }}</button><button type="button" class="wg-btn" data-lane="go" @click="liveSend('go')">from go → {{ goChan() }}</button></template>
       <template v-else><button type="button" class="wg-btn" @click="liveLogin">log in as demo user</button><button type="button" class="wg-btn primary" data-lane="rust" @click="liveAuthCall('rust')">Broadcast::auth on rust</button><button type="button" class="wg-btn" data-lane="go" @click="liveAuthCall('go')">on go</button><span v-if="who" class="wg-hint">{{ who }}</span></template>
     </div>
-    <div v-if="isLive && lr" class="wg-log" style="max-height:none" aria-label="real response"><div><LanePill :lane="lr.lane as any" /> {{ lr.req }} → <b :class="lr.status < 400 ? 'wg-ok' : 'wg-bad'">{{ lr.status }}</b> <span class="wg-dim">{{ lr.ms }}ms · X-Laneshift-Lane: {{ lr.lane }}</span></div><pre style="margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ lr.body }}</pre></div>
+    <div v-if="isLive && lr" class="wg-log" style="max-height:none" aria-label="real response"><div><LanePill :lane="lr.lane as any" /> {{ lr.req }} → <b :class="lr.status < 400 ? 'wg-ok' : 'wg-bad'">{{ lr.status }}</b> <span class="wg-dim">{{ lr.ms }}ms · X-Laneshift-Lane: {{ lr.lane }}</span></div><Hl block :text="lr.body" style="margin:4px 0 0;font-size:11px" /></div>
     <p v-if="isLive" class="wg-hint">The panels below are the offline signing walkthrough with your own inputs (WebCrypto, same algorithm); the buttons above call the real lanes, which use the demo's configured keys.</p>
 
     <template v-if="section === 's3'">
@@ -168,13 +168,13 @@ const trunc = (h: string) => h.slice(0, 16) + '…'
       <p v-if="s3err" class="wg-bad">{{ s3err }}</p>
       <template v-if="s3res">
         <div class="wg-log" style="max-height:none" role="list" aria-label="SigV4 steps">
-          <div class="wg-step ok" role="listitem"><span class="ic">1</span><span><b>canonical request</b><pre style="margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ s3res.canonicalRequest }}</pre></span></div>
-          <div class="wg-step ok" role="listitem"><span class="ic">2</span><span><b>string to sign</b> <span class="wg-dim">AWS4-HMAC-SHA256 · date · scope · sha256(canonical)</span><pre style="margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ s3res.stringToSign }}</pre></span></div>
+          <div class="wg-step ok" role="listitem"><span class="ic">1</span><span><b>canonical request</b><Hl block lang="http" :text="s3res.canonicalRequest" style="margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px" /></span></div>
+          <div class="wg-step ok" role="listitem"><span class="ic">2</span><span><b>string to sign</b> <span class="wg-dim">AWS4-HMAC-SHA256 · date · scope · sha256(canonical)</span><Hl block lang="log" :text="s3res.stringToSign" style="margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px" /></span></div>
           <div class="wg-step ok" role="listitem"><span class="ic">3</span><span><b>signing key</b> <span class="wg-dim">HMAC chain: "AWS4"+secret → date → region → s3 → aws4_request</span><br /><code style="font-size:11px">{{ trunc(s3res.kDate) }} → {{ trunc(s3res.kRegion) }} → {{ trunc(s3res.kService) }} → {{ trunc(s3res.kSigning) }}</code></span></div>
           <div class="wg-step ok" role="listitem"><span class="ic">4</span><span><b>signature</b> <span class="wg-dim">hex(hmac(signing key, string to sign))</span><br /><code class="wg-ok" style="overflow-wrap:anywhere;font-size:11px">{{ s3res.signature }}</code><span v-if="isAwsVector" class="wg-ok"> ✓ equals AWS's published example</span></span></div>
         </div>
         <div class="wg-flow stack"><LaneBox lane="rust" title="lane" sub="temporary_url" on /><PacketLine lane="rust" on :fire="fire" /><LaneBox lane="none" title="S3 / MinIO" :sub="s3res.host" on /></div>
-        <div class="wg-code"><div class="wg-code-bar"><span class="wg-file">presigned url</span></div><pre tabindex="0" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 12px"><code>{{ s3res.url }}</code></pre></div>
+        <div class="wg-code"><div class="wg-code-bar"><span class="wg-file">presigned url</span></div><pre tabindex="0" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 12px"><code><Hl lang="query" :text="s3res.url" /></code></pre></div>
       </template>
     </template>
 
@@ -196,11 +196,11 @@ const trunc = (h: string) => h.slice(0, 16) + '…'
       <div v-if="ev" class="wg-log" role="list" aria-label="Pusher signing steps">
         <div class="wg-step ok" role="listitem"><span class="ic">1</span><span><b>body</b> <span class="wg-dim">json: name, data (as a string), channels</span><br /><code style="overflow-wrap:anywhere;font-size:11px">{{ body }}</code></span></div>
         <div class="wg-step ok" role="listitem"><span class="ic">2</span><span><b>body_md5</b> <span class="wg-dim">md5(body), {{ body.length }} bytes</span><br /><code class="wg-ok">{{ ev.body_md5 }}</code></span></div>
-        <div class="wg-step ok" role="listitem"><span class="ic">3</span><span><b>string to sign</b> <span class="wg-dim">POST \n path \n sorted query</span><pre style="margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ ev.stringToSign }}</pre></span></div>
+        <div class="wg-step ok" role="listitem"><span class="ic">3</span><span><b>string to sign</b> <span class="wg-dim">POST \n path \n sorted query</span><Hl block lang="log" :text="ev.stringToSign" style="margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px" /></span></div>
         <div class="wg-step ok" role="listitem"><span class="ic">4</span><span><b>auth_signature</b> <span class="wg-dim">hmac_sha256(string to sign, secret)</span><br /><code class="wg-ok" style="overflow-wrap:anywhere;font-size:11px">{{ ev.auth_signature }}</code><span v-if="ev.auth_signature === 'da454824c97ba181a32ccc17a72625ba02771f50b50e1e7430e47a1f3f457e6c'" class="wg-ok"> ✓ equals Pusher's documented example</span></span></div>
       </div>
       <div v-if="ev" class="wg-flow stack"><LaneBox lane="go" title="lane" sub="Broadcast::event" on /><PacketLine lane="go" on :fire="fire" label="POST" /><LaneBox lane="none" title="Reverb / Pusher" :sub="ev.url.split('?')[0]" on /></div>
-      <div v-if="ev" class="wg-code"><div class="wg-code-bar"><span class="wg-file">POST {{ ev.path }}</span></div><pre tabindex="0" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 12px"><code>{{ ev.url }}</code></pre></div>
+      <div v-if="ev" class="wg-code"><div class="wg-code-bar"><span class="wg-file">POST {{ ev.path }}</span></div><pre tabindex="0" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 12px"><code><Hl lang="query" :text="ev.url" /></code></pre></div>
     </template>
 
     <template v-if="section === 'auth'">
@@ -214,7 +214,7 @@ const trunc = (h: string) => h.slice(0, 16) + '…'
         </div>
         <div style="display:grid;gap:6px;align-content:start">
           <label class="wg-label" for="sb-pt">routes/channels.php patterns</label>
-          <textarea id="sb-pt" v-model="patterns" class="wg-text" rows="3" spellcheck="false" />
+          <CodeEdit id="sb-pt" v-model="patterns" lang="conf" rows="3" />
           <label class="wg-check"><input v-model="allow" type="checkbox" /> callback returns truthy for this user</label>
         </div>
       </div>
@@ -225,7 +225,7 @@ const trunc = (h: string) => h.slice(0, 16) + '…'
       </dl>
       <div v-if="au && !au.error && decision.code === 200" class="wg-log" role="list" aria-label="Channel auth steps">
         <div class="wg-step ok" role="listitem"><span class="ic">1</span><span><b>string to sign</b> <span class="wg-dim">socket_id:channel{{ kind === 'presence' ? ':channel_data' : '' }}</span><br /><code style="overflow-wrap:anywhere;font-size:11px">{{ au.toSign }}</code></span></div>
-        <div class="wg-step ok" role="listitem"><span class="ic">2</span><span><b>response body</b><pre style="margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ JSON.stringify(au.body, null, 2) }}</pre></span></div>
+        <div class="wg-step ok" role="listitem"><span class="ic">2</span><span><b>response body</b><Hl block lang="json" :text="JSON.stringify(au.body, null, 2)" style="margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px" /></span></div>
       </div>
       <p v-else-if="au?.error" class="wg-hint">{{ au.error }}</p>
       <div class="wg-flow stack"><LaneBox lane="proxy" title="browser" sub="POST /broadcasting/auth" on /><PacketLine :lane="decision.code === 200 ? 'go' : 'none'" :on="decision.code === 200" :fire="fire" /><LaneBox lane="go" title="lane" :on="decision.code === 200" :off="decision.code !== 200" :sub="decision.code + ''" /></div>

@@ -2,7 +2,7 @@
 // Feature 23: the proxy's live console. Numbers are SIMULATED from a small model (load, lane capacity, cache, canary, errors);
 // the snapshot shape follows §23's stats, one per second like /__laneshift/stream.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { stackBase, useLive } from './kit/live'
+import { useLive } from './kit/live'
 
 type L = 'php' | 'rust' | 'go'
 const LANES: L[] = ['php', 'rust', 'go']
@@ -21,22 +21,9 @@ const ann = ref('')
 // live mode: the proxy's real /__laneshift/stream (SSE, one snapshot per second). The model below only runs when the stack is offline.
 const { st, call } = useLive()
 const isLive = computed(() => st.value.mode === 'live')
-// The demo stack sets console.token='demo' (demo/config/laneshift.php). EventSource cannot send headers, so read the SSE with fetch.
-const AUTH = { Authorization: 'Bearer demo' }
-let es: AbortController | undefined
-async function follow(signal: AbortSignal) {
-  while (!signal.aborted) {
-    try {
-      const rd = (await fetch(stackBase() + '/__laneshift/stream', { headers: AUTH, signal, cache: 'no-store' })).body!.pipeThrough(new TextDecoderStream()).getReader()
-      let buf = ''
-      for (let r = await rd.read(); !r.done; r = await rd.read()) {
-        const chunks = (buf + r.value).split('\n\n'); buf = chunks.pop()!
-        for (const c of chunks) if (c.startsWith('data: ') && !paused.value) ingest(JSON.parse(c.slice(6)))
-      }
-    } catch { /* aborted, or the stack went away: retry */ }
-    await new Promise((ok) => setTimeout(ok, 2000))
-  }
-}
+let es: ReturnType<typeof setInterval> | undefined
+// The demo's console token (demo/config/laneshift.php). Polled, not EventSource: EventSource cannot send the header.
+const stats = async () => { const h = await call('/__laneshift/stats', { headers: { Authorization: 'Bearer demo' } }); if (h?.ok && h.json && !paused.value) ingest(h.json) }
 function ingest(d: any) {
   state.uptime = Math.round(d.uptime || 0)
   const lanes: Record<string, any> = {}
@@ -49,11 +36,10 @@ function ingest(d: any) {
     canary: r.canary ? (r.canary.rolled_back ? 'rolled_back' : `${r.canary.percent}% → ${r.canary.lane}`) : null, cache_hit_rate: r.cache_hit_rate ?? null, shadow_diff_rate: r.shadow_diff_rate ?? null })) }
 }
 watch(isLive, (v) => {
-  es?.abort(); es = undefined
+  clearInterval(es); es = undefined
   if (!v) return
   for (const l of LANES) { hist[l].rps = []; hist[l].p95 = [] }
-  call('/__laneshift/stats', { headers: AUTH }).then((h) => h?.ok && ingest(h.json))
-  if (typeof window !== 'undefined') follow((es = new AbortController()).signal)
+  stats(); es = setInterval(stats, 1000)
 }, { immediate: true })
 const TRAFFIC = ['/lane/php/ping', '/lane/go/ping', '/lane/rust/products', '/api/v2/products', '/search?q=lamp', '/lane/go/tagged', '/demo/canary-live/hit', '/lane/php/products']
 async function traffic(n = 40) { for (let i = 0; i < n; i++) await call(TRAFFIC[i % TRAFFIC.length] + (i < TRAFFIC.length ? '' : '')) }
@@ -93,7 +79,7 @@ function tick() {
 for (let i = 0; i < H; i++) tick()
 state.uptime = 0
 const timer = window.setInterval(() => { if (!paused.value && !isLive.value) tick() }, 1000)
-onBeforeUnmount(() => { clearInterval(timer); es?.abort() })
+onBeforeUnmount(() => { clearInterval(timer); clearInterval(es) })
 
 const spark = (v: number[], w = 120, h = 30) => {
   const max = Math.max(...v, 1), min = Math.min(...v), span = Math.max(max - min, max * 0.2, 1)
@@ -123,7 +109,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 
 <template>
   <WidgetFrame title="127.0.0.1:8080/__laneshift/console" :announce="ann" 
-    :live="st" :note="isLive ? 'snapshots streamed from the proxy\'s /__laneshift/stream' : 'SIMULATED numbers from a small load model, not a real proxy'" @reset="reset">
+    :live="st" :note="isLive ? 'snapshots streamed from the proxy\'s /__laneshift/stats' : 'SIMULATED numbers from a small load model, not a real proxy'" @reset="reset">
     <Presets v-if="!isLive" :items="presets" label="scenario" @pick="preset($event.id)" />
     <div v-else class="wg-row">
       <button type="button" class="wg-btn primary" @click="traffic(40)">send 40 real requests</button>

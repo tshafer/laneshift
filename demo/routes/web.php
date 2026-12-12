@@ -8,7 +8,6 @@ use App\Http\Middleware\HandleInertiaDemo;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\Round3Controller;
 use App\Http\Controllers\MediaController;
-use App\Http\Controllers\Round3GoController;
 use App\Http\Controllers\ShopController;
 use App\Http\Middleware\ServerTiming;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +34,10 @@ Route::middleware(ServerTiming::class)->group(function () {
     Route::get('/lane/php/shop', [ShopController::class, 'index']);
     Route::get('/lane/php/shop/{slug}', [ShopController::class, 'show']);
     Route::get('/lane/php/cart', [ShopController::class, 'cart']);
+    Route::get('/checkout', [ShopController::class, 'review']);
+    Route::get('/order/{id}', [ShopController::class, 'order'])->whereNumber('id');
+    Route::get('/lane/php/checkout', [ShopController::class, 'review']);
+    Route::get('/lane/php/order/{id}', [ShopController::class, 'order'])->whereNumber('id');
 });
 // Lanes without a session send visitors here once, so the shared session (and its CSRF token) exists; then back.
 Route::get('/lane/boot', function (\Illuminate\Http\Request $r) {
@@ -55,7 +58,7 @@ Route::prefix('demo')->group(function () {
     Route::get('/routes', [DemoController::class, 'routes'])->name('demo.routes');
     Route::get('/search', [DemoController::class, 'search'])->name('demo.search');
     Route::get('/export', [DemoController::class, 'export'])->name('demo.export');
-    Route::get('/storage', [DemoController::class, 'storage'])->name('demo.storage');
+    Route::redirect('/storage', '/demo/rust-storage')->name('demo.storage'); // the old Go-only page; storage now runs in all three lanes
     Route::get('/session', [DemoController::class, 'session'])->name('demo.session');
     Route::get('/cache', [DemoController::class, 'cache'])->name('demo.cache');
     Route::get('/queue', [DemoController::class, 'queue'])->name('demo.queue');
@@ -85,21 +88,11 @@ Route::prefix('demo')->group(function () {
     Route::get('/rust-storage', [MediaController::class, 'storage'])->name('demo.rust-storage');
     Route::get('/rust-storage/file/{path}', [MediaController::class, 'file'])->where('path', 'uploads/[A-Za-z0-9._-]+');
     Route::get('/rust-broadcast', [MediaController::class, 'broadcast'])->name('demo.rust-broadcast');
-    Route::get('/signed', [DemoController::class, 'signed'])->name('demo.signed');
-    Route::get('/crypt', [DemoController::class, 'crypt'])->name('demo.crypt');
-    Route::get('/validation', [DemoController::class, 'validation'])->name('demo.validation');
-    Route::get('/resources', [DemoController::class, 'resources'])->name('demo.resources');
+    // The earlier Go-only pages are folded into the three-lane pages above (php / rust / go behind one selector).
+    foreach (['signed', 'crypt', 'validation', 'resources'] as $page) {
+        Route::redirect('/'.$page, '/demo/'.$page.'-rust');
+    }
 
-    // Laravel's side of features 24-27: the Go lane serves the same operations under /lane/go/...
-    Route::prefix('r3')->middleware('throttle:60,1')->group(function () {
-        Route::get('/signed/make', [Round3GoController::class, 'signedMake']);
-        Route::get('/signed/dl/{id}', [Round3GoController::class, 'signedDownload'])->name('r3.signed.dl')->middleware('signed');
-        Route::post('/crypt', [Round3GoController::class, 'crypt']);
-        Route::post('/crypt/decrypt', [Round3GoController::class, 'decrypt']);
-        Route::post('/hash', [Round3GoController::class, 'hash']);
-        Route::post('/hash/check', [Round3GoController::class, 'hashCheck']);
-        Route::post('/validate', [Round3GoController::class, 'validate']);
-    });
 });
 
 // Round 3 (PHP side): canary, response cache with tag invalidation, live console
@@ -133,6 +126,7 @@ Route::prefix('lane/php')->group(function () {
     Route::get('/products', [LaneController::class, 'products']);
     Route::get('/search', [LaneController::class, 'search']);
     Route::get('/ping', [LaneController::class, 'ping']);
+    Route::get('/orders/{id}/timeline', [ShopController::class, 'timeline'])->whereNumber('id');
     Route::get('/sse', [LaneController::class, 'sse']);
     Route::get('/storage/list', [MediaController::class, 'list']);
     Route::post('/storage/put', [MediaController::class, 'put']);
@@ -180,7 +174,7 @@ Route::prefix('demo/canary-live')->group(function () {
     Route::post('/percent', [\App\Http\Controllers\ProxyDemoController::class, 'canarySet']);
 });
 
-// Inertia (feature 29): the same page served by PHP here, and by the Rust and Go lanes at /lane/{rust,go}/inertia.
+// Inertia (feature 32): the same page served by PHP here, and by the Rust and Go lanes at /lane/{rust,go}/inertia.
 Route::middleware(HandleInertiaDemo::class)->prefix('demo/inertia')->group(function () {
     Route::get('/', [InertiaDemoController::class, 'index'])->name('demo.inertia');
     Route::post('/items', [InertiaDemoController::class, 'store']);

@@ -15,7 +15,7 @@
 <div class="lanecols">
 @foreach (['php','rust','go'] as $l)
 <section class="panel" data-lane="{{ $l }}"><div class="panel-h"><span class="badge {{ $l }}">{{ $l }}</span><span class="t">/lane/{{ $l }}/sse</span><button data-sse="{{ $l }}" style="margin-left:auto">Start</button></div>
-<div class="panel-b"><pre id="sse-{{ $l }}" style="min-height:11em;margin:0">idle</pre></div></section>
+<div class="panel-b"><pre data-hl="log" id="sse-{{ $l }}" style="min-height:11em;margin:0">idle</pre></div></section>
 @endforeach
 </div>
 
@@ -25,7 +25,7 @@
 @foreach (['rust','go'] as $l)
 <section class="panel" data-lane="{{ $l }}"><div class="panel-h"><span class="badge {{ $l }}">{{ $l }}</span><span class="t">/lane/{{ $l }}/ws</span><button data-ws="{{ $l }}" style="margin-left:auto">Connect</button></div>
 <div class="panel-b"><div class="row"><input id="wsin-{{ $l }}" value="hello" size="14" aria-label="Message to send"><button data-wssend="{{ $l }}" disabled>Send</button></div>
-<pre id="ws-{{ $l }}" style="min-height:8em;margin:0">closed</pre></div></section>
+<pre data-hl="log" id="ws-{{ $l }}" style="min-height:8em;margin:0">closed</pre></div></section>
 @endforeach
 </div>
 
@@ -45,11 +45,12 @@
 @endif
 <div class="row"><button id="burst">Fire 8 requests at {{ $limitPath }}</button><button id="phphit" class="alt">PHP: RateLimiter::hit()</button><button id="clear" class="alt">PHP: RateLimiter::clear()</button><span id="rstat" class="mut"></span></div>
 <div class="card" style="overflow:auto"><table id="rtable"><tr><th>#</th><th>Status</th><th>Served by</th><th>X-RateLimit-Remaining</th><th>Retry-After</th></tr></table></div>
-<section class="panel"><div class="panel-h"><span class="t">What PHP's RateLimiter sees</span></div><div class="panel-b"><pre id="phpview" style="margin:0">…</pre></div></section>
+<section class="panel"><div class="panel-h"><span class="t">What PHP's RateLimiter sees</span></div><div class="panel-b"><pre data-hl="log" id="phpview" style="margin:0">…</pre></div></section>
 
 <x-what>
 <p>The proxy is the one place every request passes, so streaming, tracing and limits live there once instead of in three apps. Each lane still sees the trace id and can add its own spans.</p>
 </x-what>
+<x-lane-views id="lv" path="" title="Ask every lane" />
 </x-demo-page>
 @endsection
 @push('scripts')<script>
@@ -104,7 +105,7 @@ async function phpview(){const j=await (await fetch('/demo/edge/limiter')).json(
 const post=(u)=>fetch(u,{method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]')?.content||''}}).then(r=>r.json());
 $('burst').onclick=async()=>{const tb=$('rtable');tb.innerHTML=tb.rows[0].outerHTML;
   for(let i=1;i<=8;i++){const r=await fetch('{{ $limitPath }}'),ok=r.status===200;
-    tb.insertAdjacentHTML('beforeend',`<tr><td>${i}</td><td><span class="badge ${ok?'ok':'bad'}">${r.status}</span></td><td>${esc(r.headers.get('x-served-by')||'lane '+(r.headers.get('x-laneshift-lane')||'?'))}</td><td>${esc(r.headers.get('x-ratelimit-remaining')??'')}</td><td>${esc(r.headers.get('retry-after')??'')}</td></tr>`);}
+    tb.insertAdjacentHTML('beforeend',`<tr><td>${i}</td><td><span class="badge ${ok?'ok':'bad'}">${r.status}</span></td><td>${esc(r.headers.get('x-laneshift-lane')||'?')}</td><td>${esc(r.headers.get('x-ratelimit-remaining')??'')}</td><td>${esc(r.headers.get('retry-after')??'')}</td></tr>`);}
   phpview();};
 $('phphit').onclick=async()=>{await post('/demo/edge/limiter/hit');phpview();};
 $('clear').onclick=async()=>{await post('/demo/edge/limiter/clear');phpview();};

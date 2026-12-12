@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Pins (ARCHITECTURE.md §30): paths that are always served by PHP. They win over the
+// Pins (ARCHITECTURE.md §30): paths that are always served by the origin (the host app). They win over the
 // route map, canary, shadowing and the fallback lane, because Livewire components are
 // PHP objects a lane cannot run.
 
@@ -61,11 +61,11 @@ func parsePins(data []byte) []Pin {
 	return pins
 }
 
-// MatchPinned returns a php route for a pinned request, else the normal route match.
+// MatchPinned returns an origin route for a pinned request, else the normal route match.
 func (c *Config) MatchPinned(method, path string) (Route, bool) {
 	for _, p := range c.Pins {
 		if (len(p.Methods) == 0 || p.Methods[strings.ToUpper(method)]) && p.re.MatchString(path) {
-			pinned := Route{Pattern: p.Pattern, Lane: "php", Pinned: p.Reason}
+			pinned := Route{Pattern: p.Pattern, Lane: c.Origin, Pinned: p.Reason}
 			if rt, ok := c.Match(method, path); ok { // the hidden rule's rate limit still applies (§30)
 				pinned.Limit = rt.Limit
 			}

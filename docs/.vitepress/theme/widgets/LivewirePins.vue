@@ -95,11 +95,11 @@ const code = computed(() => [
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">route set</span>
-        <select v-model="set" class="wg-select" aria-label="route set"><option v-for="(s, k) in SETS" :key="k" :value="k">{{ s.label }}</option></select></label>
+        <Select v-model="set" aria-label="route set"><option v-for="(s, k) in SETS" :key="k" :value="k">{{ s.label }}</option></Select></label>
       <label class="wg-check"><span class="wg-label">fallback_lane</span>
-        <select v-model="fallback" class="wg-select" aria-label="fallback lane"><option>php</option><option>rust</option><option>go</option></select></label>
+        <Select v-model="fallback" aria-label="fallback lane"><option>php</option><option>rust</option><option>go</option></Select></label>
       <label class="wg-check"><span class="wg-label">API rules →</span>
-        <select v-model="apiLane" class="wg-select" aria-label="lane for the API rules"><option>php</option><option>rust</option><option>go</option></select></label>
+        <Select v-model="apiLane" aria-label="lane for the API rules"><option>php</option><option>rust</option><option>go</option></Select></label>
     </div>
     <div class="wg-row">
       <label class="wg-check"><input v-model="badRule" type="checkbox" /> add a rule that matches a Livewire route (mistake)</label>

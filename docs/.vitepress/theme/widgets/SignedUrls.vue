@@ -110,8 +110,8 @@ const fmt = (t: number) => new Date(t * 1000).toISOString().replace('T', ' ').sl
     <div class="wg-two">
       <div style="display:grid;gap:8px">
         <div v-if="liveOn" class="wg-row">
-          <label class="wg-check"><span class="wg-label">sign on</span><select v-model="lane" class="wg-select" aria-label="sign lane"><option>php</option><option>rust</option><option>go</option></select></label>
-          <label class="wg-check"><span class="wg-label">verify via</span><select v-model="vlane" class="wg-select" aria-label="verify via"><option value="self">its own download route</option><option value="php">php /signed/verify</option><option value="rust">rust /signed/verify</option></select></label>
+          <label class="wg-check"><span class="wg-label">sign on</span><Select v-model="lane" aria-label="sign lane"><option>php</option><option>rust</option><option>go</option></Select></label>
+          <label class="wg-check"><span class="wg-label">verify via</span><Select v-model="vlane" aria-label="verify via"><option value="self">its own download route</option><option value="php">php /signed/verify</option><option value="rust">rust /signed/verify</option></Select></label>
         </div>
         <label v-if="!liveOn" class="wg-label" for="su-url">url to sign</label>
         <input v-if="!liveOn" id="su-url" v-model="base" class="wg-input" spellcheck="false" autocomplete="off" />
@@ -137,7 +137,7 @@ const fmt = (t: number) => new Date(t * 1000).toISOString().replace('T', ' ').sl
     </div>
     <div style="display:grid;gap:6px">
       <label class="wg-label" for="su-req">incoming request URL (edit it, or tamper)</label>
-      <textarea id="su-req" v-model="request" class="wg-text" rows="3" spellcheck="false" />
+      <CodeEdit id="su-req" v-model="request" lang="query" rows="3" wrap />
       <div class="wg-row">
         <button class="wg-btn sm" @click="tamper.param">change a param</button>
         <button class="wg-btn sm" @click="tamper.path">change the path</button>

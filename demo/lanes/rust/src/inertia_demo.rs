@@ -1,4 +1,4 @@
-//! Inertia demo (feature 29), Rust lane: `GET /lane/rust/inertia` and `POST /lane/rust/inertia/items`.
+//! Inertia demo (feature 32), Rust lane: `GET /lane/rust/inertia` and `POST /lane/rust/inertia/items`.
 //! Same page as PHP's `/demo/inertia`: items in Redis, validation errors and a toast through the shared session.
 use crate::AppState;
 use axum::{

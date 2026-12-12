@@ -1,4 +1,5 @@
-// Calls a URL on the real origin and reports which lane answered (X-Served-By header set by the lane itself).
+// Calls a URL on the real origin and reports which lane answered. The lane is read from X-Laneshift-Lane, which the
+// proxy sets from the route it actually forwarded to; never from the response body, which a lane writes about itself.
 window.lane = async function (url, opts = {}) {
   const csrf = document.querySelector('meta[name=csrf-token]').content;
   const init = { method: 'GET', credentials: 'same-origin', ...opts, headers: { Accept: 'application/json', ...(opts.headers || {}) } };
@@ -11,7 +12,7 @@ window.lane = async function (url, opts = {}) {
   try { res = await fetch(url, init); text = await res.text(); }
   catch (e) { out = { ok: false, lane: 'unreachable', status: 0, ms: performance.now() - t, body: String(e), data: null }; lastCall(out, init.method, url); return out; }
   let data = null; try { data = JSON.parse(text); } catch (_) {}
-  out = { ok: res.ok, status: res.status, lane: res.headers.get('X-Served-By') || (data && data.lane) || 'unknown', ms: performance.now() - t, body: text, data, headers: Object.fromEntries(res.headers) };
+  out = { ok: res.ok, status: res.status, lane: res.headers.get('X-Laneshift-Lane') || 'unknown', ms: performance.now() - t, body: text, data, headers: Object.fromEntries(res.headers) };
   lastCall(out, init.method, url);
   return out;
 };
@@ -19,7 +20,7 @@ window.badge = (lane) => `<span class="badge ${esc(lane)}">answered by ${esc(lan
 window.show = function (el, r, extra = '') {
   if (typeof el === 'string') el = document.querySelector(el);
   let pretty = r.body; try { pretty = JSON.stringify(JSON.parse(r.body), null, 2); } catch (_) {}
-  el.innerHTML = `<div class="who">${badge(r.lane)} <span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${r.ms.toFixed(1)} ms</span><span class="mut">round trip</span> ${extra}</div><pre></pre>`;
+  el.innerHTML = `<div class="who">${badge(r.lane)} <span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${r.ms.toFixed(1)} ms</span><span class="mut">round trip</span> ${extra}</div><pre data-hl></pre>`;
   el.querySelector('pre').textContent = pretty.length > 6000 ? pretty.slice(0, 6000) + '\n…' : pretty;
 };
 window.esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,6 +30,16 @@ function lastCall(r, method, url) {
   const el = document.getElementById('sb-last'); if (!el) return;
   el.innerHTML = `<span class="mut">last call</span> <span class="badge ${esc(r.lane)}">${esc(r.lane)}</span> <b>${esc(method)} ${esc(String(url).split('?')[0])}</b> <span class="ms">${r.ms.toFixed(1)} ms</span>`;
 }
+
+// status bar: which lane really answered this page. Navigation responses expose no headers to script, so ask the
+// same URL again with HEAD and read X-Laneshift-Lane from that answer (the proxy routes it exactly as it routed the page).
+(function () {
+  const b = document.getElementById('sb-lane'); if (!b) return;
+  fetch(location.pathname + location.search, { method: 'HEAD', credentials: 'same-origin' }).then((r) => {
+    const l = r.headers.get('X-Laneshift-Lane') || 'unknown';
+    b.textContent = l; b.className = 'badge ' + l; b.title = 'X-Laneshift-Lane: ' + l + ' (HEAD ' + location.pathname + ')';
+  }).catch(() => { b.className = 'badge'; b.textContent = 'unknown'; });
+})();
 
 // status bar: how this page itself was delivered (Navigation Timing)
 addEventListener('load', () => setTimeout(() => {
@@ -135,4 +146,11 @@ document.addEventListener('submit', async (e) => {
   if (!t) { t = document.createElement('div'); t.id = 'cart-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
   t.innerHTML = `<b>Added to cart</b>${name ? ' · ' + name.replace(/</g, '&lt;') : ''} <a href="${link.getAttribute('href')}">View cart (${n})</a>`;
   t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500);
+});
+
+// One order per click: a second submit of the checkout form would replace the order page with an error.
+document.addEventListener('submit', (e) => {
+  if (e.target.getAttribute('action') !== '/checkout') return;
+  if (e.target.dataset.sent) e.preventDefault();
+  e.target.dataset.sent = '1';
 });

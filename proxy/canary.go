@@ -85,7 +85,7 @@ func stickyKey(r *http.Request, mode string) string {
 		}
 		// Apps with SESSION_COOKIE or an app-name prefix: the first *_session cookie.
 		for _, c := range r.Cookies() {
-			if strings.HasSuffix(c.Name, "_session") && c.Value != "" {
+			if (strings.HasSuffix(c.Name, "_session") || strings.HasSuffix(c.Name, "-session")) && c.Value != "" {
 				return c.Value
 			}
 		}

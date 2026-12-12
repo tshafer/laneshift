@@ -1,6 +1,7 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
 mod contracts;
 mod contracts_impl;
+mod info;
 mod inertia_demo;
 mod lab;
 mod media;
@@ -50,10 +51,12 @@ pub(crate) fn fail(e: impl std::fmt::Display) -> Response {
 
 #[tokio::main]
 async fn main() {
+    info::boot();
     // HELPER: one line boots config (LANESHIFT_CONFIG, SESSION_*), Redis and the DB from the env Laravel reads.
     std::sync::LazyLock::force(&parity::STARTED);
     let app = boot().await.expect("boot (LANESHIFT_CONFIG, REDIS_URL, DATABASE_URL, APP_KEY)");
     let ls = app.raw().clone();
+    media::init_secret(&ls.config().app_key);
     let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = SqlitePool::connect(&db_url).await.expect("open sqlite");
     lab::ensure_tables(&pool).await;
@@ -82,6 +85,11 @@ async fn main() {
                         .map_err(|e| e.to_string())
             }
         });
+        let pool = worker.pool.clone();
+        q.handle("fulfil_order", move |job| {
+            let pool = pool.clone();
+            async move { fulfil_order(&pool, job.args).await.map_err(|e| e.to_string()) }
+        });
         let r = q.work("rust").await;
         eprintln!("queue worker stopped: {r:?}");
     });
@@ -91,6 +99,9 @@ async fn main() {
     // RAW (fast path): the hot, session-less routes use the raw layers directly: no session lookup, no Ctx.
     let hot = Router::new()
         .route("/search", get(search))
+        .route("/lane/rust/search", get(search))
+        .route("/lane/rust/info", get(info::info))
+        .route("/demo/canary-live/hit-rust", get(parity::canary_hit))
         .route("/export/products.csv", get(parity::export_csv))
         .route("/export/products.json", get(parity::export_json))
         .route("/lane/rust/export/products.csv", get(parity::export_csv))
@@ -103,6 +114,8 @@ async fn main() {
         .route("/lane/rust/shop", get(render::shop))
         .route("/lane/rust/shop/{slug}", get(render::show))
         .route("/lane/rust/cart", get(render::cart))
+        .route("/lane/rust/checkout", get(render::checkout))
+        .route("/lane/rust/order/{id}", get(render::order))
         .route("/api/v2/products", get(api_products))
         .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer))
         .layer(middleware::from_fn(laneshift::axum_support::trace_layer));
@@ -149,7 +162,6 @@ async fn main() {
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())
         .route("/lane/rust/lab", get(lab::page))
-        .route("/lane/rust/info", get(parity::info))
         .route("/lane/rust/features", get(parity::features))
         .route("/lane/rust/maintenance/down", post(parity::down))
         .route("/lane/rust/maintenance/up", post(parity::up))
@@ -390,4 +402,19 @@ async fn ws(headers: HeaderMap, up: WebSocketUpgrade) -> Response {
             }
         }
     })
+}
+
+/// Same work as the PHP and Go handlers: add the order's lines up again, mark it fulfilled, list it on the queue page.
+async fn fulfil_order(pool: &sqlx::SqlitePool, args: serde_json::Value) -> Result<(), sqlx::Error> {
+    let now = || chrono::Utc::now().timestamp_micros() as f64 / 1000.0;
+    let id = args.get("order_id").and_then(|v| v.as_i64()).unwrap_or(0);
+    sqlx::query("UPDATE orders SET picked_at_ms = ?, worker = ? WHERE id = ?").bind(now()).bind(format!("rust pid {}", std::process::id())).bind(id).execute(pool).await?;
+    let (items, total): (String, i64) = sqlx::query_as("SELECT items, total_cents FROM orders WHERE id = ?").bind(id).fetch_one(pool).await?;
+    let lines: Vec<serde_json::Value> = serde_json::from_str(&items).unwrap_or_default();
+    let sum: i64 = lines.iter().map(|l| l["qty"].as_i64().unwrap_or(0) * l["cents"].as_i64().unwrap_or(0)).sum();
+    let result = json!({"order_id": id, "lines_added_up": lines.len(), "total_matches": sum == total, "status": "fulfilled"});
+    sqlx::query("UPDATE orders SET finished_at_ms = ?, result = ? WHERE id = ?").bind(now()).bind(result.to_string()).bind(id).execute(pool).await?;
+    sqlx::query("INSERT INTO lane_events (origin, ran_in, kind, payload, created_at) VALUES ('php','rust','checkout',?,?)")
+        .bind(args.to_string()).bind(chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()).execute(pool).await?;
+    Ok(())
 }

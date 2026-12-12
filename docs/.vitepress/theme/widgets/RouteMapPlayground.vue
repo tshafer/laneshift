@@ -59,7 +59,7 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${route.val
     <div class="wg-two">
       <div>
         <label class="wg-label" for="rm-rules">rules (path lane [METHODS] [shadow])</label>
-        <textarea id="rm-rules" v-model="text" class="wg-text" rows="5" spellcheck="false" @input="send" />
+        <CodeEdit id="rm-rules" v-model="text" lang="routes" rows="5" @input="send" />
         <p v-for="e in parsed.errors" :key="e" class="wg-bad wg-hint">{{ e }}</p>
       </div>
       <div>
@@ -78,7 +78,7 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${route.val
     </div>
     <form class="wg-row" @submit.prevent="send">
       <label class="wg-sr" for="rm-m">Method</label>
-      <select id="rm-m" v-model="method" class="wg-select" @change="send"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select>
+      <Select id="rm-m" v-model="method" @change="send"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></Select>
       <label class="wg-sr" for="rm-p">Path</label>
       <input id="rm-p" v-model="path" class="wg-input grow" spellcheck="false" autocomplete="off" @input="send" />
       <output class="wg-row">→ <LanePill :lane="route.lane" /> <span class="wg-dim">{{ route.i < 0 ? 'fallback' : 'rule ' + (route.i + 1) }}</span></output>

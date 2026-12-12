@@ -120,17 +120,6 @@ pub async fn canary_set(h: HeaderMap, axum::extract::Query(q): axum::extract::Qu
     canary_get().await
 }
 
-/// One lane-visible probe for console/ops/doctor/routes/livewire: who is this lane, is it healthy, what does it see.
-pub async fn info(State(s): State<AppState>) -> Response {
-    let db = sqlx::query("SELECT 1").execute(&s.pool).await.is_ok();
-    let redis = match s.ls.cache() { Ok(c) => c.get("laneshift:parity-probe").await.is_ok(), Err(_) => false };
-    let down = maintenance::load(&s.ls).await.ok().flatten().is_some();
-    let flags = match s.ls.flags() { Ok(f) => f.all().await.map(|a| a.len()).unwrap_or(0), Err(_) => 0 };
-    reply(200, json!({"lane": "rust", "version": env!("CARGO_PKG_VERSION"), "pid": std::process::id(), "uptime_s": STARTED.elapsed().as_secs(),
-        "checks": {"database": db, "redis": redis, "maintenance_down": down}, "flags": flags,
-        "siblings": ["/lane/rust/shop", "/search", "/lane/rust/session", "/lane/rust/inertia", "/lane/rust/lab"]}))
-}
-
 /// Same shape as the go lane's GET /lane/go/features (read side; flags are written by PHP, see flags.rs).
 pub async fn features(State(s): State<AppState>) -> Response {
     let f = match s.ls.flags() { Ok(f) => f, Err(e) => return fail(e) };

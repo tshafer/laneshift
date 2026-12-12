@@ -3,6 +3,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useLive, type Hit } from './kit/live'
 import { lh } from './kit/csrf'
+import { hl } from './kit/highlight'
 import { validate, DEMO_DB, type Rules } from './lib/validator.ts'
 
 const PRESETS: Record<string, { label: string; rules: string; input: string }> = {
@@ -83,15 +84,15 @@ const snippets = computed(() => [
   <WidgetFrame title="Validator::make($input, $rules)" :announce="ann" :live="st" @reset="reset">
     <template v-if="liveOn">
       <div class="wg-row">
-        <label class="wg-check"><span class="wg-label">validate on</span><select v-model="lane" class="wg-select" aria-label="lane"><option>php</option><option>rust</option><option>go</option></select></label>
+        <label class="wg-check"><span class="wg-label">validate on</span><Select v-model="lane" aria-label="lane"><option>php</option><option>rust</option><option>go</option></Select></label>
         <button type="button" class="wg-btn sm" @click="lpick('invalid')">invalid form</button>
         <button type="button" class="wg-btn sm" @click="lpick('valid')">valid form</button>
         <button type="button" class="wg-btn sm" @click="lpick('empty')">empty body</button>
         <button type="button" class="wg-btn primary sm" :disabled="lbusy" @click="send">POST /lane/{{ lane }}/validate</button>
       </div>
       <div class="wg-two">
-        <div><span class="wg-label">rules this lane enforces (read-only)</span><pre class="wg-log" style="margin:4px 0 0;white-space:pre-wrap">{{ LIVE_RULES[lane] }}</pre></div>
-        <div><label class="wg-label" for="vp-lin">input (JSON, sent as the request body)</label><textarea id="vp-lin" v-model="lin" class="wg-text" rows="9" spellcheck="false" /></div>
+        <div><span class="wg-label">rules this lane enforces (read-only)</span><pre class="wg-log wg-hl" style="margin:4px 0 0" v-html="hl(LIVE_RULES[lane], 'rules')" /></div>
+        <div><label class="wg-label" for="vp-lin">input (JSON, sent as the request body)</label><CodeEdit id="vp-lin" v-model="lin" lang="json" rows="9" /></div>
       </div>
       <template v-if="lres">
         <p :class="lres.ok ? 'wg-ok' : 'wg-bad'"><b>HTTP {{ lres.status }}</b> <LanePill :lane="(lres.lane as any)" /> <span class="wg-dim">{{ lres.ms }}ms · {{ lres.json?.message ?? (lres.ok ? 'validation passed' : lres.text.slice(0, 100)) }}</span></p>
@@ -104,17 +105,17 @@ const snippets = computed(() => [
     <div class="wg-two">
       <div>
         <label class="wg-label" for="vp-rules">rules (field =&gt; rule|rule:arg)</label>
-        <textarea id="vp-rules" v-model="rulesText" class="wg-text" rows="7" spellcheck="false" />
+        <CodeEdit id="vp-rules" v-model="rulesText" lang="rules" rows="7" />
       </div>
       <div>
         <label class="wg-label" for="vp-in">input (JSON)</label>
-        <textarea id="vp-in" v-model="inputText" class="wg-text" rows="7" spellcheck="false" :aria-invalid="!!parsedInput.err" />
+        <CodeEdit id="vp-in" v-model="inputText" lang="json" rows="7" />
       </div>
     </div>
     <details>
       <summary class="wg-label">simulated tables for exists / unique (editable JSON rows)</summary>
       <div class="wg-two">
-        <div v-for="t in ['users', 'plans']" :key="t"><label class="wg-label" :for="'vp-db-' + t">{{ t }}</label><textarea :id="'vp-db-' + t" v-model="db[t]" class="wg-text" rows="3" spellcheck="false" /></div>
+        <div v-for="t in ['users', 'plans']" :key="t"><label class="wg-label" :for="'vp-db-' + t">{{ t }}</label><CodeEdit :id="'vp-db-' + t" v-model="db[t]" lang="json" rows="3" /></div>
       </div>
     </details>
     <ul v-if="problems.length" class="wg-log" role="alert"><li v-for="p in problems" :key="p" class="wg-bad">{{ p }}</li></ul>

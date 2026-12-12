@@ -17,8 +17,15 @@ return [
             'percent' => 20, 'lane' => 'go', 'sticky' => 'none',
             'rollback' => ['max_error_rate' => 0.3, 'min_requests' => 10, 'window_seconds' => 60],
         ]],
+        // The same canary with Rust on trial (the Canary pages' lane switcher picks which pair to drive).
+        ['path' => '/demo/canary-live/hit-rust', 'lane' => 'php', 'methods' => ['GET'], 'canary' => [
+            'percent' => 20, 'lane' => 'rust', 'sticky' => 'none',
+            'rollback' => ['max_error_rate' => 0.3, 'min_requests' => 10, 'window_seconds' => 60],
+        ]],
         ['path' => '/lane/rust/ping', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]],
-        ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'POST', 'DELETE']], // DELETE: the lab's "clear limiter"
+        ['path' => '/lane/rust/tagged', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
+        ['path' => '/lane/rust/rcache/catalog', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60, 'tags' => ['products']]],
+        ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'HEAD', 'POST', 'DELETE']], // DELETE: the lab's "clear limiter"
         ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Canary (feature 21): 30% of /lane/go/ping goes to PHP instead, per request; the proxy rolls it back on errors.
         ['path' => '/lane/go/ping', 'lane' => 'go', 'canary' => ['percent' => 30, 'lane' => 'php', 'sticky' => 'none',
@@ -28,12 +35,12 @@ return [
         // Response cache (feature 22): the Go lane tags this response; ForgetTag on the Storage page invalidates it.
         ['path' => '/lane/go/tagged', 'lane' => 'go', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
         // Same for the Rust lane (parity): /lane/rust/tagged is tagged demo-tagged, /lane/rust/rcache/catalog is tagged products.
-        ['path' => '/lane/rust/tagged', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
-        ['path' => '/lane/rust/rcache/catalog', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60, 'tags' => ['products']]],
         ['path' => '/lane/php/tagged', 'lane' => 'php', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
-        ['path' => '/lane/go/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
+        ['path' => '/lane/go/*', 'lane' => 'go', 'methods' => ['GET', 'HEAD', 'POST']],
         // Shadowed: Rust answers, the proxy replays to PHP and diffs.
         ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
+        // Shadowed: Go answers, the proxy replays to PHP and diffs (the Shadow page's second primary lane).
+        ['path' => '/api/v3/*', 'lane' => 'go', 'shadow' => true],
         // Pinned to PHP (feature 29): what no lane can render. One list, shared with demo/serve-matrix.md.
         ...array_map(fn ($p) => array_filter(['path' => $p[0], 'lane' => 'php', 'methods' => match ($p[1]) {
             'any' => null, 'POST, PUT, PATCH, DELETE' => ['POST', 'PUT', 'PATCH', 'DELETE'], default => [$p[1]],

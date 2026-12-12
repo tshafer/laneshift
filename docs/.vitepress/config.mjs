@@ -31,13 +31,14 @@ export default defineConfig({
   base: '/docs/',
   cleanUrls: true,
   appearance: 'dark',
+  // shiki has no Caddyfile grammar; nginx's (directives, blocks, braces, comments) is the closest. env/redis/jsonl map to the nearest bundled ones.
+  markdown: { languageAlias: { caddy: 'nginx', caddyfile: 'nginx', env: 'ini', dotenv: 'ini', redis: 'shellsession', jsonl: 'json' } },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/docs/art/favicon.svg' }],
     ['link', { rel: 'apple-touch-icon', href: '/docs/art/apple-touch-icon.png' }],
     ['meta', { property: 'og:image', content: '/docs/art/og-docs.png' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['link', { rel: 'stylesheet', href: '/shared/header.css' }],
-    ['script', { src: '/shared/header.js', defer: '' }],
     ['script', {}, "try{var d=document.documentElement,t=localStorage.getItem('vitepress-theme-appearance');d.dataset.theme=(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))?'light':'dark'}catch(e){}"],
   ],
   themeConfig: {

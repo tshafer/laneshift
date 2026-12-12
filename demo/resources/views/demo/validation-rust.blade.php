@@ -1,9 +1,9 @@
 @extends('layout')
 @section('title','Validation')
 @section('content')
-<x-pb.page eyebrow="Forms" title="Validation, 422 included" :lanes="['rust','php']" mod="pb-forms" docs="/docs/features/validation-rust" docs-label="Validation in Rust" next="/demo/resources" next-label="Resources and pagination"
+<x-pb.page eyebrow="Forms" title="Validation, 422 included" :lanes="['php','rust','go']" mod="pb-forms" docs="/docs/features/validation-rust" docs-label="Validation" next="/demo/resources-rust" next-label="Resources and pagination"
   :terms="['validation rules' => 'A list like <code>required|string|min:2</code> that says what a form field must look like.', '422' => 'The answer for &ldquo;I understood you, but your data is not acceptable&rdquo;. It carries one message per broken field.', 'unique' => 'A rule that checks the database, so a value (like the slug) cannot be used twice.']">
-<x-slot:promise>One set of rules, two lanes. Break the form, watch each failed field pop up as a chip, and compare Rust&rsquo;s answer with PHP&rsquo;s.</x-slot:promise>
+<x-slot:promise>One set of rules, three lanes. Break the form, watch each failed field pop up as a chip, and compare Rust&rsquo;s and Go&rsquo;s answers with PHP&rsquo;s.</x-slot:promise>
 
 <x-steps>
 <li><b>Submit the broken form</b>Several fields are wrong on purpose.</li>
@@ -21,9 +21,9 @@
   <span id="same" class="badge"></span></div>
 </form>
 <p class="mut"><code>email</code> uses <code>unique:users,email</code> through the lane's database connection (the demo user <code>demo@example.com</code> already exists). Rules: <code>name required|string|min:3|max:40</code>, <code>age integer|between:18,120</code>, <code>password min:8|confirmed</code>, <code>role in:buyer,seller</code>, <code>tos accepted</code>, <code>tags.* alpha_dash|max:10</code>.</p>
-<div class="lanecols"><div id="rust" class="card out"></div><div id="php" class="card out"></div></div>
+<div class="lanecols"><div id="rust" class="card out"></div><div id="golane" class="card out"></div><div id="php" class="card out"></div></div>
 <x-what>
-<p><strong>Rust</strong> runs <code>Validator::make(input, rules).validate()</code> and builds Laravel&rsquo;s 422 body by hand; <strong>PHP</strong> runs the real <code>Validator</code>. The two bodies are compared field by field.</p>
+<p><strong>Rust</strong> and <strong>Go</strong> run <code>Validator::make(input, rules).validate()</code> and build Laravel&rsquo;s 422 body by hand; <strong>PHP</strong> runs the real <code>Validator</code>. The two bodies are compared field by field.</p>
 </x-what>
 </x-pb.page>
 @endsection
@@ -33,10 +33,10 @@ const body = () => { const d = Object.fromEntries(new FormData(form)); d.tos = f
   d.age = d.age; d.tags = d.tags.split(',').map(s => s.trim()).filter(Boolean); return d; };
 form.onsubmit = async (e) => {
   e.preventDefault(); const json = body();
-  const [r, p] = await Promise.all(['rust', 'php'].map(l => lane(`/lane/${l}/validate`, {method: 'POST', json})));
+  const [r, g, p] = await Promise.all(['rust', 'go', 'php'].map(l => lane(`/lane/${l}/validate`, {method: 'POST', json})));
   const tag = (x) => `<span class="badge ${x.ok ? 'ok' : 'bad'}">${x.ok ? 'valid' : 'HTTP ' + x.status}</span>`;
-  show('#rust', r, tag(r)); show('#php', p, tag(p));
-  const same = r.status === p.status && JSON.stringify(strip(r.data)) === JSON.stringify(strip(p.data));
+  show('#rust', r, tag(r)); show('#golane', g, tag(g)); show('#php', p, tag(p));
+  const same = [r, g].every(x => x.status === p.status && JSON.stringify(strip(x.data)) === JSON.stringify(strip(p.data)));
   const s = document.getElementById('same'); s.className = 'badge ' + (same ? 'ok' : 'bad'); s.textContent = same ? 'identical' : 'different';
 };
 const strip = (d) => { if (!d) return d; const c = {...d}; delete c.lane; return c; };

@@ -94,23 +94,23 @@ const ann = computed(() => (fails.value ? `${fails.value} checks failed, exit co
         <legend class="wg-label">environment</legend>
         <label class="wg-check"><input v-model="s.configBad" type="checkbox" /> route points at an unknown lane</label>
         <label class="wg-check"><input v-model="s.appKey" type="checkbox" /> APP_KEY set</label>
-        <label class="wg-row"><span class="wg-label">SESSION_DRIVER</span><select v-model="s.session" class="wg-select"><option>redis</option><option>database</option><option>file</option><option>cookie</option></select></label>
-        <label class="wg-row"><span class="wg-label">QUEUE_CONNECTION</span><select v-model="s.queue" class="wg-select"><option>redis</option><option>database</option></select></label>
+        <label class="wg-row"><span class="wg-label">SESSION_DRIVER</span><Select v-model="s.session"><option>redis</option><option>database</option><option>file</option><option>cookie</option></Select></label>
+        <label class="wg-row"><span class="wg-label">QUEUE_CONNECTION</span><Select v-model="s.queue"><option>redis</option><option>database</option></Select></label>
         <label class="wg-check"><input v-model="s.exportStale" type="checkbox" /> config.json is stale</label>
         <label class="wg-check"><input v-model="s.caddyStale" type="checkbox" /> Caddyfile is stale</label>
       </fieldset>
       <fieldset style="border:1px solid var(--border);padding:8px 10px;display:grid;gap:6px;margin:0;min-width:0;align-content:start">
         <legend class="wg-label">tables and lanes</legend>
         <label v-for="t in Object.keys(COLS)" :key="t" class="wg-row"><code style="min-width:84px">{{ t }}</code>
-          <select v-model="s.tables[t]" class="wg-select" :aria-label="`${t} state`"><option value="ok">ok</option><option value="col">missing {{ DROP[t] }}</option><option value="table">no table</option></select>
+          <Select v-model="s.tables[t]" :aria-label="`${t} state`"><option value="ok">ok</option><option value="col">missing {{ DROP[t] }}</option><option value="table">no table</option></Select>
         </label>
         <label v-for="n in ['rust', 'go']" :key="n" class="wg-row"><LanePill :lane="n as any" />
-          <select v-model="s.lanes[n]" class="wg-select" :aria-label="`${n} health`"><option value="ok">/__laneshift/health ok</option><option value="down">unreachable</option><option value="wrong">wrong lane answers</option></select>
+          <Select v-model="s.lanes[n]" :aria-label="`${n} health`"><option value="ok">/__laneshift/health ok</option><option value="down">unreachable</option><option value="wrong">wrong lane answers</option></Select>
         </label>
       </fieldset>
     </div>
     <div class="wg-log" role="log" aria-label="Doctor output" style="min-height:120px;max-height:none">
-      <div class="wg-dim">$ php artisan laneshift:doctor</div>
+      <div><Hl lang="shell" text="$ php artisan laneshift:doctor" /></div>
       <div v-for="(c, i) in checks.slice(0, shown)" :key="c.label" class="wg-step" :class="c.ok ? 'ok' : 'bad'">
         <span class="ic">{{ c.ok ? '✔' : '✘' }}</span>
         <span>{{ c.label }}<span v-if="!c.ok" class="wg-bad">{{ ' — ' + c.hint }}</span></span>
