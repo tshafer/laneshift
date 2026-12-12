@@ -37,6 +37,9 @@ pub use resource::Resource;
 pub use signed::{Signed, SignedError};
 pub use validation::{Validated, ValidationErrors, Validator};
 
+pub mod helpers;
+pub mod prelude;
+
 use sqlx::AnyPool;
 use std::sync::Arc;
 

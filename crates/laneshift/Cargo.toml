@@ -38,4 +38,10 @@ argon2 = "0.5"
 regex = "1"
 
 [dev-dependencies]
+criterion = { version = "0.5", default-features = false, features = ["async_tokio", "cargo_bench_support"] }
 tower = { version = "0.5", features = ["util"] }
+
+[[bench]]
+name = "helpers"
+harness = false
+required-features = ["axum"]

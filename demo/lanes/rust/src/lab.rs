@@ -7,7 +7,7 @@ use axum::{
     response::{Html, IntoResponse, Response},
     Json,
 };
-use laneshift::{maintenance, ratelimit::named_key, trace::{self, TraceContext}, Auth, Session};
+use laneshift::{maintenance, prelude::Ctx, Session, ratelimit::named_key, trace::{self, TraceContext}};
 use serde::Deserialize;
 use serde_json::{json, Value as J};
 use std::time::Duration;
@@ -46,11 +46,11 @@ fn crc32b(data: &[u8]) -> String {
     format!("{:08x}", !crc)
 }
 
-fn who(a: &Auth) -> J {
-    match a {
-        Auth::Session(s) => json!({"auth": "session", "user_id": s.user_id, "abilities": ["*"]}),
-        Auth::Token(t) => json!({"auth": "token", "user_id": t.user_id, "token": t.name, "token_id": t.id, "abilities": t.abilities}),
-        Auth::Guest => json!({"auth": "guest", "user_id": null}),
+fn who(c: &Ctx) -> J {
+    match (c.token(), c.user_id()) {
+        (Some(t), _) => json!({"auth": "token", "user_id": t.user_id, "token": t.name, "token_id": t.id, "abilities": t.abilities}),
+        (None, Some(u)) => json!({"auth": "session", "user_id": u, "abilities": ["*"]}),
+        _ => json!({"auth": "guest", "user_id": null}),
     }
 }
 
@@ -66,11 +66,9 @@ pub(crate) async fn session_user(s: &AppState, h: &HeaderMap) -> Result<Session,
     Ok(sess)
 }
 
-pub async fn whoami(State(s): State<AppState>, h: HeaderMap) -> Response {
-    match s.ls.authenticate(&h).await {
-        Ok(a) => reply(200, json!({"lane": "rust", "who": who(&a)})),
-        Err(e) => fail(e),
-    }
+// HELPER: `Ctx` already ran Sanctum's guard order (session first, then bearer).  raw: s.ls.authenticate(&headers)
+pub async fn whoami(ctx: Ctx) -> Response {
+    reply(200, json!({"lane": "rust", "who": who(&ctx)}))
 }
 
 #[derive(Deserialize)]
@@ -115,13 +113,15 @@ pub struct Ability {
     ability: Option<String>,
 }
 
-pub async fn protected(State(s): State<AppState>, h: HeaderMap, Query(q): Query<Ability>) -> Response {
+// HELPER: `ctx.check()` / `ctx.can(..)`.  raw: Auth::can(&need) on `s.ls.authenticate(&h)`
+pub async fn protected(ctx: Ctx, Query(q): Query<Ability>) -> Response {
     let need = q.ability.unwrap_or_else(|| "read".into());
-    match s.ls.authenticate(&h).await {
-        Ok(Auth::Guest) => reply(401, json!({"lane": "rust", "error": "Unauthenticated.", "need": need})),
-        Ok(a) if !a.can(&need) => reply(403, json!({"lane": "rust", "error": "token lacks ability", "need": need, "who": who(&a)})),
-        Ok(a) => reply(200, json!({"lane": "rust", "ok": true, "need": need, "who": who(&a)})),
-        Err(e) => fail(e),
+    if ctx.guest() {
+        reply(401, json!({"lane": "rust", "error": "Unauthenticated.", "need": need}))
+    } else if !ctx.can(&need) {
+        reply(403, json!({"lane": "rust", "error": "token lacks ability", "need": need, "who": who(&ctx)}))
+    } else {
+        reply(200, json!({"lane": "rust", "ok": true, "need": need, "who": who(&ctx)}))
     }
 }
 
