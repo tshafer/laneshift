@@ -21,8 +21,7 @@ class DevCommand extends Command
         }
         $cfg = config('laneshift');
         $config = ExportConfigCommand::defaultPath();
-        @mkdir(dirname($config), 0775, true);
-        file_put_contents($config, $map->exportJson());
+        ExportConfigCommand::write($map, $config);
 
         $php = parse_url($map->phpUrl());
         $listen = $cfg['proxy']['listen'];
