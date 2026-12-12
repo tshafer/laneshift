@@ -239,7 +239,7 @@ Early. There are no tagged releases, nothing is published to Packagist or crates
 - **Storage and broadcasting:** S3 is tested against an in-process fake and event signing against `pusher-php-server`; not tried against MinIO or a real Reverb.
 - **Demo and site:** the demo serves PHP with `artisan serve` and has a switch that makes a lane fail on purpose to show rollback. The route animation on the marketing site is simulated, and its `composer require` line will not work until the package is published.
 - **Benchmarks** in [`docs/bench/results.json`](docs/bench/results.json) come from one machine running PHP's development server. Do not read them as production numbers.
-- **License:** `composer.json` and the crate declare MIT, but the repository has no `LICENSE` file yet.
+- **License:** MIT, see [LICENSE](LICENSE).
 
 ## Repository
 
