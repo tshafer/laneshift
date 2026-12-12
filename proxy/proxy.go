@@ -167,15 +167,15 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if forced != "" {
 		w.Header().Set("X-Laneshift-Forced", forced)
 	}
+	if route.Pinned != "" {
+		w.Header().Set("X-Laneshift-Pinned", route.Pinned)
+	}
 	if ct != nil {
 		if canary {
 			w.Header().Set("X-Laneshift-Canary", "canary")
 		} else {
 			w.Header().Set("X-Laneshift-Canary", "stable")
 		}
-	}
-	if route.Pinned != "" {
-		w.Header().Set("X-Laneshift-Pinned", route.Pinned)
 	}
 
 	if lim := route.Limit; lim != nil || (matched && cfg.RateLimitDefault != nil) {

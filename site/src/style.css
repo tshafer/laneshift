@@ -266,3 +266,12 @@ footer p{color:var(--muted-foreground);font-size:.88rem;max-width:22rem;margin-t
 .legal{margin-top:36px;padding-top:18px;border-top:1px solid var(--border);font:11.5px var(--font-mono);color:var(--muted-foreground);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+
+.cell{display:flex;flex-direction:column}.cell p{flex:1}
+.cell .go{display:flex;gap:16px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);font:500 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+.cell .go a{color:var(--muted-foreground);text-decoration:none}.cell .go a:hover,.cell .go a:focus-visible{color:var(--signal-ink)}.cell .go i{font-style:normal;display:inline-block;transition:transform .15s}.cell .go a:hover i{transform:translateX(3px)}
+.cell .dm-ico.fl{width:84px;height:71px;margin:12px 0 22px 4px;overflow:visible;display:block}.cell:hover .dm-ico .ic{transform:translateY(-4px)}
+
+/* shadow timeline: no browser list numbers over the dots; the dots sit on the rail */
+.tl{list-style:none;padding:0}.tl li::before{left:-5.5px;top:7px}
+.tl li.on::before{box-shadow:0 0 0 3px color-mix(in srgb,var(--signal) 18%,transparent),0 0 8px var(--signal)}

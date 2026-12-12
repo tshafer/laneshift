@@ -118,6 +118,7 @@ func main() {
 	r3, err := newRound3(a, raw.Config, laneshift.NewResponseCacheFromConfig(raw.Redis, raw.Config), r2.demoPost, port)
 	must(err)
 	r3.routes(mux)
+	newInertiaDemo(a).routes(mux)
 	a.proxyDemoRoutes(mux)
 	r3a, err := newRound3a(a, raw.Config)
 	must(err)
@@ -125,7 +126,6 @@ func main() {
 	rr, err := newRenderer(a)
 	must(err)
 	rr.routes(mux)
-	newInertiaDemo(a).routes(mux)
 	newPages(a).routes(mux) // fallback lane: exported pages + static pass-through (pages.go)
 	// Api() = request id + trace, maintenance mode, session. (Web() adds CSRF; this lane's POST routes
 	// are guarded by the X-Laneshift-Demo header instead, and /lane/go/csrf checks the token itself.)

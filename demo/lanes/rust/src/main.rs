@@ -140,10 +140,10 @@ async fn main() {
         .route("/lane/rust/lab", get(lab::page))
         .route("/lane/rust/maintenance", get(lab::maintenance_status))
         .route("/lane/rust/logs", get(lab::logs))
+        .merge(inertia_demo::routes())
         .layer(middleware::from_fn(laneshift::axum_support::trace_layer))
         .merge(hot)
         .merge(guarded)
-        .merge(inertia_demo::routes())
         .merge(contracts_impl::router())
         .with_state(state);
 
