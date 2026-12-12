@@ -83,13 +83,6 @@ impl Session {
     }
 }
 
-/// `authenticity_token` and `_method` from the request's form, JSON body or query string.
-#[derive(Default, Clone, Copy)]
-pub struct CsrfParams<'a> {
-    pub authenticity_token: Option<&'a str>,
-    pub method_override: Option<&'a str>,
-}
-
 /// A lane's view of the Rails app (cheap to clone).
 #[derive(Clone)]
 pub struct Rails {
@@ -237,8 +230,10 @@ impl Rails {
     }
 
     /// Mirrors `verified_request?`: GET and HEAD pass; anything else needs a matching
-    /// Origin and authenticity token. `path` is the raw request path (`uri.path()`).
-    pub fn verify_csrf(&self, method: &Method, path: &str, headers: &HeaderMap, params: CsrfParams, session: Option<&Session>) -> bool {
+    /// Origin and authenticity token. `method` is the one your router matched (a per-form
+    /// token is bound to it) and `path` the raw request path (`uri.path()`). `token` is
+    /// `authenticity_token` from the form, JSON body or query; `X-CSRF-Token` is read here.
+    pub fn verify_csrf(&self, method: &Method, path: &str, headers: &HeaderMap, token: Option<&str>, session: Option<&Session>) -> bool {
         if method == Method::GET || method == Method::HEAD {
             return true;
         }
@@ -246,26 +241,20 @@ impl Rails {
             return false;
         }
         let Some(real) = session.and_then(Session::csrf_token).and_then(decode_token).filter(|t| t.len() == 32) else { return false };
-        // Rack::MethodOverride
-        let mut verb = method.as_str();
-        if method == Method::POST {
-            let over = params.method_override.or_else(|| headers.get("x-http-method-override")?.to_str().ok());
-            verb = over.filter(|m| !m.is_empty()).unwrap_or(verb);
-        }
         let hmac = |id: String| {
             let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(&real).expect("any key length");
             mac.update(id.as_bytes());
             mac.finalize().into_bytes().to_vec()
         };
         let header = headers.get("x-csrf-token").and_then(|h| h.to_str().ok());
-        [params.authenticity_token, header].into_iter().flatten().filter_map(decode_token).any(|t| match t.len() {
+        [token, header].into_iter().flatten().filter_map(decode_token).any(|t| match t.len() {
             32 => constant_eq(&t, &real),
             64 => {
                 let u: Vec<u8> = t[..32].iter().zip(&t[32..]).map(|(a, b)| a ^ b).collect();
                 constant_eq(&u, &real)
                     || constant_eq(&u, &hmac("!real_csrf_token".into()))
                     || (self.cfg.csrf.per_form
-                        && constant_eq(&u, &hmac(format!("{}#{}", path.strip_suffix('/').unwrap_or(path), verb.to_lowercase()))))
+                        && constant_eq(&u, &hmac(format!("{}#{}", path.strip_suffix('/').unwrap_or(path), method.as_str().to_lowercase()))))
             }
             _ => false,
         })
