@@ -101,7 +101,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	start := time.Now()
 	laneName, route, matched := "php", Route{}, false
-	if rt, ok := cfg.Match(r.Method, r.URL.Path); ok {
+	if rt, ok := cfg.MatchPinned(r.Method, r.URL.Path); ok {
 		laneName, route, matched = rt.Lane, rt, true
 	}
 	reqID := r.Header.Get("X-Laneshift-Request-Id")
@@ -128,6 +128,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Laneshift-Request-Id", reqID)
 	w.Header().Set("X-Laneshift-Trace-Id", tc.TraceID)
 	w.Header().Set("X-Laneshift-Lane", laneName)
+	if route.Pinned != "" {
+		w.Header().Set("X-Laneshift-Pinned", route.Pinned)
+	}
 
 	if lim := route.Limit; lim != nil || (matched && cfg.RateLimitDefault != nil) {
 		if lim == nil {

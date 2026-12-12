@@ -39,12 +39,14 @@ type Route struct {
 	Lane    string
 	Methods map[string]bool // empty = any
 	Shadow  bool
+	Pinned  string     // non-empty: matched a pin (pins.go), always php
 	Limit   *RateLimit // nil = inherit RateLimitDefault
 }
 
 type Config struct {
 	Lanes        map[string]*url.URL // includes "php"
 	Routes       []Route
+	Pins         []Pin // §30, built-ins + exported
 	ShadowSample float64
 	ShadowReport string
 	// Edge rate limit (ARCHITECTURE.md §11). Redis/Prefix may also come from
@@ -96,6 +98,7 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 		}
 		c.Lanes["php"] = u
 	}
+	c.Pins = parsePins(data)
 	for i, r := range rc.Routes {
 		if r.Path == "" || !strings.HasPrefix(r.Path, "/") && !strings.HasPrefix(r.Path, "*") {
 			return nil, fmt.Errorf("route %d: path %q must start with / or *", i, r.Path)
