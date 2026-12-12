@@ -172,7 +172,7 @@ class ServeAllParityTest extends TestCase
                 }
                 if (str_starts_with($type, 'text/html')) {
                     // the docs' SharedHeader.vue renders #lsh and adds header.js after hydration
-                    preg_match('#(shared/header|lane-switch)[\w-]*\.js|<header id="lsh"[^>]*vp-raw#', $r->body()) || $fail('no lane switch on this page');
+                    preg_match('#(shared/header|lane-switch)[\w-]*\.js|class="vp-raw"><header id="lsh"#', $r->body()) || $fail('no lane switch on this page');
                 }
                 if ($fixed === null) {
                     $body = $p === '/shared/demo-pages.json' ? json_encode($r->json()) : ($exported ? $this->norm($r->body()) : $r->body());
