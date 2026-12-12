@@ -50,7 +50,40 @@ function validatorFor(array $cmd) {
     return $factory->make($cmd['data'], $rules, $cmd['messages'] ?? [], $cmd['attributes'] ?? []);
 }
 
+function resourceJson(array $cmd) {
+    global $container;
+    $container->bind(\Illuminate\Contracts\Routing\ResponseFactory::class, fn () => new class extends \Illuminate\Routing\ResponseFactory { public function __construct() {} });
+    global $vendor;
+    $loader = new \Illuminate\Translation\ArrayLoader();
+    $loader->addMessages('en', 'pagination', require $vendor . '/laravel/framework/src/Illuminate/Translation/lang/en/pagination.php');
+    $container->instance('translator', new \Illuminate\Translation\Translator($loader, 'en'));
+    $opts = ['path' => $cmd['path'] ?? '/'];
+    switch ($cmd['kind']) {
+        case 'length':
+            $p = new \Illuminate\Pagination\LengthAwarePaginator($cmd['items'], $cmd['total'], $cmd['per_page'], $cmd['page'], $opts);
+            break;
+        case 'simple':
+            $p = new \Illuminate\Pagination\Paginator($cmd['items'], $cmd['per_page'], $cmd['page'], $opts);
+            break;
+        case 'cursor':
+            $cur = isset($cmd['cursor']) ? \Illuminate\Pagination\Cursor::fromEncoded($cmd['cursor']) : null;
+            $p = new \Illuminate\Pagination\CursorPaginator($cmd['items'], $cmd['per_page'], $cur, $opts + ['parameters' => $cmd['params']]);
+            break;
+        case 'plain':
+            return json_encode(\Illuminate\Http\Resources\Json\JsonResource::collection($cmd['items'])->toResponse(Request::create('/'))->getData(true));
+    }
+    $q = []; foreach ($cmd['query_pairs'] ?? [] as [$k, $v]) { $q[$k] = $v; }
+    if ($q) $p->appends($q);
+    $res = \Illuminate\Http\Resources\Json\JsonResource::collection($p);
+    return $res->toResponse(Request::create('/'))->getContent();
+}
+
 switch ($cmd['op']) {
+    case 'cursor_encode':
+        $c = new \Illuminate\Pagination\Cursor(array_intersect_key($cmd['params'], array_flip($cmd['keys'])), $cmd['next']);
+        out(['cursor' => $c->encode()]);
+    case 'resource':
+        echo resourceJson($cmd); exit(0);
     case 'validate':
         $v = validatorFor($cmd);
         if ($v->fails()) {
