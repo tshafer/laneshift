@@ -105,3 +105,5 @@
 .wg-code code .tk-n { color: var(--warn); }
 .wg-code code .tk-p { color: var(--muted-foreground); }
 .wg-code code .tk-key { color: var(--lane-go); }
+
+.wg-code code .tk-p { color: var(--muted-foreground); }
