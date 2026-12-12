@@ -91,11 +91,16 @@ func fwdIdentity(r *http.Request) string {
 	return r.Header.Get("X-Forwarded-Proto") + "," + r.Header.Get("X-Forwarded-Host")
 }
 
+// isSessionCookie matches Laravel's default names: <app>_session, and <app>-session on new Laravel 13 apps.
+func isSessionCookie(name string) bool {
+	return strings.HasSuffix(name, "_session") || strings.HasSuffix(name, "-session")
+}
+
 // hasSessionCookie: a browser session cookie means the lane may personalise the response.
 func hasSessionCookie(r *http.Request) bool {
 	for _, c := range r.Cookies() {
 		n := strings.ToLower(c.Name)
-		if strings.HasSuffix(n, "_session") || strings.HasPrefix(n, "remember_") {
+		if isSessionCookie(n) || strings.HasPrefix(n, "remember_") {
 			return true
 		}
 	}

@@ -83,9 +83,9 @@ func stickyKey(r *http.Request, mode string) string {
 		if c, err := r.Cookie("laravel_session"); err == nil && c.Value != "" {
 			return c.Value
 		}
-		// Apps with SESSION_COOKIE or an app-name prefix: the first *_session cookie.
+		// Apps with SESSION_COOKIE or an app-name prefix: the first *_session or *-session cookie.
 		for _, c := range r.Cookies() {
-			if strings.HasSuffix(c.Name, "_session") && c.Value != "" {
+			if isSessionCookie(c.Name) && c.Value != "" {
 				return c.Value
 			}
 		}
