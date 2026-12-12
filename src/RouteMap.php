@@ -32,7 +32,8 @@ class RouteMap
             if (! is_string($r['path'] ?? null) || ! str_starts_with($r['path'], '/')) {
                 $errors[] = "routes.$i.path: must be a string starting with /";
             }
-            if (! isset($lanes[$r['lane'] ?? ''])) {
+            // lane php is only meaningful as the stable side of a canary (§21)
+            if (! isset($lanes[$r['lane'] ?? '']) && ! (($r['lane'] ?? null) === 'php' && isset($r['canary']))) {
                 $errors[] = "routes.$i.lane: '".($r['lane'] ?? '')."' is not a configured lane";
             }
             foreach ($r['methods'] ?? [] as $m) {
@@ -46,12 +47,73 @@ class RouteMap
                 $errors[] = "routes.$i.rate_limit: needs integer max and window (seconds)";
             }
         }
+        foreach ($this->config['routes'] ?? [] as $i => $r) {
+            array_push($errors, ...$this->validateCanary($i, $r), ...$this->validateCache($i, $r));
+        }
         $sample = $this->config['shadow']['sample'] ?? 0;
         if (! is_numeric($sample) || $sample < 0 || $sample > 1) {
             $errors[] = 'shadow.sample: must be between 0 and 1';
         }
 
         return $errors;
+    }
+
+    private function validateCanary(int $i, array $r): array
+    {
+        if (! isset($r['canary'])) {
+            return [];
+        }
+        $c = $r['canary'];
+        $e = [];
+        $p = "routes.$i.canary";
+        if (! is_array($c)) {
+            return ["$p: must be an array"];
+        }
+        if (! is_int($c['percent'] ?? null) || $c['percent'] < 0 || $c['percent'] > 100) {
+            $e[] = "$p.percent: integer 0-100 required";
+        }
+        $lane = $c['lane'] ?? null;
+        if ($lane !== 'php' && ! isset($this->config['lanes'][$lane ?? ''])) {
+            $e[] = "$p.lane: must be php or a configured lane";
+        } elseif ($lane === ($r['lane'] ?? null)) {
+            $e[] = "$p.lane: must differ from the route's lane";
+        } elseif ($lane !== 'php' && ($r['lane'] ?? null) !== 'php') {
+            $e[] = "$p.lane: one side of a canary must be php";
+        }
+        if (! in_array($c['sticky'] ?? 'session', ['session', 'ip', 'none'], true)) {
+            $e[] = "$p.sticky: session|ip|none";
+        }
+        foreach (['max_error_rate', 'max_diff_rate'] as $k) {
+            if (isset($c['rollback'][$k]) && (! is_numeric($c['rollback'][$k]) || $c['rollback'][$k] < 0 || $c['rollback'][$k] > 1)) {
+                $e[] = "$p.rollback.$k: number between 0 and 1";
+            }
+        }
+        foreach (['min_requests', 'window_seconds'] as $k) {
+            if (isset($c['rollback'][$k]) && (! is_int($c['rollback'][$k]) || $c['rollback'][$k] < 1)) {
+                $e[] = "$p.rollback.$k: positive integer";
+            }
+        }
+
+        return $e;
+    }
+
+    private function validateCache(int $i, array $r): array
+    {
+        if (! isset($r['cache'])) {
+            return [];
+        }
+        $c = $r['cache'];
+        $e = [];
+        if (! is_array($c) || ! is_int($c['ttl'] ?? null) || $c['ttl'] < 1) {
+            return ["routes.$i.cache.ttl: positive integer (seconds) required"];
+        }
+        foreach (['vary', 'tags'] as $k) {
+            if (isset($c[$k]) && (! is_array($c[$k]) || array_filter($c[$k], fn ($v) => ! is_string($v) || $v === '' || str_contains($v, ',')))) {
+                $e[] = "routes.$i.cache.$k: list of non-empty strings without commas";
+            }
+        }
+
+        return $e;
     }
 
     public function assertValid(): self
@@ -114,6 +176,10 @@ class RouteMap
             'methods' => isset($r['methods']) ? array_values(array_map('strtoupper', $r['methods'])) : null,
             'shadow' => ! empty($r['shadow']) ? true : null,
             'rate_limit' => $r['rate_limit'] ?? null,
+            'canary' => isset($r['canary']) ? self::canary($r['canary']) : null,
+            'cache' => isset($r['cache']) ? array_filter([
+                'ttl' => $r['cache']['ttl'], 'vary' => array_values($r['cache']['vary'] ?? []), 'tags' => array_values($r['cache']['tags'] ?? []),
+            ], fn ($v) => $v !== []) : null,
         ], fn ($v) => $v !== null), $this->routes());
 
         $top = isset($this->config['rate_limit']) ? ['rate_limit' => $this->config['rate_limit']] : [];
@@ -127,6 +193,19 @@ class RouteMap
             ],
             'php' => ['url' => $this->phpUrl()],
         ];
+    }
+
+    /** Passed through typed; unset keys stay unset (the proxy owns the defaults). */
+    private static function canary(array $c): array
+    {
+        $out = ['percent' => (int) $c['percent'], 'lane' => $c['lane']];
+        isset($c['sticky']) && $out['sticky'] = $c['sticky'];
+        $cast = ['max_error_rate' => 'floatval', 'max_diff_rate' => 'floatval', 'min_requests' => 'intval', 'window_seconds' => 'intval'];
+        foreach ($cast as $k => $f) {
+            isset($c['rollback'][$k]) && $out['rollback'][$k] = $f($c['rollback'][$k]);
+        }
+
+        return $out;
     }
 
     public function exportJson(): string

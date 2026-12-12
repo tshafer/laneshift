@@ -38,6 +38,9 @@ return [
     // Feature flags shared with the lanes live in this Laravel cache store (null = default); must be Redis for lanes to see them.
     'flags' => ['store' => env('LANESHIFT_FLAGS_STORE')],
 
+    // Proxy console (ARCHITECTURE §23). `token` is exported for the proxy and used by laneshift:top; null = loopback only.
+    'console' => ['token' => env('LANESHIFT_CONSOLE_TOKEN')],
+
     // laneshift:suggest skips routes whose path (no leading /) matches any of these regexes.
     'suggest' => ['ignore' => []],
 
