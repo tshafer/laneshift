@@ -1,8 +1,15 @@
 @extends('layout')
 @section('title','Storage: uploads, signed URLs, S3')
 @section('content')
-<h1>Storage</h1>
-<p class="lead">Log in first (<code>demo@example.com</code> / <code>password</code>): uploads use your Laravel session and CSRF token, checked by the Rust lane. The <span class="badge rust">rust</span> lane stores an upload on Laravel's <code>public</code> disk with <code>Upload::from_multipart</code>. <span class="badge php">php</span> then lists and serves the very same file with <code>Storage::disk('public')</code>. The file name and extension are chosen from the content, never from what the browser called it.</p>
+<x-pb.page eyebrow="Files" title="Storage" :lanes="['rust','php']" mod="pb-files" docs="/docs/features/storage-rust" docs-label="Storage in Rust" next="/demo/rust-broadcast" next-label="Broadcasting"
+  :terms="['disk' => 'A place files are kept. <code>public</code> files can be opened by anyone; <code>private</code> ones need a signed link.', 'signed URL' => 'A link with an expiry and a signature, so only people you gave it to can open it, and only until it expires.', 'presign' => 'Building that signed link on your own server, without asking S3 to do it.']">
+<x-slot:promise>Rust stores an upload, PHP lists and serves the very same file. Make a signed link, then change it and watch it refused.</x-slot:promise>
+
+<x-steps>
+<li><b>Log in, then upload</b>Use <code>demo@example.com</code> / <code>password</code>, then pick an image.</li>
+<li><b>See both lists</b>Rust and PHP list the same disk.</li>
+<li><b>Tamper</b>Open the signed link, then open it with a changed signature.</li>
+</x-steps>
 
 <h2>1. Upload an image through Rust</h2>
 <div class="row"><input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Image"> <button id="up">Upload via Rust</button> <button id="phpput" class="alt">Write a text file from PHP</button></div>
@@ -25,6 +32,10 @@
 <h2>4. S3 presigned URL (SigV4)</h2>
 <div class="row"><input id="s3path" value="photos/summer holiday+1.jpg" aria-label="Object key" size="32"> <button id="s3">Presign GET</button></div>
 <div id="s3out" class="card out"><span class="mut">Uses throwaway example credentials: the URL is a correctly signed SigV4 query, verified in the crate's tests against the AWS SDK that Laravel uses. Nothing is sent to AWS.</span></div>
+<x-what>
+<p>The upload uses your Laravel session and CSRF token, checked by Rust. The file name is chosen from the content, never from what the browser called it.</p>
+</x-what>
+</x-pb.page>
 @endsection
 @push('scripts')<script>
 let links = [];

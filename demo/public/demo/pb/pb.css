@@ -53,3 +53,20 @@
 .pb-bay.on{background:color-mix(in srgb,var(--c) 22%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}
 .pb-sdot{position:absolute;left:0;top:0;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px currentColor;color:var(--bad)}
 .pb-sdot.php{background:var(--php);color:var(--php)}.pb-sdot.go{background:var(--go);color:var(--go)}
+
+/* validation chips */
+.pb-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.pb-chip{font:12px/1.3 var(--font-mono);padding:6px 10px;border:1px solid var(--bad);border-radius:999px;color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.pb-chip b{font-weight:600}
+.pb-chip.ok{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+input.pb-bad{border-color:var(--bad)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--bad) 25%,transparent)}
+.pb-pg-out{pointer-events:none}
+
+/* files + broadcast */
+.pb-prog{margin:0 0 12px;display:grid;gap:6px}
+.pb-prog ol{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.pb-prog li{font:11px var(--font-mono);padding:3px 8px;border:1px dashed var(--border);color:var(--muted-foreground)}
+.pb-prog li.on{border:1px solid var(--signal);color:var(--signal-ink);animation:pb-flash .7s ease-out}
+.pb-prog .pb-ttl i{transition:width .35s}
+.pb-rip{position:relative}
+.pb-rip i{position:absolute;left:var(--x,50%);top:var(--y,50%);width:40px;height:40px;border-radius:50%;border:2px solid var(--signal);pointer-events:none;animation:pb-ripple .9s ease-out forwards}

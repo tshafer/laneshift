@@ -1,8 +1,17 @@
 @extends('layout')
 @section('title','Validation')
 @section('content')
-<h1>Validation, 422 included</h1>
-<p class="lead">One set of rules, two lanes. <strong>Rust</strong> runs <code>Validator::make(input, rules).validate()</code> and answers with Laravel's 422 body; <strong>PHP</strong> runs the real <code>Validator</code> and lets Laravel render it. Submit something broken and compare the two bodies byte for byte.</p>
+<x-pb.page eyebrow="Forms" title="Validation, 422 included" :lanes="['rust','php']" mod="pb-forms" docs="/docs/features/validation-rust" docs-label="Validation in Rust" next="/demo/resources" next-label="Resources and pagination"
+  :terms="['validation rules' => 'A list like <code>required|string|min:2</code> that says what a form field must look like.', '422' => 'The answer for &ldquo;I understood you, but your data is not acceptable&rdquo;. It carries one message per broken field.', 'unique' => 'A rule that checks the database, so a value (like the slug) cannot be used twice.']">
+<x-slot:promise>One set of rules, two lanes. Break the form, watch each failed field pop up as a chip, and compare Rust&rsquo;s answer with PHP&rsquo;s.</x-slot:promise>
+
+<x-steps>
+<li><b>Submit the broken form</b>Several fields are wrong on purpose.</li>
+<li><b>Read the chips</b>Each broken field gets a chip with its message.</li>
+<li><b>Compare</b>The badge says whether Rust and PHP answered identically.</li>
+</x-steps>
+
+<h2>Try it</h2>
 <form id="f" class="card" autocomplete="off">
  <div class="row"><label>name <input name="name" value="Al"></label> <label>email <input name="email" value="demo@example.com"></label> <label>age <input name="age" value="12"></label></div>
  <div class="row"><label>password <input name="password" value="short"></label> <label>confirm <input name="password_confirmation" value="different"></label>
@@ -13,6 +22,10 @@
 </form>
 <p class="mut"><code>email</code> uses <code>unique:users,email</code> through the lane's database connection (the demo user <code>demo@example.com</code> already exists). Rules: <code>name required|string|min:3|max:40</code>, <code>age integer|between:18,120</code>, <code>password min:8|confirmed</code>, <code>role in:buyer,seller</code>, <code>tos accepted</code>, <code>tags.* alpha_dash|max:10</code>.</p>
 <div class="lanecols"><div id="rust" class="card out"></div><div id="php" class="card out"></div></div>
+<x-what>
+<p><strong>Rust</strong> runs <code>Validator::make(input, rules).validate()</code> and builds Laravel&rsquo;s 422 body by hand; <strong>PHP</strong> runs the real <code>Validator</code>. The two bodies are compared field by field.</p>
+</x-what>
+</x-pb.page>
 @endsection
 @push('scripts')<script>
 const form = document.getElementById('f');
