@@ -24,6 +24,8 @@ The lanes share sessions, auth, CSRF, cache, locks and queues with Laravel by re
   </picture>
 </p>
 
+Not on Laravel? The adapters for [Rails](adapters/rails/README.md) and [AdonisJS](adapters/adonis/README.md) put the same proxy in front of those apps.
+
 A route no rule matches goes to PHP (or to a [fallback lane](docs/features/fallback-lane.md) if you set one).
 
 The pages in [`docs/`](docs/index.md) use interactive components that GitHub does not render; `./run.sh` serves them properly at `/docs/`.
