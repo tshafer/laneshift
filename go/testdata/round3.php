@@ -30,7 +30,7 @@ function urlGen(array $cmd): UrlGenerator {
     $routes->add($r);
     $routes->refreshNameLookups();
     $gen = new UrlGenerator($routes, Request::create('http://shop.test/'));
-    $keys = array_map('keyOf', $cmd['keys']);
+    $keys = $cmd['keys']; // RoutingServiceProvider hands over config('app.key') as is, no base64 decoding
     $gen->setKeyResolver(fn () => $keys);
     return $gen;
 }

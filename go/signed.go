@@ -3,6 +3,7 @@ package laneshift
 import (
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/url"
 	"sort"
@@ -37,13 +38,20 @@ type Signed struct {
 	Now func() time.Time
 }
 
-// NewSigned builds a Signed from APP_KEY and APP_PREVIOUS_KEYS ("base64:..." or raw).
+// NewSigned builds a Signed from APP_KEY and APP_PREVIOUS_KEYS. Unlike Crypt, Laravel's URL
+// signer HMACs with the configured key string as is (a "base64:" prefix is NOT decoded), so
+// pass the same strings as config('app.key') and config('app.previous_keys').
 func NewSigned(key string, previous ...string) (*Signed, error) {
-	e, err := NewEncrypter(key, previous...)
-	if err != nil {
-		return nil, err
+	if key == "" {
+		return nil, errors.New("laneshift: signed URLs need an APP_KEY")
 	}
-	return &Signed{keys: e.Keys()}, nil
+	s := &Signed{keys: [][]byte{[]byte(key)}}
+	for _, p := range previous {
+		if p != "" {
+			s.keys = append(s.keys, []byte(p))
+		}
+	}
+	return s, nil
 }
 
 // NewSignedFromConfig uses cfg.App.Key and cfg.App.PreviousKeys.
