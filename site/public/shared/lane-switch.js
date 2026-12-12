@@ -67,8 +67,15 @@
     if (row) { row.className = state.lane; const b = row.querySelector('.badge'); b.className = 'badge ' + state.lane; b.textContent = state.lane }
   }
 
+  // also used by the docs' fallback widget: the one place that writes the visitor's choice ('' forgets it)
+  const choose = (lane) => {
+    document.cookie = `${state.cookie}=${lane}; Path=/; Max-Age=${lane ? 31536000 : 0}; SameSite=Lax`
+    state.lane = lane || state.configured
+    state.source = lane ? 'cookie' : 'config'
+    paint()
+  }
   select.addEventListener('change', () => {
-    document.cookie = `${state.cookie}=${select.value}; Path=/; Max-Age=31536000; SameSite=Lax`
+    choose(select.value)
     const prefixed = location.pathname.match(new RegExp(`^/lane/(?:${state.lanes.join('|')})(/(?:shop|cart).*)$`)) // a lane-prefixed shop page would ignore the choice
     if (prefixed) location.href = prefixed[1] + location.search
     else location.reload()
@@ -79,6 +86,7 @@
     state = s
     select.append(...[s.origin, ...s.lanes.filter((l) => l !== s.origin)].map((l) => new Option(l))) // the proxy says which lanes exist
     window.laneshiftFallback = s.lane
+    window.laneshiftChoose = choose
     answered = fromNavigation() || await fromHeaders().catch(() => null)
     mount(); paint()
     // VitePress re-renders the header on hydration and swaps pages without a document load
