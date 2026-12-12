@@ -17,7 +17,7 @@ const kind = ref('rust'), name = ref('reports'), route = ref('/reports/*'), mode
 const moved = ref<string[]>([])
 const tab = ref('config')
 const preset = ref('')
-const presets = [{ id: 'base', label: 'sample app' }, { id: 'hot', label: 'one hot read route' }, { id: 'bad', label: 'invalid make:lane args' }]
+const presets = [{ id: 'base', label: 'reports lane' }, { id: 'hot', label: 'one hot read route' }, { id: 'bad', label: 'invalid make:lane args' }]
 function pick(p: { id: string }) {
   preset.value = p.id; moved.value = []
   if (p.id === 'base') { routes.value = base(); kind.value = 'rust'; name.value = 'reports'; route.value = '/reports/*' }
