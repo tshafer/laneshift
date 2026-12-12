@@ -1,8 +1,10 @@
 package rails
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -106,6 +108,32 @@ func TestCookieSessionDeviseAndRailsAuth(t *testing.T) {
 	a.Now = func() time.Time { return time.Now().AddDate(25, 0, 0) }
 	if _, ok := a.RailsSessionID(r); ok {
 		t.Fatal("expired signed cookie accepted")
+	}
+}
+
+// A password change (new salt) or a deleted user must sign the session out.
+func TestDeviseUserID(t *testing.T) {
+	a, v := vectors(t, "cookie")
+	r := req("GET", "/", v.Login.Cookie, nil)
+	broken := errors.New("db down")
+	for _, c := range []struct {
+		name  string
+		salt  string
+		found bool
+		err   error
+		ok    bool
+	}{
+		{"current salt", v.Login.Salt, true, nil, true},
+		{"password changed", "$2a$12$somethingelse", true, nil, false},
+		{"user gone", "", false, nil, false},
+		{"lookup failed", "", false, broken, false},
+	} {
+		id, ok, err := a.UserID(r, Auth{DeviseScope: "user", DeviseSalt: func(context.Context, any) (string, bool, error) {
+			return c.salt, c.found, c.err
+		}})
+		if ok != c.ok || err != c.err || (ok && id != int64(1)) {
+			t.Errorf("%s: id=%v ok=%v err=%v", c.name, id, ok, err)
+		}
 	}
 }
 
