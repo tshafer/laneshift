@@ -1,0 +1,33 @@
+{
+    "name": "errors-named-bag-header",
+    "component": "Users/Create",
+    "version": "v1",
+    "props": [],
+    "request": {
+        "method": "GET",
+        "uri": "/users/create",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1",
+            "X-Inertia-Error-Bag": "createUser"
+        },
+        "session": {
+            "errors": {
+                "default": {
+                    "name": [
+                        "The name field is required."
+                    ]
+                }
+            }
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Create\",\"props\":{\"errors\":{\"createUser\":{\"name\":\"The name field is required.\"}}},\"url\":\"\\/users\\/create\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}"
+    }
+}

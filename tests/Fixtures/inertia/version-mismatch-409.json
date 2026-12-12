@@ -1,0 +1,27 @@
+{
+    "name": "version-mismatch-409",
+    "component": "Users/Index",
+    "version": "v2",
+    "props": {
+        "users": [
+            1
+        ]
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/users?x=1",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        }
+    },
+    "response": {
+        "status": 409,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "x-inertia-location": "http://localhost/users?x=1",
+            "x-inertia-version": "v2"
+        },
+        "body": ""
+    }
+}

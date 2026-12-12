@@ -1,0 +1,27 @@
+{
+    "name": "version-mismatch-post-passes",
+    "component": "Users/Index",
+    "version": "v2",
+    "props": {
+        "users": [
+            1
+        ]
+    },
+    "request": {
+        "method": "POST",
+        "uri": "/users",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Index\",\"props\":{\"errors\":{},\"users\":[1]},\"url\":\"\\/users\",\"version\":\"v2\",\"sharedProps\":[\"errors\"]}"
+    }
+}

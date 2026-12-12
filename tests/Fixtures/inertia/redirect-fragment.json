@@ -1,0 +1,23 @@
+{
+    "name": "redirect-fragment",
+    "respond": {
+        "redirect": "/users#top"
+    },
+    "version": "v1",
+    "request": {
+        "method": "POST",
+        "uri": "/users",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        }
+    },
+    "response": {
+        "status": 409,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "x-inertia-redirect": "http://localhost/users#top"
+        },
+        "body": ""
+    }
+}

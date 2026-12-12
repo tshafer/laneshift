@@ -1,0 +1,41 @@
+{
+    "name": "shared-first-load",
+    "component": "Dash",
+    "version": "v1",
+    "shared": {
+        "auth": {
+            "$": "object",
+            "props": {
+                "user": {
+                    "$": "lazy",
+                    "value": {
+                        "id": 1,
+                        "name": "Demo"
+                    }
+                }
+            }
+        },
+        "app": "laneshift"
+    },
+    "props": {
+        "stats": {
+            "$": "object",
+            "props": {
+                "a": 1
+            }
+        },
+        "x.y": 5
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/dash"
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "vary": "X-Inertia"
+        },
+        "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Inertia</title></head>\n<body>\n<script data-page=\"app\" type=\"application/json\">{\"component\":\"Dash\",\"props\":{\"errors\":{},\"auth\":{\"user\":{\"id\":1,\"name\":\"Demo\"}},\"app\":\"laneshift\",\"stats\":{\"a\":1},\"x\":{\"y\":5}},\"url\":\"\\/dash\",\"version\":\"v1\",\"sharedProps\":[\"errors\",\"auth\",\"app\"]}</script><div id=\"app\"></div></body>\n</html>\n"
+    }
+}
