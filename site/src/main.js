@@ -212,7 +212,7 @@ tabbed($('#codebox'))
 const READ = 'read-only session, CSRF check'
 const BESIDE = {
   Laravel: { Rust: 'yes', Go: 'yes', Rails: READ, AdonisJS: READ },
-  Rails: { Rust: 'yes', Go: 'yes' },
+  Rails: { Rust: 'yes', Go: 'yes', Laravel: READ, AdonisJS: READ },
   AdonisJS: { Rust: 'yes', Go: 'yes' },
 }
 const LANES = ['Rust', 'Go', 'Laravel', 'Rails', 'AdonisJS']
