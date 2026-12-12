@@ -53,6 +53,8 @@
  ['/demo/console','Live console','Lane latency, route hits, canary and cache state, in the browser and as laneshift:top.','php'],
  ['/demo/storage','Storage, broadcasting, cache tags','Local and S3 disks with signed URLs, multipart uploads, Pusher/Reverb events and auth, response-cache tags, from the Go lane.','go'],
  ['/demo/canary-live','Live canary rollback','Move the slider from PHP, break the canary lane on purpose, watch the proxy roll back, with the proxy console embedded.','go'],
+ ['/lane/rust/lab','Sanctum tokens (Rust lab)','Mint a personal access token and call a protected route with abilities, served by the Rust lane.','rust'],
+ ['/lane/go/round2','Sanctum tokens (Go lab)','The same token flow in the Go lane, plus its rate limit, tracing and flags.','go'],
  ['/demo/bench','Benchmarks','The same endpoint in PHP, Rust and Go through the proxy, measured on this machine.','go'],
  ['/demo/signed-rust','Signed URLs (Rust)','temporarySignedRoute in PHP or Rust, verified by either: same HMAC, same expiry rules.','rust'],
  ['/demo/crypt-rust','Crypt and Hash (Rust)','Encrypted cookie round trip with PHP, Crypt payloads and bcrypt hashes checked across lanes.','rust'],
