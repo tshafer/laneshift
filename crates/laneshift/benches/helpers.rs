@@ -25,6 +25,32 @@ fn bench(c: &mut Criterion) {
     g.bench_function("helper", |b| b.to_async(&rt).iter(|| async { cache.get::<String>("k").await.unwrap() }));
     g.finish();
 
+    // CPU only (no Redis): what the helper adds on top of the raw `Value` round trip.
+    let mut g = c.benchmark_group("cache_codec_string");
+    let bytes = laneshift::php::serialize(&Value::str("hello world"));
+    g.bench_function("raw", |b| b.iter(|| laneshift::php::unserialize(std::hint::black_box(&bytes)).unwrap()));
+    g.bench_function("helper", |b| {
+        b.iter(|| serde_json::from_value::<String>(laneshift::php::unserialize(std::hint::black_box(&bytes)).unwrap().to_json()).unwrap())
+    });
+    g.finish();
+    let mut g = c.benchmark_group("cache_codec_struct");
+    let doc = serde_json::json!({"id": 7, "name": "Lamp", "tags": ["a", "b"], "price": 12.5});
+    let pv = laneshift::helpers::cache::to_php(&doc);
+    let pb = laneshift::php::serialize(&pv);
+    g.bench_function("raw(Value in/out)", |b| {
+        b.iter(|| {
+            let v = laneshift::php::unserialize(std::hint::black_box(&pb)).unwrap();
+            laneshift::php::serialize(&v)
+        })
+    });
+    g.bench_function("helper(serde struct in/out)", |b| {
+        b.iter(|| {
+            let v: serde_json::Value = serde_json::from_value(laneshift::php::unserialize(std::hint::black_box(&pb)).unwrap().to_json()).unwrap();
+            laneshift::php::serialize(&laneshift::helpers::cache::to_php(&v))
+        })
+    });
+    g.finish();
+
     let mut g = c.benchmark_group("cache_put");
     g.bench_function("raw", |b| b.to_async(&rt).iter(|| async { raw.put("p", &Value::str("hello world"), Duration::from_secs(60)).await.unwrap() }));
     g.bench_function("helper", |b| b.to_async(&rt).iter(|| async { cache.put("p", &"hello world", 60).await.unwrap() }));
@@ -52,9 +78,9 @@ fn bench(c: &mut Criterion) {
     g.bench_function("raw_in_router", |b| b.to_async(&rt).iter(|| async { raw_router.clone().oneshot(Request::get("/").body(Body::empty()).unwrap()).await.unwrap() }));
     // the same three layers written out by hand: this is the fair raw comparison for web_api
     let raw_stack = {
-        let ls = ls.clone();
+        let (ls, ls2) = (ls.clone(), ls.clone());
         Router::new()
-            .route("/", get(|h: axum::http::HeaderMap| async move { Session::load(&ls, &h).await.unwrap().user_id.map(|i| i.to_string()).unwrap_or_default() }))
+            .route("/", get(|h: axum::http::HeaderMap| async move { Session::load(&ls2, &h).await.unwrap().user_id.map(|i| i.to_string()).unwrap_or_default() }))
             .layer(axum::middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer))
             .layer(axum::middleware::from_fn(laneshift::axum_support::trace_layer))
     };

@@ -12,7 +12,8 @@ pub struct Store {
     raw: Option<Cache>,
 }
 
-pub(crate) fn to_php(j: &J) -> P {
+#[doc(hidden)]
+pub fn to_php(j: &J) -> P {
     match j {
         J::Null => P::Null,
         J::Bool(b) => P::Bool(*b),

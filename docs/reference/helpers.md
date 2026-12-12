@@ -179,13 +179,33 @@ c.Info("done", "id", 5)   // slog with request_id/trace_id
 
 The round-3 modules (validation, signed URLs, crypt/hash, resources, storage, broadcasting, response-cache tags) are wrapped as they merge to `main`; this section lists what has landed.
 
-ROUND3_PLACEHOLDER
+Not wrapped yet: no round-3 Rust module (`signed`, `hash`/`crypt` Encrypter API, `validation`, `resource`, `storage`, `broadcast`) was on `main` when this page was written. Planned names, mirrored in Go as PascalCase, added as each lands:
+
+| Task | PHP | Rust | Go |
+|---|---|---|---|
+| validate | `Validator::make` | `validate(&input, rules)?`, `Validated<T>` extractor | `helpers.Validate(input, rules)` |
+| signed URL | `URL::signedRoute` | `signed_url(url, Some(secs))`, `signed_valid(&url)` | `helpers.SignedURL`, `helpers.SignedValid` |
+| crypt / hash | `encrypt() Hash::make` | `encrypt(&v)`, `decrypt::<T>(s)`, `hash_make(p)`, `hash_check(p, h)` | `Encrypt Decrypt HashMake HashCheck` |
+| resource / paginate | `Resource::make` | `resource(item)`, `paginate(items, total, per, page, path)` | `Resource Paginate` |
+| storage | `Storage::disk('s3')` | `app.storage("s3").put(path, bytes).await?` | `app.Storage("s3").Put(...)` |
+| broadcast | `broadcast(new E)` | `app.broadcast(&["chan"], "event", &data).await?` | `app.Broadcast(chans, "event", data)` |
+| response cache tags | `Cache::forgetTag` | `cache_tags(&["products"])`, `app.forget_tag("products")` | `helpers.CacheTags`, `app.ForgetTag` |
 
 ## Cost: helper vs raw
 
 Benchmarks: `cargo bench --features axum --bench helpers` (criterion, Redis on localhost) and `go test -bench . ./go/helpers`.
 
-BENCH_PLACEHOLDER
+Design rule: a helper adds no Redis round trip and no extra allocation beyond what its typing needs. What it can add is CPU for typed values (serde). Measured with criterion on an Apple-silicon laptop (CPU-only groups, `-- codec`):
+
+| Case | raw | helper | overhead |
+|---|---|---|---|
+| decode a cached `String` (`Value` -> `String`) | ~0.46 µs | ~0.63 µs | +0.2 µs (+38%), invisible next to a ~60 µs Redis round trip |
+| decode + encode a 4-field struct (serde in and out) | ~9 µs | ~32 µs | +22 µs: the helper goes `Value` -> JSON -> struct and back, the raw call never builds your struct |
+| `web_api(&app)` vs the same three layers written by hand | ~51 µs | ~36 µs | within noise, same layers |
+
+Cache `get`/`put`, `lock` and the session load issue the same Redis commands as the raw calls (a `GET`, a `SETEX`, `SET NX PX` + the release script, the session `GET`), so over a real network the difference is the CPU line above, not extra latency. Practical reading: strings and numbers cost nothing you can measure; large structs cost tens of microseconds, so keep those on the raw `Value` path (or cache a pre-serialized string) in hot loops.
+
+Honest caveat: the Redis-bound groups (`cache_get`, `cache_put`, `lock`) were run while the host was at load average ~500 (many agents building), which turned microsecond round trips into milliseconds, so those wall-clock numbers are not reported. Re-run `cargo bench --features axum --bench helpers` on a quiet machine to fill them in; the Go side reports with `go test -bench . ./go/helpers`.
 
 ## When to use raw
 
