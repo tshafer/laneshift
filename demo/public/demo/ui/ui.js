@@ -37,11 +37,11 @@
   async function buildDiorama(fig) {
     const { scene, platform, proj, HEIGHT } = await import('/demo/ui/iso.js');
     const lanes = (fig.dataset.diorama || 'php').split(',').filter(Boolean), s = 24, n = lanes.length;
-    const cols = 7.6, rows = Math.max(2.4, n * 1.35 + .6), pad = 14, head = 36;
+    const cols = 7.6, rows = Math.max(2.4, n * 1.75 + .5), pad = 14, head = 36;
     const ox = rows * .866 * s + pad, oy = head, W = (cols + rows) * .866 * s + pad * 2, H = (cols + rows) * .5 * s + head + 22;
     const mid = (rows - 1) / 2 - .1, ctr = (t) => { const p = proj(t.gx + t.w / 2, t.gy + t.d / 2, s, ox, oy); return [p[0], p[1] - (HEIGHT[t.lane] * s / 40) - 1]; };
     const T = { client: { gx: .3, gy: mid, w: 1.5, d: 1, lane: 'none', label: 'browser', port: false }, proxy: { gx: 2.9, gy: mid, w: 1.5, d: 1, lane: 'none', label: 'proxy', cls: 'sig', on: true, port: false } };
-    lanes.forEach((l, i) => { T[l] = { gx: 5.4, gy: .3 + i * 1.35, w: 1.9, d: 1, lane: l, label: l, on: false, attrs: ` data-l="${l}"` }; });
+    lanes.forEach((l, i) => { T[l] = { gx: 5.4, gy: .4 + i * 1.75, w: 1.9, d: 1, lane: l, label: l, on: false, attrs: ` data-l="${l}"` }; });
     const P = Object.fromEntries(Object.entries(T).map(([k, t]) => [k, ctr(t)]));
     const rails = lanes.map((l) => `<path class="rail ${l}" d="M${P.proxy.map((v) => v.toFixed(1)).join(' ')}L${P[l].map((v) => v.toFixed(1)).join(' ')}"/>`).join('') + `<path class="rail" d="M${P.client.join(' ')}L${P.proxy.join(' ')}"/>`;
     fig.innerHTML = `<svg class="iso lh dio" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Isometric diagram: browser, proxy and the ${lanes.join(', ')} lane block${n > 1 ? 's' : ''}"><g>${platform({ cols, rows, s, ox, oy, thick: 10 })}</g><g>${rails}</g><g class="tiles">${scene(Object.values(T).map((t) => ({ ...t, s, ox, oy })))}</g><g class="pk"></g></svg><figcaption><span>request <b>→ proxy → lane</b></span><b class="dio-st">idle · press a button</b></figcaption>`;
