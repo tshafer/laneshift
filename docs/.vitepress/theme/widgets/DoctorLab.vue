@@ -1,7 +1,18 @@
 <script setup lang="ts">
 // Feature 10. Same checks, labels and hints as Laneshift\Commands\DoctorCommand (src/Commands/DoctorCommand.php), fed by toggles instead of a real app.
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { reducedMotion } from './kit/util'
+import { useLive } from './kit/live'
+
+// ---- live: GET /lane/php/doctor runs the real `php artisan laneshift:doctor` on the demo app (its lane-health checks call the lanes over HTTP)
+const lv = useLive()
+const isLive = computed(() => lv.st.value.mode !== 'simulated')
+const real = ref<{ checks: Check[]; exit: number; ms: number; lane: string } | null>(null), running = ref(false)
+async function runReal() {
+  running.value = true
+  try { const h = await lv.call('/lane/php/doctor'); if (h?.json) { real.value = { checks: h.json.checks, exit: h.json.exit, ms: h.json.ms, lane: h.lane }; play() } } finally { running.value = false }
+}
+onMounted(() => { lv.call('/lane/php/doctor').then((h) => { if (h?.json) { real.value = { checks: h.json.checks, exit: h.json.exit, ms: h.json.ms, lane: h.lane }; play() } }) })
 
 const COLS: Record<string, string[]> = {
   failed_jobs: ['uuid', 'connection', 'queue', 'payload', 'exception', 'failed_at'], migrations: ['migration', 'batch'],
@@ -17,7 +28,7 @@ const fresh = () => ({
 const s = reactive(fresh())
 const preset = ref('healthy')
 type Check = { ok: boolean; label: string; hint: string }
-const checks = computed<Check[]>(() => {
+const simChecks = computed<Check[]>(() => {
   const c: Check[] = []
   const errors = s.configBad ? ["routes.1.lane: 'python' is not a configured lane"] : []
   c.push({ ok: !errors.length, label: 'config valid', hint: errors.join('; ') })
@@ -41,6 +52,7 @@ const checks = computed<Check[]>(() => {
   }
   return c
 })
+const checks = computed<Check[]>(() => (isLive.value && real.value ? real.value.checks : simChecks.value))
 const fails = computed(() => checks.value.filter((x) => !x.ok).length)
 const shown = ref(99)
 let timer: number | undefined
@@ -71,9 +83,13 @@ const ann = computed(() => (fails.value ? `${fails.value} checks failed, exit co
 </script>
 
 <template>
-  <WidgetFrame title="php artisan laneshift:doctor" :announce="ann" @reset="reset">
-    <Presets v-model="preset" :items="presets" label="scenario" @pick="load" />
-    <div class="wg-two">
+  <WidgetFrame title="php artisan laneshift:doctor" :announce="ann" :live="lv.st.value" @reset="reset">
+    <div v-if="isLive" class="wg-row">
+      <button type="button" class="wg-btn primary" :disabled="running" @click="runReal">{{ running ? 'running…' : '▶ run php artisan laneshift:doctor' }}</button>
+      <span v-if="real" class="wg-hint">GET /lane/php/doctor → <LanePill :lane="real.lane as any" /> exit {{ real.exit }} in {{ real.ms }}ms · these are this demo app's real results; the checks reach the lanes over HTTP</span>
+    </div>
+    <Presets v-if="!isLive" v-model="preset" :items="presets" label="scenario" @pick="load" />
+    <div v-if="!isLive" class="wg-two">
       <fieldset style="border:1px solid var(--border);padding:8px 10px;display:grid;gap:6px;margin:0;min-width:0">
         <legend class="wg-label">environment</legend>
         <label class="wg-check"><input v-model="s.configBad" type="checkbox" /> route points at an unknown lane</label>

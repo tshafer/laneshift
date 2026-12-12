@@ -8,11 +8,16 @@ class RouteMap
 {
     public const LANES = ['rust', 'go'];
 
-    public function __construct(public readonly array $config) {}
+    /**
+     * @param  list<array>  $overridden  attribute/contract rules a config rule covers (§31A); never exported
+     * @param  list<string>  $warnings  attribute conflicts found while merging
+     */
+    public function __construct(public readonly array $config, public readonly array $overridden = [], public readonly array $warnings = []) {}
 
+    /** No argument = the app's config merged with #[Lane] attributes and contract routes (§31); an array is taken as is. */
     public static function fromConfig(?array $config = null): self
     {
-        return new self($config ?? config('laneshift'));
+        return $config !== null ? new self($config) : Merge::app();
     }
 
     /** @return string[] human-readable problems; empty = valid */
@@ -196,6 +201,8 @@ class RouteMap
         ], fn ($v) => $v !== null), $this->routes());
 
         $top = isset($this->config['rate_limit']) ? ['rate_limit' => $this->config['rate_limit']] : [];
+        // §31: dev/test only; absent (not false) when off so production exports are unchanged
+        ! empty($this->config['allow_force_lane']) && $top['allow_force_lane'] = true;
 
         $fb = array_filter([
             'fallback_lane' => $this->fallbackLane() !== 'php' ? $this->fallbackLane() : null,

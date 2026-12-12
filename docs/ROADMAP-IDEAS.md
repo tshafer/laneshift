@@ -272,3 +272,12 @@ Style follows the "Round 3 ownership" section of `ARCHITECTURE.md`: each stream 
 Suggested order: ws0, then ws12-guard, ws12-suggest and ws13-gen in parallel (all PHP, laptop, low conflict), with ws13-bridge and ws14-edge in parallel on the mac mini, then ws14-shadow, ws15-conform, ws16-adapters, ws17-docs.
 
 If only three things get built: **I-01 + I-02** (cheap, remove foot-guns), **I-03** (positions laneshift as the honest tool), **I-04** (turns "lane cannot do mail/observers/Scout" into "lane does the hot path, PHP does the rest").
+
+## 6. Contracts (feature 31) and I-05 / I-06 / I-08
+
+Feature 31 (`docs/features/contracts.md`) was built after this list and overlaps three of its ideas.
+
+- **I-06 (FormRequest rules to lane validator) is the same idea inverted.** There, the PHP FormRequest is the source and a generator copies its rules to the lane. With a contract the rules live in the contract (`#[Field(rules: ...)]`, §26 strings), and the FormRequest is what gets *generated* (`app/Http/Requests/Contracts/*`), next to the Rust and Go validation. Nothing can drift because nothing is copied by hand. I-06 is still worth building as `laneshift:make:validator`: it imports a **legacy** FormRequest into a first draft of a contract, for routes that predate one.
+- **I-05 (conformance kit).** `laneshift:contracts:test` is a per-operation conformance suite: the same fixtures, sent to PHP and every lane over real HTTP via the forced-lane header (`X-Laneshift-Force-Lane`, only with `allow_force_lane`, loopback, no forwarding headers). That covers application behaviour of *our own* operations. I-05's black-box checks of the shared-state contract (sessions, cache keys, locks, queue, Sanctum, rate limit) are still needed; the runner and matrix output can be reused for them. I-07 (parity harness) reuses the same header and fixture format for routes that have no contract yet.
+- **I-08 (shadow v2).** Fixtures carry `ignore` paths in JSONPath-lite (`$.id`, `$.data[*].created_at`), implemented in `src/Contracts/Normalize.php`. That is the normalizer I-08 asks for. Port the same syntax into `proxy/shadow.go` rather than inventing a second one, so the same ignore list can serve a fixture and a shadowed route.
+- **Not covered by contracts:** streaming, non-JSON bodies, and client generation (see "Compared with RPC tools" on the feature page).

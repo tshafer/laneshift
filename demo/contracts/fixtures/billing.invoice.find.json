@@ -1,0 +1,116 @@
+{
+    "cases": [
+        {
+            "name": "invoice 1 with two lines",
+            "request": {
+                "path": {
+                    "id": 1
+                }
+            },
+            "expect": {
+                "status": 200,
+                "body": {
+                    "customer": "Acme Ltd",
+                    "id": 1,
+                    "issued_on": "2026-01-05",
+                    "lines": [
+                        {
+                            "qty": 2,
+                            "sku": "SKU-100",
+                            "unit_cents": 1500
+                        },
+                        {
+                            "qty": 1,
+                            "sku": "SKU-200",
+                            "unit_cents": 4999
+                        }
+                    ],
+                    "note": null,
+                    "number": "INV-0001",
+                    "status": "paid",
+                    "total_cents": 7999
+                }
+            }
+        },
+        {
+            "name": "invoice 2 has a note",
+            "request": {
+                "path": {
+                    "id": 2
+                }
+            },
+            "expect": {
+                "status": 200,
+                "body": {
+                    "customer": "Globex",
+                    "id": 2,
+                    "issued_on": "2026-02-11",
+                    "lines": [
+                        {
+                            "qty": 10,
+                            "sku": "SKU-300",
+                            "unit_cents": 250
+                        }
+                    ],
+                    "note": "Net 30",
+                    "number": "INV-0002",
+                    "status": "open",
+                    "total_cents": 2500
+                }
+            }
+        },
+        {
+            "name": "unknown id gives invoice.not_found",
+            "request": {
+                "path": {
+                    "id": 99999
+                }
+            },
+            "expect": {
+                "status": 404,
+                "body": {
+                    "code": "invoice.not_found",
+                    "message": "Invoice 99999 was not found."
+                }
+            }
+        },
+        {
+            "name": "id is not an integer",
+            "request": {
+                "path": {
+                    "id": "abc"
+                }
+            },
+            "expect": {
+                "status": 422,
+                "body": {
+                    "errors": {
+                        "id": [
+                            "The id field must be an integer."
+                        ]
+                    },
+                    "message": "The id field must be an integer."
+                }
+            }
+        },
+        {
+            "name": "id below the minimum",
+            "request": {
+                "path": {
+                    "id": 0
+                }
+            },
+            "expect": {
+                "status": 422,
+                "body": {
+                    "errors": {
+                        "id": [
+                            "The id field must be at least 1."
+                        ]
+                    },
+                    "message": "The id field must be at least 1."
+                }
+            }
+        }
+    ]
+}

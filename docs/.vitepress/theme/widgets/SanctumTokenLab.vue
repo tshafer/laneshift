@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Feature 11. PersonalAccessToken::findToken + Sanctum guard rules, as in ARCHITECTURE §11/§14 (go/sanctum.go, crates/laneshift/src/sanctum.rs).
 import { computed, onMounted, ref, watch } from 'vue'
+import { useLive } from './kit/live'
+import { lh } from './kit/csrf'
 import { crc32, hashEquals, randStr, sha256hex } from './kit/util'
 
 type Step = { ok: boolean; t: string }
@@ -13,7 +15,7 @@ const rowHash = ref('')
 const mode = ref<'valid' | 'tampered' | 'bare' | 'wrong-id' | 'none' | 'custom'>('valid')
 const custom = ref('')
 const abilities = ref<string[]>(['orders:read'])
-const ALL = ['orders:read', 'orders:write', 'admin']
+const ALL = ['orders:read', 'orders:write', 'admin', 'export']
 const wildcard = ref(false)
 const need = ref('orders:read')
 const expiration = ref(0)        // sanctum.expiration minutes (0 = null)
@@ -23,6 +25,43 @@ const rowType = ref(USER_MODEL)
 const preset = ref('')
 const fire = ref(0)
 const res = ref<{ status: number; body: string; steps: Step[] }>({ status: 0, body: '', steps: [] })
+// live mode: PHP mints a real row in personal_access_tokens (the demo app has no Sanctum), then the rust / go lane verifies the Bearer token for real
+const { st, call } = useLive()
+const liveOn = computed(() => st.value.mode === 'live')
+const lane = ref<'rust' | 'go'>('rust')
+const mintedBy = ref('')
+const seen = ref('')
+let seq = 0, eseq = 0
+let minting: Promise<void> | undefined
+const mintLive = () => (minting = doMint())
+async function doMint() {
+  const my = ++seq
+  const h = await call('/lane/php/widgets/sanctum/mint', { json: { abilities: rowAbilities.value, tokenable_type: rowType.value, expires_minutes: expiresAt.value === 'none' ? null : expiresAt.value === 'future' ? 1440 : -60 }, headers: await lh('php') })
+  const t: string | undefined = h?.json?.token
+  if (!t || my !== seq) return
+  const [id, sec] = [t.slice(0, t.indexOf('|')), t.slice(t.indexOf('|') + 1)]
+  mintedBy.value = `${h!.lane} · ${h!.status} · id ${id}`
+  tok.value = { id: +id, entropy: sec.slice(0, 40), crc: sec.slice(40) }
+  rowHash.value = await sha256hex(sec)
+}
+async function evaluateLive() {
+  const me = ++eseq
+  await minting
+  const s = sent.value.trim()
+  const path = lane.value === 'rust' ? `/lane/rust/protected${need.value ? '?ability=' + encodeURIComponent(need.value) : ''}` : need.value === 'export' ? '/lane/go/me/export' : '/lane/go/me'
+  const h = await call(path, { headers: s ? { Authorization: 'Bearer ' + s } : {} })
+  if (!h) return false
+  if (me !== eseq) return true // a newer evaluation owns the result
+  const keep = ['x-laneshift-lane', 'x-laneshift-request-id', 'www-authenticate']
+  res.value = { status: h.status, body: h.text.trim().slice(0, 400), steps: [
+    { ok: h.status < 400, t: `GET ${path}  ${s ? 'Authorization: Bearer ' + s.slice(0, 12) + '…' : '(no Authorization header)'}` },
+    { ok: true, t: `answered by the ${h.lane} lane in ${h.ms}ms (X-Laneshift-Lane: ${h.lane})` },
+    ...keep.filter((k) => h.headers[k] && k !== 'x-laneshift-lane').map((k) => ({ ok: true, t: `${k}: ${h.headers[k]}` })),
+    ...(lane.value === 'go' && need.value && need.value !== 'export' ? [{ ok: true, t: `note: the go demo route only checks ability "export"; "${need.value}" is not enforced there` }] : []),
+  ] }
+  seen.value = h.lane; fire.value++
+  return true
+}
 
 const sent = computed(() => {
   switch (mode.value) {
@@ -45,6 +84,7 @@ const row = computed(() => ({
 }))
 
 async function evaluate() {
+  if (liveOn.value && (await evaluateLive())) return
   const steps: Step[] = [], s = sent.value.trim()
   const done = (status: number, body: string) => { res.value = { status, body, steps }; fire.value++ }
   const bad = (t: string) => { steps.push({ ok: false, t }); return done(401, '{"message":"Unauthenticated."}') }
@@ -95,7 +135,8 @@ async function evaluate() {
   }
   done(200, `{"user_id":${r.tokenable_id}}`)
 }
-watch([rowHash, sent, abilities, wildcard, need, expiration, ageMin, expiresAt, rowType], evaluate, { deep: true })
+watch([rowHash, sent, abilities, wildcard, need, expiration, ageMin, expiresAt, rowType, lane], evaluate, { deep: true })
+watch([abilities, wildcard, expiresAt, rowType, liveOn], () => liveOn.value && mintLive(), { deep: true })
 watch(secret, async () => { rowHash.value = await sha256hex(secret.value) }, { immediate: false })
 onMounted(async () => { rowHash.value = await sha256hex(secret.value) })
 
@@ -118,7 +159,7 @@ async function reset(keep = false) {
   expiration.value = 0; ageMin.value = 5; expiresAt.value = 'none'; rowType.value = USER_MODEL
   if (!keep) { preset.value = ''; tok.value = mint(); rowHash.value = await sha256hex(secret.value) }
 }
-const remint = async () => { tok.value = mint(); mode.value = 'valid'; rowHash.value = await sha256hex(secret.value) }
+const remint = async () => { if (liveOn.value) { mode.value = 'valid'; return mintLive() } tok.value = mint(); mode.value = 'valid'; rowHash.value = await sha256hex(secret.value) }
 const code = computed(() => [
   { id: 'curl', label: 'curl', code: `curl -i http://localhost:8080/api/orders \\\n  -H 'Authorization: Bearer ${sent.value}'\n` },
   { id: 'sql', label: 'row', code: `INSERT INTO personal_access_tokens\n  (id, tokenable_type, tokenable_id, name, token, abilities, expires_at, created_at)\nVALUES\n  (${row.value.id}, '${row.value.tokenable_type.replace(/\\/g, '\\\\')}', 7, 'cli',\n   '${row.value.token}',\n   '${row.value.abilities}', ${row.value.expires_at ? `'${row.value.expires_at}'` : 'NULL'}, '${row.value.created_at}');\n` },
@@ -129,7 +170,7 @@ const ann = computed(() => (res.value.status ? `HTTP ${res.value.status} ${res.v
 </script>
 
 <template>
-  <WidgetFrame title="personal_access_tokens" :announce="ann" @reset="reset()">
+  <WidgetFrame title="personal_access_tokens" :announce="ann" :live="st" @reset="reset()">
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div>
       <label class="wg-label" for="st-t">Authorization: Bearer</label>
@@ -137,6 +178,7 @@ const ann = computed(() => (res.value.status ? `HTTP ${res.value.status} ${res.v
         <input id="st-t" v-model="sentInput" class="wg-input grow" spellcheck="false" autocomplete="off" />
         <button type="button" class="wg-btn sm" @click="remint">mint new</button>
       </div>
+      <p v-if="liveOn" class="wg-hint">live: <b>{{ mintedBy || 'minting…' }}</b> (PHP inserted the row and returned the token); the Bearer header below goes to the lane you pick. Edit the token or pick a preset to see the real 401 / 403.</p>
       <p class="wg-hint" style="word-break:break-all">anatomy: <code class="wg-ok">{{ tok.id }}</code> | <code style="color:var(--t-n)">{{ tok.entropy }}</code><code style="color:var(--t-f)">{{ tok.crc }}</code> — id · 40 random chars · crc32b hex (a lane-minted token; <code>findToken</code> does not verify the checksum)</p>
     </div>
     <div class="wg-two">
@@ -149,19 +191,20 @@ const ann = computed(() => (res.value.status ? `HTTP ${res.value.status} ${res.v
           <dt>abilities</dt>
           <dd><label class="wg-check"><input v-model="wildcard" type="checkbox" /> *</label>
             <label v-for="a in ALL" :key="a" class="wg-check" style="margin-left:8px"><input v-model="abilities" type="checkbox" :value="a" :disabled="wildcard" /> {{ a }}</label></dd>
-          <dt>created_at</dt><dd>{{ ageMin }} min ago <input v-model.number="ageMin" type="range" min="0" max="10080" step="5" class="wg-range" aria-label="created minutes ago" /></dd>
+          <dt v-if="!liveOn">created_at</dt><dd v-if="!liveOn">{{ ageMin }} min ago <input v-model.number="ageMin" type="range" min="0" max="10080" step="5" class="wg-range" aria-label="created minutes ago" /></dd>
           <dt>expires_at</dt><dd><select v-model="expiresAt" class="wg-select" aria-label="expires_at"><option value="none">NULL</option><option value="future">tomorrow</option><option value="past">1 hour ago</option></select></dd>
         </dl>
         <div class="wg-row" style="margin-top:8px">
-          <label class="wg-check"><span class="wg-label">sanctum.expiration</span> <input v-model.number="expiration" type="number" min="0" class="wg-input" style="width:80px" /> min (0 = null)</label>
+          <label v-if="liveOn" class="wg-check"><span class="wg-label">verify on</span> <select v-model="lane" class="wg-select" aria-label="lane"><option>rust</option><option>go</option></select></label>
+          <label v-if="!liveOn" class="wg-check"><span class="wg-label">sanctum.expiration</span> <input v-model.number="expiration" type="number" min="0" class="wg-input" style="width:80px" /> min (0 = null)</label>
           <label class="wg-check"><span class="wg-label">route needs</span> <select v-model="need" class="wg-select"><option value="">(none)</option><option v-for="a in ALL" :key="a">{{ a }}</option></select></label>
         </div>
       </div>
       <div>
         <div class="wg-flow stack">
           <LaneBox lane="proxy" title="request" sub="Bearer …" on />
-          <PacketLine :lane="res.status === 200 ? 'go' : 'rust'" :fire="fire" on />
-          <LaneBox lane="rust" title="rust · go" :sub="'HTTP ' + res.status" :on="res.status === 200" />
+          <PacketLine :lane="liveOn ? lane : res.status === 200 ? 'go' : 'rust'" :fire="fire" on />
+          <LaneBox :lane="liveOn ? lane : 'rust'" :title="liveOn ? lane : 'rust · go'" :sub="'HTTP ' + res.status" :on="res.status === 200" />
         </div>
         <ol class="wg-log" style="margin:8px 0 0;padding:8px 10px;list-style:none;max-height:none" aria-label="verification steps">
           <li v-for="(s, i) in res.steps" :key="i" class="wg-step" :class="s.ok ? 'ok' : 'bad'"><span class="ic">{{ s.ok ? '✓' : '✗' }}</span><span>{{ s.t }}</span></li>

@@ -1,0 +1,206 @@
+{
+    "cases": [
+        {
+            "name": "first page",
+            "request": [],
+            "expect": {
+                "status": 200,
+                "body": {
+                    "data": [
+                        {
+                            "customer": "Acme Ltd",
+                            "id": 1,
+                            "number": "INV-0001",
+                            "status": "paid",
+                            "total_cents": 7999
+                        },
+                        {
+                            "customer": "Globex",
+                            "id": 2,
+                            "number": "INV-0002",
+                            "status": "open",
+                            "total_cents": 2500
+                        },
+                        {
+                            "customer": "Initech",
+                            "id": 3,
+                            "number": "INV-0003",
+                            "status": "draft",
+                            "total_cents": 1500
+                        },
+                        {
+                            "customer": "Duplicate Co",
+                            "id": 4,
+                            "number": "INV-0004",
+                            "status": "open",
+                            "total_cents": 3600
+                        },
+                        {
+                            "customer": "Umbrella",
+                            "id": 5,
+                            "number": "INV-0005",
+                            "status": "void",
+                            "total_cents": 24995
+                        },
+                        {
+                            "customer": "Acme Ltd",
+                            "id": 6,
+                            "number": "INV-0006",
+                            "status": "open",
+                            "total_cents": 9900
+                        },
+                        {
+                            "customer": "Globex",
+                            "id": 7,
+                            "number": "INV-0007",
+                            "status": "paid",
+                            "total_cents": 6000
+                        }
+                    ],
+                    "meta": {
+                        "current_page": 1,
+                        "last_page": 1,
+                        "per_page": 10,
+                        "total": 7
+                    }
+                }
+            }
+        },
+        {
+            "name": "page 2, 3 per page",
+            "request": {
+                "query": {
+                    "page": 2,
+                    "per_page": 3
+                }
+            },
+            "expect": {
+                "status": 200,
+                "body": {
+                    "data": [
+                        {
+                            "customer": "Duplicate Co",
+                            "id": 4,
+                            "number": "INV-0004",
+                            "status": "open",
+                            "total_cents": 3600
+                        },
+                        {
+                            "customer": "Umbrella",
+                            "id": 5,
+                            "number": "INV-0005",
+                            "status": "void",
+                            "total_cents": 24995
+                        },
+                        {
+                            "customer": "Acme Ltd",
+                            "id": 6,
+                            "number": "INV-0006",
+                            "status": "open",
+                            "total_cents": 9900
+                        }
+                    ],
+                    "meta": {
+                        "current_page": 2,
+                        "last_page": 3,
+                        "per_page": 3,
+                        "total": 7
+                    }
+                }
+            }
+        },
+        {
+            "name": "only paid",
+            "request": {
+                "query": {
+                    "status": "paid"
+                }
+            },
+            "expect": {
+                "status": 200,
+                "body": {
+                    "data": [
+                        {
+                            "customer": "Acme Ltd",
+                            "id": 1,
+                            "number": "INV-0001",
+                            "status": "paid",
+                            "total_cents": 7999
+                        },
+                        {
+                            "customer": "Globex",
+                            "id": 7,
+                            "number": "INV-0007",
+                            "status": "paid",
+                            "total_cents": 6000
+                        }
+                    ],
+                    "meta": {
+                        "current_page": 1,
+                        "last_page": 1,
+                        "per_page": 10,
+                        "total": 2
+                    }
+                }
+            }
+        },
+        {
+            "name": "past the last page",
+            "request": {
+                "query": {
+                    "page": 9
+                }
+            },
+            "expect": {
+                "status": 200,
+                "body": {
+                    "data": [],
+                    "meta": {
+                        "current_page": 9,
+                        "last_page": 1,
+                        "per_page": 10,
+                        "total": 7
+                    }
+                }
+            }
+        },
+        {
+            "name": "unknown status",
+            "request": {
+                "query": {
+                    "status": "bogus"
+                }
+            },
+            "expect": {
+                "status": 422,
+                "body": {
+                    "errors": {
+                        "status": [
+                            "The selected status is invalid."
+                        ]
+                    },
+                    "message": "The selected status is invalid."
+                }
+            }
+        },
+        {
+            "name": "per_page above the maximum",
+            "request": {
+                "query": {
+                    "per_page": 100
+                }
+            },
+            "expect": {
+                "status": 422,
+                "body": {
+                    "errors": {
+                        "per_page": [
+                            "The per page field must not be greater than 50."
+                        ]
+                    },
+                    "message": "The per page field must not be greater than 50."
+                }
+            }
+        }
+    ]
+}

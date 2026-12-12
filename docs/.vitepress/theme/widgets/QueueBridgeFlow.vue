@@ -1,7 +1,28 @@
 <script setup lang="ts">
 // Feature 7. Laravel Redis queue layout: list queues:<n>, zset queues:<n>:delayed (score = available_at), zset queues:<n>:reserved (score = reserve expiry).
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
-import { uuid, pretty } from './kit/util'
+import { uuid, pretty, sleep } from './kit/util'
+import { useLive } from './kit/live'
+import { post, type Lane } from './kit/lanes'
+
+// ---- live: push a real job from one lane to another's Redis queue; the worker that runs it writes lane_events (read back via GET /demo/events)
+const lv = useLive()
+const isLive = computed(() => lv.st.value.mode !== 'simulated')
+type Sent = { from: Lane; to: Lane; note: string; at: number; by: string; status: number; ms: number; ranIn?: string; origin?: string; took?: number; waiting: boolean }
+const sent = ref<Sent[]>([]), LN: Lane[] = ['php', 'rust', 'go']
+async function livePush(from: Lane, to: Lane) {
+  const note = `${from} → ${to} @${new Date().toLocaleTimeString()} #${Math.random().toString(36).slice(2, 6)}`
+  const h = await post(lv.call, from, '/queue', { target: to, note })
+  if (!h) return
+  const row = reactive<Sent>({ from, to, note, at: Date.now(), by: h.lane, status: h.status, ms: h.ms, waiting: h.ok })
+  sent.value = [row, ...sent.value].slice(0, 8)
+  for (let i = 0; i < 20 && row.waiting; i++) {
+    await sleep(700)
+    const e = await lv.call('/demo/events'); const ev = (e?.json as any[] | null)?.find((x) => x.payload?.note === note)
+    if (ev) { row.ranIn = ev.ran_in; row.origin = ev.origin; row.took = Date.now() - row.at; row.waiting = false }
+  }
+  row.waiting = false
+}
 
 type Job = { uuid: string; displayName: string; job: string; maxTries: number; data: { commandName: string; lane: string; handler: string; command: string }; attempts: number; id: number }
 const queue = ref('default'), delay = ref(0), maxTries = ref(3), failMode = ref<'never' | 'always' | 'once'>('never'), lane = ref<'rust' | 'go'>('rust'), handler = ref('resize_image')
@@ -53,7 +74,17 @@ const code = computed(() => `// push from a lane (Rust)\nQueue::push("${queue.va
 </script>
 
 <template>
-  <WidgetFrame title="redis-cli · queues:default" :announce="announce" note="§7" @reset="reset">
+  <WidgetFrame title="redis-cli · queues:default" :announce="announce" note="§7" :live="lv.st.value" @reset="reset">
+    <template v-if="isLive">
+      <p class="wg-hint">Pick who pushes and which lane's worker should run it. The job really goes into Redis (<code>queues:default</code> for php, <code>queues:rust</code> / <code>queues:go</code>), the target worker runs <code>record_event</code> and inserts a <code>lane_events</code> row, which this page reads back.</p>
+      <table class="wg-kv" style="border-collapse:separate;border-spacing:6px"><thead><tr><th class="wg-label">push from ↓ / run in →</th><th v-for="t in LN" :key="t"><LanePill :lane="t" /></th></tr></thead>
+        <tbody><tr v-for="f in LN" :key="f"><td><LanePill :lane="f" /></td><td v-for="t in LN" :key="t"><button type="button" class="wg-btn sm" :data-lane="t" @click="livePush(f, t)">{{ f }} → {{ t }}</button></td></tr></tbody></table>
+      <div class="wg-log" aria-label="real jobs" style="max-height:none">
+        <div v-for="r in sent" :key="r.note"><LanePill :lane="r.by as any" /> POST /lane/{{ r.from }}/queue <span class="wg-dim">{{ r.status }} · {{ r.ms }}ms</span> → <span v-if="r.waiting" class="wg-warn">waiting for a worker…</span><template v-else-if="r.ranIn">ran in <LanePill :lane="r.ranIn as any" /> <span class="wg-ok">after {{ r.took }}ms</span> <span class="wg-dim">origin {{ r.origin }} · “{{ r.note }}”</span></template><span v-else class="wg-bad">{{ r.status >= 400 ? 'rejected' : 'no worker picked it up in 14s' }}</span></div>
+        <span v-if="!sent.length" class="wg-dim">press a cell, e.g. rust → go.</span>
+      </div>
+    </template>
+    <template v-else>
     <Presets v-model="preset" :items="presets" label="scenario" @pick="usePreset($event as any)" />
     <div class="wg-row">
       <label class="wg-label" for="qb-q">queue</label><input id="qb-q" v-model="queue" class="wg-input" style="width:110px" spellcheck="false" />
@@ -77,5 +108,6 @@ const code = computed(() => `// push from a lane (Rust)\nQueue::push("${queue.va
       <div class="wg-log" aria-label="event log"><div v-for="(m, i) in log" :key="i + m" :class="{ 'wg-bad': m.includes('failed_jobs'), 'wg-ok': m.includes('ok') }">{{ m }}</div><span v-if="!log.length" class="wg-dim">push a job, then press work().</span></div>
       <CodeOut :code="failed.length ? sql : code" :file="failed.length ? 'failed_jobs' : 'payload'" copy-label="copy" />
     </div>
+    </template>
   </WidgetFrame>
 </template>

@@ -76,7 +76,7 @@ export DEMO_DB="$DEMO/database/database.sqlite" DATABASE_URL="sqlite://$DEMO/dat
 _rp=$REDIS_PORT; _au=$APP_URL; set -a; . ./.env; set +a; REDIS_PORT=$_rp; APP_URL=$_au   # lanes read the same env as Laravel (APP_KEY, SESSION_*, CACHE_PREFIX, REDIS_*)
 export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json" LANESHIFT_PAGES="$DEMO/storage/laneshift/pages"
 case "$PHP_SERVER" in
-  artisan) start php php artisan serve --host=127.0.0.1 --port="$PHP_PORT" ;;
+  artisan) start php php artisan serve --no-reload --host=127.0.0.1 --port="$PHP_PORT" ;;
   fpm)
     FPM_PORT=$((PHP_PORT + 1000))
     cat >"$RUN/fpm.conf" <<CONF

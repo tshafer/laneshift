@@ -48,6 +48,13 @@ class DoctorCommand extends Command
             $this->check(! $missing, "table $table", 'missing '.implode(', ', $missing));
         }
 
+        foreach (array_merge($map->warnings, \Laneshift\Attributes\Inspector::warnings(app('router'), $map->routes())) as $w) {
+            $this->line("<comment>!</comment> $w");
+        }
+        $this->contractChecks();
+        if (config('laneshift.allow_force_lane') && app()->environment('production')) {
+            $this->line('<comment>!</comment> allow_force_lane is on in production: any local process can pick the lane with X-Laneshift-Force-Lane');
+        }
         if (! $errors) {
             foreach ($map->lanes() as $name => $lane) {
                 $this->check(...$this->health($name, $lane['url']));
@@ -109,6 +116,21 @@ class DoctorCommand extends Command
     private function caution(string $string): void
     {
         $this->line("<comment>!</comment> $string");
+    }
+
+    /** Warn (not fail) when committed contract artifacts no longer match the PHP contracts (§31B). */
+    private function contractChecks(): void
+    {
+        $config = (array) config('laneshift');
+        if (! array_filter((array) ($config['contracts']['paths'] ?? []), 'is_dir')) {
+            return;
+        }
+        try {
+            $stale = array_keys(array_filter(\Laneshift\Contracts\Generator::files(\Laneshift\Contracts\Reader::read($config), $config), fn ($src, $path) => ! is_file($path) || file_get_contents($path) !== $src, ARRAY_FILTER_USE_BOTH));
+            $this->line($stale ? '<comment>!</comment> contracts: '.count($stale).' generated file(s) stale; run `php artisan laneshift:contracts:generate`' : '<info>✔</info> contracts generated files in sync');
+        } catch (\InvalidArgumentException $e) {
+            $this->line('<comment>!</comment> '.str_replace("\n", ' ', $e->getMessage()));
+        }
     }
 
     private function check(bool $ok, string $label, string $hint = ''): void

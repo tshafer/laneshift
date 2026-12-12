@@ -121,6 +121,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else {
 		laneName = p.fallbackLane(cfg)
 	}
+	forced := forcedLane(cfg, r) // §31: dev/test only, replaces routing, canary, cache and shadow
+	if forced != "" {
+		laneName, route, matched = forced, Route{}, false
+	}
 	var canary bool
 	var ct *canaryTracker
 	if matched && route.Canary != nil {
@@ -160,6 +164,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Laneshift-Request-Id", reqID)
 	w.Header().Set("X-Laneshift-Trace-Id", tc.TraceID)
 	w.Header().Set("X-Laneshift-Lane", laneName)
+	if forced != "" {
+		w.Header().Set("X-Laneshift-Forced", forced)
+	}
 	if ct != nil {
 		if canary {
 			w.Header().Set("X-Laneshift-Canary", "canary")

@@ -3,6 +3,33 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { canaryBucket, Window, type Rollback } from './lib/canary.ts'
 import { md5 } from './lib/hash.ts'
+import { useLive } from './kit/live'
+
+// live mode: the proxy's real canary on /demo/canary-live/hit (php stable, go canary). Percent lives in Redis (the proxy reads it), go can be
+// told to fail so the proxy's own rollback guard trips. The simulator below is only the offline fallback.
+const { st, call } = useLive()
+const isLive = computed(() => st.value.mode === 'live')
+const LH = { 'X-Laneshift-Demo': '1' }
+const lState = ref<{ percent?: string; rolled_back_at?: string; reason?: string } | null>(null)
+const lPct = ref(40), lFail = ref(false), lBusy = ref(false)
+const lTally = reactive({ php: 0, go: 0, err: 0 })
+const lLog = ref<{ i: number; lane: string; canary: string; status: number }[]>([])
+async function lRefresh() { const h = await call('/demo/canary-live/state'); if (h) { lState.value = h.json?.state ?? null; if (lState.value?.percent != null) lPct.value = +lState.value.percent } }
+async function lSet(p: number) { lPct.value = p; await call('/lane/php/widgets/canary/percent', { method: 'POST', headers: LH, json: { percent: p } }); await lRefresh() }
+async function lFailing(on: boolean) { const h = await call('/lane/go/canary/failing?on=' + (on ? 1 : 0), { method: 'POST', headers: LH }); if (h) lFail.value = !!h.json?.failing }
+async function lSend(n = 20) {
+  lBusy.value = true
+  for (let i = 0; i < n; i++) {
+    const h = await call('/demo/canary-live/hit?i=' + Date.now() + i, { headers: { 'Cache-Control': 'no-cache' } })
+    if (!h) break
+    if (h.status >= 500) lTally.err++
+    if (h.lane === 'go' || h.lane === 'php') lTally[h.lane]++
+    lLog.value = [{ i: lLog.value.length + 1, lane: h.lane, canary: h.headers['x-laneshift-canary'] || '-', status: h.status }, ...lLog.value].slice(0, 8)
+  }
+  lBusy.value = false; await lRefresh()
+}
+const lReset = async () => { lTally.php = lTally.go = lTally.err = 0; lLog.value = []; await lFailing(false); await lSet(20) }
+onMounted(lRefresh)
 
 const SESS = ['Qm3xT9aLpV2k', 'hB7ZcN0wEr5u', 'yU4dK8sJf1Gt', 'Xo6vP2iMq9Ae', 'cR1nW7zHb3Ly', 'Ft5jD0gSe8Kx', 'aN9uY4tCm6Vp', 'Ls2qE7hZk1Rb', 'Wd8fG3xOy5Ni', 'pK0mB6vJa4Uc', 'Ie1rT9nHs7Dz', 'Zg5cL2wAu8Qf']
 const clients = SESS.map((s, i) => ({ id: i + 1, session: s, ip: `203.0.113.${10 + i * 7}` }))
@@ -47,7 +74,7 @@ function step() {
   }
 }
 let timer: number | undefined
-function schedule() { clearInterval(timer); timer = window.setInterval(() => { if (!paused.value) step() }, Math.round(1000 / rps.value)) }
+function schedule() { clearInterval(timer); timer = window.setInterval(() => { if (!paused.value && !isLive.value) step() }, Math.round(1000 / rps.value)) }
 onMounted(schedule); onBeforeUnmount(() => clearInterval(timer))
 
 const total = computed(() => counts.stable + counts.canary)
@@ -76,7 +103,37 @@ const code = computed(() => [
 </script>
 
 <template>
-  <WidgetFrame title="config/laneshift.php · canary" :announce="ann" note="live Redis state wins over config" @reset="reset">
+  <WidgetFrame title="config/laneshift.php · canary" :announce="ann" :live="st" note="live Redis state wins over config" @reset="isLive ? lReset() : reset()">
+    <template v-if="isLive">
+      <div class="wg-row">
+        <label class="wg-label" for="cl-pct">canary % (go)</label>
+        <input id="cl-pct" :value="lPct" type="range" min="0" max="100" class="wg-range" style="flex:1" @change="lSet(+($event.target as HTMLInputElement).value)" @input="lPct = +($event.target as HTMLInputElement).value" /><b>{{ lPct }}%</b>
+        <button type="button" class="wg-btn primary" :disabled="lBusy" @click="lSend(20)">send 20 requests</button>
+        <button type="button" class="wg-btn" @click="lSet(100)">promote → 100%</button>
+        <button type="button" class="wg-btn" @click="lSet(0)">rollback → 0%</button>
+      </div>
+      <div class="wg-row">
+        <button type="button" class="wg-btn" :aria-pressed="lFail" @click="lFailing(!lFail)">{{ lFail ? 'go is failing (500s)' : 'make the go canary fail' }}</button>
+        <span class="wg-hint">with the canary failing, send a few batches: the proxy counts go's 5xx and rolls percent back to 0 by itself (max 30% over ≥10 requests / 60 s)</span>
+      </div>
+      <div class="cr-flow" data-lane="go">
+        <LaneBox lane="proxy" title="proxy" :sub="`GET /demo/canary-live/hit · ${lTally.php + lTally.go} req`" on class="cr-px" />
+        <PacketLine lane="php" :fire="lTally.php" :on="lTally.php > 0" class="cr-l1" />
+        <LaneBox lane="php" title="php · stable" :sub="`${lTally.php} answered`" :on="lPct < 100" class="cr-b1" />
+        <PacketLine lane="go" :fire="lTally.go" :on="lTally.go > 0" class="cr-l2" />
+        <LaneBox lane="go" title="go · canary" :sub="`${lTally.go} answered · ${lTally.err} 5xx`" :on="lPct > 0" class="cr-b2" />
+      </div>
+      <div v-if="lState && lState.rolled_back_at" class="cr-banner" role="alert"><b>⮌ rolled back by the proxy</b> percent={{ lState.percent }} · rolled_back_at={{ lState.rolled_back_at }}<br />reason: {{ lState.reason }}</div>
+      <p class="wg-hint" style="margin:0">redis state: <code>{{ lState ? JSON.stringify(lState) : '(no live override: config percent applies)' }}</code></p>
+      <div class="wg-log" aria-label="Recent requests" style="min-height:112px">
+        <div v-for="l in lLog" :key="l.i" :class="l.status >= 500 ? 'wg-bad' : ''"><LanePill :lane="l.lane as any" /> {{ l.status }} <span class="wg-dim">X-Laneshift-Canary: {{ l.canary }}</span></div>
+        <div v-if="!lLog.length" class="wg-dim">press “send 20 requests”…</div>
+      </div>
+      <CodeOut lang="shell" code="php artisan laneshift:canary set '/demo/canary-live/hit' 40    # same Redis hash the proxy reads (reads it every ≤2 s)
+php artisan laneshift:canary rollback '/demo/canary-live/hit'
+curl -si localhost:8080/demo/canary-live/hit | grep -iE 'x-laneshift-(lane|canary)'" />
+    </template>
+    <template v-else>
     <Presets :items="presets" label="try" @pick="preset($event.id)" />
     <div class="wg-row">
       <label class="wg-label" for="cr-pct">canary %</label>
@@ -136,6 +193,7 @@ const code = computed(() => [
     </div>
     <div class="wg-log" aria-label="Recent requests" style="min-height:112px"><div v-for="(l, i) in log" :key="l + i" :class="l.includes(' 502') ? 'wg-bad' : i ? 'wg-dim' : ''">{{ l }}</div><div v-if="!log.length" class="wg-dim">waiting for traffic…</div></div>
     <CodeOut :tabs="code" copy-label="copy as config" />
+    </template>
   </WidgetFrame>
 </template>
 
