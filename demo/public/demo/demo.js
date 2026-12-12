@@ -79,7 +79,7 @@ if ('IntersectionObserver' in window) {
   const fmt = (v) => v == null ? '–' : v < 10 ? v.toFixed(1) : v.toFixed(0);
   function paint() {
     const all = load();
-    hist.innerHTML = LANES.map((l) => `<span class="badge ${l}">${l}</span> <span title="last ${(all[l] || []).length} loads: ttfb (server render) ms">${(all[l] || []).map((e) => `${fmt(e.t)}<i class="mut">(${fmt(e.r)})</i>`).join(' ') || '<span class="mut">–</span>'}</span>`).join(' ');
+    hist.innerHTML = LANES.map((l) => `<span class="badge ${l}">${l}</span> <span title="last ${(all[l] || []).length} loads of this page with ${l}: first byte ms (server render ms)">${(all[l] || []).map((e) => `${fmt(e.t)}<i class="mut">(${fmt(e.r)})</i>`).join(' ') || '<span class="mut">–</span>'}</span>`).join(' ');
   }
   addEventListener('load', () => setTimeout(() => {
     const n = performance.getEntriesByType('navigation')[0]; if (!n || !LANES.includes(here)) return paint();
@@ -119,4 +119,10 @@ if ('IntersectionObserver' in window) {
     }).join('') + `<p class="mut cmp-note">ttfb in this browser, ${N} requests per lane after ${WARM} warm-up, round-robin. dev machine, includes proxy hop; nothing cached.</p>`;
     panel.dataset.ran = '1'; btn.disabled = false;
   };
+})();
+
+// the "?" button explains every number in the status bar
+(function () {
+  const b = document.getElementById('sb-help'), p = document.getElementById('sb-explain'); if (!b || !p) return;
+  b.onclick = () => { const open = p.hidden; p.hidden = !open; b.setAttribute('aria-expanded', open); };
 })();

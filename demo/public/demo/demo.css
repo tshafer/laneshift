@@ -159,3 +159,9 @@ tr:last-child td{border-bottom:0}
 @media(max-width:560px){.cmp-row{grid-template-columns:1fr}}
 /* sub-bar: the demo's own pages, under the shared header (/shared/header.css) */
 .lsh-tools form{display:inline;margin:0}.lsh-tools .logout{flex:none;white-space:nowrap}
+
+.sb-explain{max-width:1280px;margin:0 auto;padding:12px 16px 14px;border-top:1px solid var(--border);font:12.5px/1.55 var(--font-sans);color:var(--muted-foreground)}
+.sb-explain[hidden]{display:none}.sb-explain>b{display:block;font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--foreground);margin-bottom:8px}
+.sb-explain dl{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:6px 18px;margin:0}.sb-explain dt{font:500 12px var(--font-mono);color:var(--foreground)}.sb-explain dd{margin:0}
+.sb-explain i{font-style:normal;color:var(--muted-foreground)}.sb-explain code{font:12px var(--font-mono)}
+@media(max-width:700px){.sb-explain dl{grid-template-columns:1fr}.sb-explain dd{margin-bottom:6px}}

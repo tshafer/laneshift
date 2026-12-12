@@ -57,6 +57,8 @@ class ServeMatrix
         ['/checkout', 'POST', 'dispatches a Laravel job'],
         ['/login', 'any', 'validation, flash and auth guard'],
         ['/logout', 'POST', 'auth guard'],
+        ['/shared/*', 'GET', 'the shared header, menu and art-token assets every page loads; PHP serves them from site/public so a fallback lane can never unstyle the site'],
+        ['/art/*', 'GET', 'the isometric art sprite the menu inlines; same reason'],
         ['/up', 'GET', 'Laravel health route'],
         ['/*', 'POST, PUT, PATCH, DELETE', 'no lane implements writes outside /lane/*; one catch-all pin keeps them on PHP'],
     ];
