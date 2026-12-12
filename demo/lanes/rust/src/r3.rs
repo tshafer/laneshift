@@ -79,15 +79,32 @@ pub async fn signed_verify(State(s): State<AppState>, Json(b): Json<J>) -> Respo
 
 // ---- 25 Crypt and Hash ---------------------------------------------------------------------
 
+/// The open demo endpoints never use `APP_KEY` itself: an open encrypt/decrypt endpoint on the real key would let
+/// anyone read or forge Laravel's encrypted cookies. Same derivation as the PHP and Go demo lanes:
+/// `hmac_sha256("laneshift-demo-crypt", raw APP_KEY)` used as an AES-256 key.
+fn demo_crypt(s: &AppState) -> Result<laneshift::Crypt, laneshift::Error> {
+    use base64::{engine::general_purpose::STANDARD as B64, Engine};
+    use hmac::{Hmac, Mac};
+    let key = s.ls.config().app_key.trim();
+    let raw = match key.strip_prefix("base64:") {
+        Some(b) => B64.decode(b).unwrap_or_default(),
+        None => key.as_bytes().to_vec(),
+    };
+    let mut m = <Hmac<sha2::Sha256> as Mac>::new_from_slice(&raw).expect("hmac accepts any key length");
+    m.update(b"laneshift-demo-crypt");
+    let cipher = if s.ls.config().cipher.eq_ignore_ascii_case("AES-256-GCM") { laneshift::crypt::Cipher::Gcm } else { laneshift::crypt::Cipher::Cbc };
+    laneshift::Crypt::new(&format!("base64:{}", B64.encode(m.finalize().into_bytes())), &[], cipher)
+}
+
 pub async fn crypt_encrypt(State(s): State<AppState>, Json(b): Json<J>) -> Response {
-    match s.ls.crypt().encrypt_string(b["text"].as_str().unwrap_or("")) {
+    match demo_crypt(&s).and_then(|c| c.encrypt_string(b["text"].as_str().unwrap_or(""))) {
         Ok(payload) => reply(200, json!({"lane": "rust", "payload": payload})),
         Err(e) => fail(e),
     }
 }
 
 pub async fn crypt_decrypt(State(s): State<AppState>, Json(b): Json<J>) -> Response {
-    match s.ls.crypt().decrypt_string(b["payload"].as_str().unwrap_or("")) {
+    match demo_crypt(&s).and_then(|c| c.decrypt_string(b["payload"].as_str().unwrap_or(""))) {
         Ok(text) => reply(200, json!({"lane": "rust", "text": text})),
         Err(e) => reply(422, json!({"lane": "rust", "error": e.to_string()})),
     }
@@ -128,8 +145,22 @@ pub async fn hash_make(Json(b): Json<J>) -> Response {
     }
 }
 
+/// The demo verifies a hash the *browser* sends, so refuse work factors a stored hash would never have
+/// (bcrypt cost > 14, argon2 memory > 64 MiB, time > 6, lanes > 4): otherwise one request could pin a CPU.
+fn affordable(hashed: &str) -> bool {
+    if let Some(rest) = hashed.strip_prefix("$argon2id$") {
+        let p = rest.split('$').find(|s| s.starts_with("m=")).unwrap_or("");
+        let n = |k: &str| p.split(',').find_map(|x| x.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(u64::MAX);
+        return n("m=") <= 65536 && n("t=") <= 6 && n("p=") <= 4;
+    }
+    hashed.get(4..6).and_then(|c| c.parse::<u32>().ok()).is_none_or(|c| c <= 14)
+}
+
 pub async fn hash_check(Json(b): Json<J>) -> Response {
     let (plain, hashed) = (b["plain"].as_str().unwrap_or("").to_string(), b["hashed"].as_str().unwrap_or("").to_string());
+    if !affordable(&hashed) {
+        return reply(422, json!({"lane": "rust", "error": "hash work factor too high for the demo (bcrypt cost <= 14, argon2 m <= 64 MiB)"}));
+    }
     let check = tokio::task::spawn_blocking({ let h = hashed.clone(); move || Hash::check(&plain, &h) }).await.unwrap_or(false);
     reply(200, json!({"lane": "rust", "check": check, "needs_rehash": Hash::needs_rehash_with_cost(&hashed, rounds())}))
 }

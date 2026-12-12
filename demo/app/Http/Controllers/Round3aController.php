@@ -7,7 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Facades\Crypt;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
@@ -47,15 +47,24 @@ class Round3aController extends Controller
 
     // ---- 25 Crypt and Hash ----------------------------------------------------------------
 
+    /** Never APP_KEY itself: an open encrypt/decrypt endpoint on the real key would let anyone forge encrypted cookies. Same derivation as the Rust and Go demo lanes. */
+    private function demoCrypt(): Encrypter
+    {
+        $key = (string) config('app.key');
+        $raw = str_starts_with($key, 'base64:') ? base64_decode(substr($key, 7)) : $key;
+
+        return new Encrypter(hash_hmac('sha256', 'laneshift-demo-crypt', $raw, true), config('app.cipher'));
+    }
+
     public function cryptEncrypt(Request $r)
     {
-        return $this->json(['payload' => Crypt::encryptString((string) $r->input('text'))]);
+        return $this->json(['payload' => $this->demoCrypt()->encryptString((string) $r->input('text'))]);
     }
 
     public function cryptDecrypt(Request $r)
     {
         try {
-            return $this->json(['text' => Crypt::decryptString((string) $r->input('payload'))]);
+            return $this->json(['text' => $this->demoCrypt()->decryptString((string) $r->input('payload'))]);
         } catch (\Throwable $e) {
             return $this->json(['error' => class_basename($e).': '.$e->getMessage()], 422);
         }
@@ -84,6 +93,12 @@ class Round3aController extends Controller
     public function hashCheck(Request $r)
     {
         $hashed = (string) $r->input('hashed');
+        // the browser supplies this hash: refuse work factors a stored hash would never have (it would pin a CPU)
+        $info = password_get_info($hashed);
+        $opts = $info['options'] ?? [];
+        if (($opts['cost'] ?? 0) > 14 || ($opts['memory_cost'] ?? 0) > 65536 || ($opts['time_cost'] ?? 0) > 6 || ($opts['threads'] ?? 0) > 4) {
+            return $this->json(['error' => 'hash work factor too high for the demo (bcrypt cost <= 14, argon2 m <= 64 MiB)'], 422);
+        }
         try {
             $ok = Hash::check((string) $r->input('plain'), $hashed);
         } catch (\Throwable) {

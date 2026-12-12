@@ -47,10 +47,10 @@ Route::prefix('demo')->group(function () {
     Route::post('/edge/limiter/clear', [DemoController::class, 'edgeLimiterClear']);
     Route::get('/bench', [DemoController::class, 'bench'])->name('demo.bench');
     // round 3A: signed URLs, Crypt + Hash, validation, resources + pagination
-    Route::view('/signed', 'demo.signed')->name('demo.signed');
-    Route::view('/crypt', 'demo.crypt')->name('demo.crypt');
-    Route::view('/validation', 'demo.validation')->name('demo.validation');
-    Route::view('/resources', 'demo.resources')->name('demo.resources');
+    Route::view('/signed-rust', 'demo.signed-rust')->name('demo.signed.rust');
+    Route::view('/crypt-rust', 'demo.crypt-rust')->name('demo.crypt.rust');
+    Route::view('/validation-rust', 'demo.validation-rust')->name('demo.validation.rust');
+    Route::view('/resources-rust', 'demo.resources-rust')->name('demo.resources.rust');
 });
 
 // Round 3 (PHP side): canary, response cache with tag invalidation, live console
