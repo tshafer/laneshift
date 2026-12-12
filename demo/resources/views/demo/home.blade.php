@@ -14,6 +14,8 @@
  ['/demo/queue','Queue bridge','Jobs pushed from any lane, run by any lane (including Laravel).'],
  ['/demo/models','Model import','Rust and Go structs generated from your Eloquent models, used live.'],
  ['/demo/shadow','Shadow requests','Rust answers; PHP is replayed in the background and diffed.'],
+ ['/demo/edge','Edge: streams, tracing, rate limit','SSE and WebSocket through the proxy, request id + traceparent, JSON access log, edge rate limit on Laravel\'s Redis keys.'],
+ ['/demo/bench','Benchmarks','The same endpoint in PHP, Rust and Go through the proxy, measured on this machine.'],
  ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.'],
  ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.'],
  ['/docs/','Docs','The documentation site, same origin.'],
