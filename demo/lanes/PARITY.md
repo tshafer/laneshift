@@ -11,7 +11,7 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 
 | page | endpoint (PHP lane) | status |
 |---|---|---|
-| routes | `GET /lane/php/info` (health, version, maintenance, flags, route count), `GET /lane/php/maintenance?path=` | ok |
+| routes | `GET /lane/php/info` (health, version, maintenance, flags, route count), `GET /lane/php/maintenance?path=` (reports whether a secret is set, never the secret) | ok |
 | search | `GET /lane/php/search` | ok (existing) |
 | export | `GET /lane/php/export/products.csv`, `.../products.json` (Go: `/export/products.*`) | ok |
 | shop | `GET /lane/php/shop`, `/shop/{slug}`, `/cart` | ok (existing) |

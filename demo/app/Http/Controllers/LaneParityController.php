@@ -72,7 +72,7 @@ class LaneParityController extends Controller
         return $this->j([
             'disks' => ['demo-public' => ['driver' => 'local', 'root' => Storage::disk('public')->path(''), 'visibility' => 'public'],
                 'demo-private' => ['driver' => 'local', 'root' => Storage::disk('local')->path(''), 'visibility' => 'private']],
-            'storage_root' => storage_path('app'), 'broadcast' => ['mode' => 'loopback'] + $this->pusher() + ['secret' => null],
+            'storage_root' => storage_path('app'), 'broadcast' => ['mode' => 'loopback'] + array_diff_key($this->pusher(), ['secret' => 1]),
         ]);
     }
 
@@ -332,7 +332,7 @@ class LaneParityController extends Controller
         $probe = (string) $r->query('path', 'search');
         $d = $p === null ? null : Maintenance::decide($probe, $p);
 
-        return $this->j(['down' => $p !== null, 'file' => Maintenance::file(), 'retry' => $p['retry'] ?? null, 'secret' => $p['secret'] ?? null, 'status' => $p['status'] ?? null,
+        return $this->j(['down' => $p !== null, 'file' => Maintenance::file(), 'retry' => $p['retry'] ?? null, 'secret' => ! empty($p['secret']), 'status' => $p['status'] ?? null,
             'payload' => $p === null ? null : ['status' => $p['status'] ?? 503, 'retry' => $p['retry'] ?? null, 'refresh' => $p['refresh'] ?? null, 'redirect' => $p['redirect'] ?? null,
                 'secret' => ! empty($p['secret']), 'except' => $p['except'] ?? [], 'template' => ! empty($p['template'])],
             'probe' => $probe, 'for_this_request' => $p === null ? null : ($d ? ['decision' => $d['status'] === 302 ? 'redirect' : 'down'] + $d : ['decision' => 'pass'])]);
