@@ -122,3 +122,10 @@ Same as `Illuminate\Routing\UrlGenerator::signedRoute/temporarySignedRoute` + `h
 
 ## Round 3 ownership (do not cross)
 rust agents: `crates/laneshift/src/{signed,crypt,hash,validation,resource,storage,broadcast}.rs` (split between the two rust agents by section: A = 24-27, B = 28 + the Rust side of 22); go agents mirror in `go/` with identical API names; proxy agent: 21-23 in `proxy/`; php agent: `src/` for 21 (laneshift:canary, route map export `canary`/`cache`), 22 (`Cache::forgetTag`, `laneshift:cache:forget`), 23 (`laneshift:top`), and `disks`/`broadcast`/`console` export. Each feature gets a demo page in `demo/` (own view file + one line each in layout nav and home cards; resolve conflicts on those two files by keeping both) and a docs page.
+
+## Round 3 php notes (decisions the contract left open)
+- Canary route key: `md5(implode(',', strtoupper(methods)) . '|' . path)` with methods in config order, `''` when none, e.g. `md5('GET,POST|/api/v2/*')`, `md5('|/shop/*')`. `laneshift:canary set|promote|rollback` write fields `percent, updated_at` (set also deletes `rolled_back_at`, `reason`; rollback writes `percent=0, rolled_back_at, reason=manual`; promote = `percent=100`).
+- `RouteMap` accepts `lane: php` on a route that has `canary` or `cache`; canary needs exactly one side `php`. `export()` passes `canary` (typed, no defaults filled in) and `cache` (`ttl`, non-empty `vary`/`tags`) through.
+- Tag-set members are the full entry keys as stored in Redis. PHP's `forgetTag` passes the set name as `KEYS[1]` (the client prefix is applied by the Redis client); members are used verbatim by the Lua script.
+- `laneshift:export-config` also writes `disks`, `broadcast` (default reverb/pusher connection; Pusher host `api-<cluster>.pusher.com` when none) and `console: {token}` when set; the file is chmod 0600. `laneshift:doctor` compares the file with that exact output.
+- `laneshift:top` reads stats tolerantly: `lanes` and `routes` may be maps or lists; keys `path|route|name`, `cache_hit_rate` (or `cache.hit_rate`), `shadow_diff_rate`, `uptime_seconds`.

@@ -33,6 +33,9 @@ export default defineConfig({
         { text: '8. Model import', link: '/features/models' },
         { text: '9. Shadow requests', link: '/features/shadow' },
         { text: '10. Doctor', link: '/features/doctor' },
+        { text: '21. Canary rollout', link: '/features/canary' },
+        { text: '22. Response cache', link: '/features/response-cache' },
+        { text: '23. Live console', link: '/features/console' },
       ]},
       { text: 'Guides', items: [
         { text: 'Migration guide', link: '/migration' },

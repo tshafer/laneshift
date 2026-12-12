@@ -52,7 +52,12 @@ Route::prefix('demo')->group(function () {
     Route::get('/canary', [Round3Controller::class, 'canary'])->name('demo.canary');
     Route::post('/canary/{action}', [Round3Controller::class, 'canaryAct']);
     Route::get('/rcache', [Round3Controller::class, 'rcache'])->name('demo.rcache');
-    Route::get('/rcache/catalog', [Round3Controller::class, 'catalog']);
+    // Cacheable: no session, no cookies (the proxy never caches a response with Set-Cookie).
+    Route::get('/rcache/catalog', [Round3Controller::class, 'catalog'])->withoutMiddleware([
+        \Illuminate\Session\Middleware\StartSession::class, \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class, \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+    ]);
     Route::post('/rcache/product', [Round3Controller::class, 'updateProduct']);
     Route::get('/console', [Round3Controller::class, 'console'])->name('demo.console');
     Route::get('/console/top', [Round3Controller::class, 'top']);
