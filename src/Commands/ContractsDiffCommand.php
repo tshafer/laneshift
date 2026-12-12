@@ -43,7 +43,7 @@ class ContractsDiffCommand extends Command
     {
         if ($git) {
             $rel = ltrim(str_replace(rtrim(base_path(), '/'), '', rtrim((string) config('laneshift.contracts.out'), '/')), '/').'/openapi.json';
-            $p = new Process(['git', 'show', "$git:$rel"], base_path());
+            $p = new Process(['git', 'show', "$git:./$rel"], base_path());
             $p->run();
             if (! $p->isSuccessful()) {
                 throw new \RuntimeException("git show $git:$rel failed: ".trim($p->getErrorOutput()));

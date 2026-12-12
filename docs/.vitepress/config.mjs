@@ -59,6 +59,7 @@ export default defineConfig({
         { text: '27. Resources and pagination', link: '/features/resources' },
         { text: '28. Storage and uploads', link: '/features/storage' },
         { text: '28. Broadcasting', link: '/features/broadcasting' },
+        { text: '31. Contracts and lane attributes', link: '/features/contracts' },
         { text: 'Rust lane walkthroughs', collapsed: true, items: [
           { text: 'Signed URLs', link: '/features/signed-urls-rust' },
           { text: 'Crypt and Hash', link: '/features/crypt-hash-rust' },

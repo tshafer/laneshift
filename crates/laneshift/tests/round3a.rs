@@ -412,3 +412,14 @@ async fn exists_counts_distinct_values_and_ignores_request_keys_for_the_column()
     assert!(run(json!({"data": {"secret": "s1"}}), "exists:users", "data.*").await.is_err());
     let _ = std::fs::remove_file(path);
 }
+
+/// Found by `laneshift:contracts:test`: Laravel names wildcard-expanded attributes verbatim
+/// (`lines.0.unit_cents`), only plain keys get `_` -> space.
+#[tokio::test]
+async fn validation_wildcard_attribute_names_are_verbatim() {
+    let e = Validator::make(json!({"unit_cents": -1, "lines": [{"unit_cents": -1}]}), [("unit_cents", "integer|min:0"), ("lines.*.unit_cents", "integer|min:0")]).validate().await.unwrap_err();
+    assert_eq!(
+        e.to_json()["errors"],
+        json!({"unit_cents": ["The unit cents field must be at least 0."], "lines.0.unit_cents": ["The lines.0.unit_cents field must be at least 0."]})
+    );
+}

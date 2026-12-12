@@ -81,7 +81,8 @@ impl ListInvoices for Handler {
 
 impl CreateInvoice for Handler {
     async fn handle(&self, req: CreateInvoiceRequest) -> Result<CreateInvoiceResponse, CreateInvoiceError> {
-        let mut rows = self.rows.lock().unwrap();
+        // not persisted: PHP's per-request process could not share the row, and the three lanes must answer alike
+        let rows = self.rows.lock().unwrap();
         if rows.iter().any(|r| r.customer == req.customer && r.status == InvoiceStatus::Open) {
             return Err(CreateInvoiceError::InvoiceDuplicate);
         }
@@ -96,7 +97,6 @@ impl CreateInvoice for Handler {
             lines: req.lines.into_iter().map(|l| LineItem { sku: l.sku, qty: l.qty, unit_cents: l.unit_cents }).collect(),
         };
         let out = CreateInvoiceResponse { id, number: row.number.clone(), status: row.status, total_cents: row.total() };
-        rows.push(row);
         Ok(out)
     }
 }

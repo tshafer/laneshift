@@ -4,7 +4,7 @@ namespace App\Contracts\Billing;
 
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
-/** In-memory invoices seeded from contracts/seed.json; the Rust and Go lanes load the same file. Per process, not persisted. */
+/** Read-only invoices seeded from contracts/seed.json; the Rust and Go lanes load the same file. Create does not persist (see CreateHandler). */
 final class Store
 {
     /** @var list<array>|null */
@@ -28,12 +28,5 @@ final class Store
     public static function total(array $lines): int
     {
         return array_sum(array_map(fn ($l) => $l['qty'] * $l['unit_cents'], $lines));
-    }
-
-    public static function add(array $row): array
-    {
-        self::all();
-
-        return self::$rows[] = $row;
     }
 }

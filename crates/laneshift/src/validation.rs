@@ -297,7 +297,7 @@ impl Validator {
             }
             let v = value.unwrap_or(&Value::Null);
             if !self.passes(attr, key, r, v, value.is_some(), numeric).await {
-                out.push(self.message(attr, r, ty));
+                out.push(self.message(attr, key != attr, r, ty));
                 if implicit || has(&["bail"]) {
                     break;
                 }
@@ -428,7 +428,8 @@ impl Validator {
         q.fetch_one(pool).await.ok()
     }
 
-    fn message(&self, attr: &str, r: &Rule, ty: &str) -> String {
+    /// `implicit`: the attribute came from a wildcard rule key; Laravel names those verbatim (`lines.0.unit_cents`).
+    fn message(&self, attr: &str, implicit: bool, r: &Rule, ty: &str) -> String {
         let arg = |i: usize| r.args.get(i).map(String::as_str).unwrap_or("");
         let m: &str = match (r.name.as_str(), ty) {
             ("required", _) => "The :attribute field is required.",
@@ -467,7 +468,7 @@ impl Validator {
             _ => "The :attribute field is invalid.",
         };
         let (min, max) = if r.name == "between" { (arg(0), arg(1)) } else { (arg(0), arg(0)) };
-        m.replace(":attribute", &display(attr))
+        m.replace(":attribute", &if implicit { attr.to_string() } else { display(attr) })
             .replace(":min", min)
             .replace(":max", max)
             .replace(":size", arg(0))

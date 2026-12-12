@@ -65,7 +65,7 @@ final class CreateHandler
         $lines = array_map(fn ($l) => ['sku' => $l->sku, 'qty' => $l->qty, 'unit_cents' => $l->unit_cents], $r->lines);
         $id = max(array_column(Store::all(), 'id')) + 1;
         $number = sprintf('INV-%04d', $id);
-        Store::add(['id' => $id, 'number' => $number, 'customer' => $r->customer, 'status' => 'draft', 'note' => $r->note ?? null, 'issued_on' => '2026-06-01', 'lines' => $lines]);
+        // not persisted: php artisan serve forks per request, and the three lanes must answer alike
         $o = new CreateResponse;
         [$o->id, $o->number, $o->status, $o->total_cents] = [$id, $number, InvoiceStatus::Draft, Store::total($lines)];
 

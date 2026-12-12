@@ -124,6 +124,6 @@ func (h createH) Handle(_ context.Context, req contracts.CreateInvoiceRequest) (
 		lines[i] = lineRow{Sku: l.Sku, Qty: l.Qty, UnitCents: l.UnitCents}
 	}
 	row := invoiceRow{ID: id, Number: fmt.Sprintf("INV-%04d", id), Customer: req.Customer, Status: "draft", Note: req.Note, IssuedOn: "2026-06-01", Lines: lines}
-	h.b.rows = append(h.b.rows, row)
+	// not persisted: PHP's per-request process could not share the row, and the three lanes must answer alike
 	return contracts.CreateInvoiceResponse{ID: id, Number: row.Number, Status: contracts.InvoiceStatusDraft, TotalCents: total(lines)}, nil
 }
