@@ -8,10 +8,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,7 +34,14 @@ type round3 struct {
 	loopMu   sync.Mutex
 	received []map[string]any
 	cfg      *laneshift.Config
+	ownMu    sync.Mutex
+	owners   map[string]string // disk+"|"+path -> owner token (cookie of the browser that uploaded it)
 }
+
+var (
+	demoChannel = regexp.MustCompile(`^demo-[A-Za-z0-9._-]{1,40}$`)
+	demoEvent   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._]{0,40}$`)
+)
 
 const (
 	diskPublic  = "demo-public"
@@ -54,7 +63,7 @@ func newRound3(a *app, cfg *laneshift.Config, rc *laneshift.ResponseCache, post 
 	if _, ok := cfg.Disks[diskPrivate]; !ok {
 		cfg.Disks[diskPrivate] = laneshift.DiskConfig{Driver: "local", Root: filepath.Join(root, "private"), URL: "/lane/go/private", Visibility: "private"}
 	}
-	r := &round3{app: a, post: post, st: laneshift.NewStorage(cfg), rc: rc, root: root, cfg: cfg}
+	r := &round3{app: a, post: post, st: laneshift.NewStorage(cfg), rc: rc, root: root, cfg: cfg, owners: map[string]string{}}
 
 	// Broadcasting: a configured Reverb/Pusher if there is one, else this lane plays Reverb for itself
 	// (it verifies the signature like Reverb would) so the page can show the full round trip honestly.
@@ -78,8 +87,45 @@ func (r *round3) disk(req *http.Request) (*laneshift.Disk, string, error) {
 	if name == "" {
 		name = diskPublic
 	}
+	// Only the demo's own scratch disks: the exported config may define real app disks (even S3) that an
+	// anonymous visitor must never be able to write to, list or delete from.
+	if name != diskPublic && name != diskPrivate {
+		return nil, name, fmt.Errorf("disk must be %s or %s", diskPublic, diskPrivate)
+	}
 	d, err := r.st.Disk(name)
 	return d, name, err
+}
+
+const ownerCookie = "laneshift_demo_owner"
+
+// owner returns the caller's token, minting one (HttpOnly cookie) when mint is set.
+func (r *round3) owner(w http.ResponseWriter, req *http.Request, mint bool) string {
+	if c, err := req.Cookie(ownerCookie); err == nil && len(c.Value) == 32 {
+		return c.Value
+	}
+	if !mint {
+		return ""
+	}
+	b := make([]byte, 16)
+	rand.Read(b)
+	tok := hex.EncodeToString(b)
+	http.SetCookie(w, &http.Cookie{Name: ownerCookie, Value: tok, Path: "/lane/go", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 86400})
+	return tok
+}
+
+func (r *round3) claim(disk, p, tok string) {
+	r.ownMu.Lock()
+	defer r.ownMu.Unlock()
+	if len(r.owners) > 5000 {
+		r.owners = map[string]string{}
+	}
+	r.owners[disk+"|"+p] = tok
+}
+
+func (r *round3) owns(disk, p, tok string) bool {
+	r.ownMu.Lock()
+	defer r.ownMu.Unlock()
+	return tok != "" && r.owners[disk+"|"+p] == tok
 }
 
 func fail(w http.ResponseWriter, status int, err error) {
@@ -148,6 +194,7 @@ func (r *round3) list(w http.ResponseWriter, req *http.Request) {
 		fail(w, 400, err)
 		return
 	}
+	tok := r.owner(w, req, false)
 	paths, err := d.List(req.Context(), "uploads")
 	if err != nil {
 		fail(w, 500, err)
@@ -161,10 +208,14 @@ func (r *round3) list(w http.ResponseWriter, req *http.Request) {
 		if d.Config.Visibility == "public" {
 			fi.URL, _ = d.URL(p)
 		}
-		fi.TemporaryURL, _ = d.TemporaryURL(req.Context(), p, time.Now().Add(5*time.Minute))
+		// A private disk's signed URLs are bearer credentials: mint them only for the caller's own uploads.
+		if d.Config.Visibility == "public" || r.owns(name, p, tok) {
+			fi.TemporaryURL, _ = d.TemporaryURL(req.Context(), p, time.Now().Add(5*time.Minute))
+		}
 		out = append(out, fi)
 	}
-	writeJSON(w, 200, map[string]any{"lane": "go", "disk": name, "visibility": d.Config.Visibility, "files": out})
+	writeJSON(w, 200, map[string]any{"lane": "go", "disk": name, "visibility": d.Config.Visibility, "files": out,
+		"note": "private-disk files you did not upload in this browser are listed without a temporary URL"})
 }
 
 func (r *round3) upload(w http.ResponseWriter, req *http.Request) {
@@ -173,6 +224,7 @@ func (r *round3) upload(w http.ResponseWriter, req *http.Request) {
 		fail(w, 400, err)
 		return
 	}
+	tok := r.owner(w, req, true)
 	p, err := laneshift.Upload{Disk: d, Dir: "uploads", MaxSize: 20 << 20}.FromMultipart(req.Context(), req, "file")
 	switch {
 	case errors.Is(err, http.ErrMissingFile):
@@ -185,6 +237,7 @@ func (r *round3) upload(w http.ResponseWriter, req *http.Request) {
 		fail(w, 500, err)
 		return
 	}
+	r.claim(name, p, tok)
 	size, _ := d.Size(req.Context(), p)
 	tmp, _ := d.TemporaryURL(req.Context(), p, time.Now().Add(5*time.Minute))
 	out := map[string]any{"lane": "go", "disk": name, "stored_path": p, "size": size, "temporary_url": tmp}
@@ -202,6 +255,10 @@ func (r *round3) remove(w http.ResponseWriter, req *http.Request) {
 	}
 	var in struct{ Path string }
 	json.NewDecoder(req.Body).Decode(&in)
+	if !strings.HasPrefix(in.Path, "uploads/") || !r.owns(name, in.Path, r.owner(w, req, false)) {
+		fail(w, 403, errors.New("you can only delete files you uploaded in this browser"))
+		return
+	}
 	if err := d.Delete(req.Context(), in.Path); err != nil {
 		fail(w, 500, err)
 		return
@@ -221,7 +278,8 @@ func (r *round3) s3sample(w http.ResponseWriter, req *http.Request) {
 			break
 		}
 	}
-	st, key := r.st, "reports/2026/summary.pdf"
+	// A demo-only key: never sign a URL for an arbitrary object of a real bucket.
+	st, key := r.st, "laneshift-demo/sample.txt"
 	if sample {
 		name = "sample-s3"
 		st = laneshift.NewStorage(&laneshift.Config{App: r.cfg.App, Disks: map[string]laneshift.DiskConfig{name: {
@@ -261,6 +319,12 @@ func (r *round3) event(w http.ResponseWriter, req *http.Request) {
 	}
 	if err := json.NewDecoder(req.Body).Decode(&in); err != nil || in.Channel == "" || in.Event == "" {
 		fail(w, 422, errors.New("send {channel, event, data}"))
+		return
+	}
+	// Anyone can hit this endpoint, and in "configured" mode it publishes to a real Reverb/Pusher app, so
+	// it is confined to demo channels and short event names.
+	if !demoChannel.MatchString(in.Channel) || !demoEvent.MatchString(in.Event) {
+		fail(w, 422, errors.New("the demo only publishes to channels named demo-… (letters, digits, . _ -) with a plain event name"))
 		return
 	}
 	err := r.bc.Event(req.Context(), []string{in.Channel}, in.Event, in.Data, in.SocketID)
@@ -309,8 +373,13 @@ func (r *round3) receivedJSON(w http.ResponseWriter, req *http.Request) {
 	writeJSON(w, 200, map[string]any{"lane": "go", "mode": r.bcMode, "received": append([]map[string]any{}, r.received...)})
 }
 
-// authHandler is Broadcast::auth behind laravel's /broadcasting/auth contract: private channels need a
-// logged-in shop user (read from the shared Laravel session); the presence member is that user.
+// authHandler is Broadcast::auth behind laravel's /broadcasting/auth contract. Like routes/channels.php it
+// authorises per channel, and denies anything it does not know:
+//
+//	private-orders.{id}  only for the logged-in user with that id (Broadcast::channel('orders.{id}', fn ($u, $id) => $u->id == $id))
+//	presence-room.{name} any logged-in user; the member is that user
+//
+// The user comes from the shared Laravel session.
 func (r *round3) authHandler(w http.ResponseWriter, req *http.Request) {
 	r.bc.AuthHandler(func(rq *http.Request, channel string) (*laneshift.ChannelUser, bool) {
 		s := laneshift.FromContext(rq.Context())
@@ -321,7 +390,14 @@ func (r *round3) authHandler(w http.ResponseWriter, req *http.Request) {
 		if !ok {
 			return nil, false
 		}
-		return &laneshift.ChannelUser{ID: itoa(id), Info: map[string]any{"name": "shop user " + itoa(id)}}, true
+		user := &laneshift.ChannelUser{ID: itoa(id), Info: map[string]any{"name": "shop user " + itoa(id)}}
+		switch {
+		case strings.HasPrefix(channel, "private-orders."):
+			return user, strings.TrimPrefix(channel, "private-orders.") == itoa(id)
+		case strings.HasPrefix(channel, "presence-room."):
+			return user, len(channel) > len("presence-room.")
+		}
+		return nil, false
 	}).ServeHTTP(&laneHeader{w}, req)
 }
 

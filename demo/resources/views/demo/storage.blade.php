@@ -24,10 +24,11 @@
 
 <h2>3. Broadcasting (Pusher / Reverb protocol)</h2>
 <p class="mut" id="bc-mode">…</p>
-<div class="row"><input id="ch" value="orders" aria-label="Channel"> <input id="ev" value="OrderShipped" aria-label="Event">
+<div class="row"><input id="ch" value="demo-orders" aria-label="Channel"> <input id="ev" value="OrderShipped" aria-label="Event">
   <button id="send">Broadcast::event</button><button id="rx" class="alt">What arrived</button></div>
 <div id="bc-out" class="out card"></div>
-<div class="row"><input id="authch" value="private-orders.1" aria-label="Channel to authorise"> <button id="auth">Broadcast::auth (needs shop login)</button>
+<p class="mut">Authorisation is per channel, like <code>routes/channels.php</code>: <code>private-orders.{id}</code> only for the logged-in user with that id, <code>presence-room.*</code> for any logged-in user, everything else denied. The demo only publishes to <code>demo-…</code> channels.</p>
+<div class="row"><input id="authch" value="private-orders.{{ auth()->id() ?? 1 }}" aria-label="Channel to authorise"> <button id="auth">Broadcast::auth (needs shop login)</button>
   <button id="authp" class="alt">presence-room.1</button></div>
 <div id="auth-out" class="out card"></div>
 
