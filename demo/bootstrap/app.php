@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(ServedBy::class);
         $middleware->trustProxies(at: '*');
+        $middleware->encryptCookies(except: ['laneshift_lane']); // set by the header lane menu, read by the proxy
         // `php artisan down` writes these into storage/framework/down; lanes honor them too, so the ops page stays usable.
         $middleware->preventRequestsDuringMaintenance(except: ['demo/ops*', 'up', '__laneshift/*', 'lane/php/maintenance*', 'lane/php/info']);
     })

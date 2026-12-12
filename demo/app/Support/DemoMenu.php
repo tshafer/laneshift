@@ -36,7 +36,6 @@ class DemoMenu
             'groups' => $groups,
             'start' => $cfg['start'],
             'pages' => $pages,
-            'serveAll' => class_exists('App\Http\Controllers\ServeAllController'),
         ];
     }
 

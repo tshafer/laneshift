@@ -48,7 +48,7 @@ func newInertiaDemo(a *app) *inertiaDemo {
 				fmt.Fprintf(&head, "<script type=\"module\" src=\"/build/%s\"></script>\n", e.File)
 			}
 			return "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Inertia · laneshift demo</title>\n" +
-				head.String() + "</head>\n<body>\n" + d.in.Tag(pageJSON) + "</body>\n</html>\n"
+				head.String() + "<script src=\"/shared/lane-switch.js\" defer></script>\n</head>\n<body>\n" + d.in.Tag(pageJSON) + "</body>\n</html>\n"
 		},
 		// shared props: auth.user from the shared session, through the user hook
 		Share: func(req *laneshift.InertiaRequest, s *laneshift.Session) *laneshift.InertiaProps {

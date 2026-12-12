@@ -129,7 +129,7 @@ cat <<EOF
   Live console    $B/__laneshift/console
   Benchmarks      $B/demo/bench
   Doctor          $B/demo/doctor
-  Fallback lane   footer "Serve everything with: php | rust | go" on every page (php server: $PHP_LABEL)
+  Fallback lane   the lane menu in the header of every page, per visitor (php server: $PHP_LABEL)
   Docs            $B/docs/
 
   Ctrl-C stops everything.
