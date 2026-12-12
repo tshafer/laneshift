@@ -1,0 +1,304 @@
+//! Server-rendered shop pages for the render-lane switcher: the same HTML as the Blade views (demo/render-pages.md).
+use crate::models::Product;
+use axum::{
+    extract::{Path, Query, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode, Uri},
+    response::{Html, IntoResponse, Redirect, Response},
+};
+use laneshift::{Session, Value};
+use maud::{html, Markup, PreEscaped};
+use std::{collections::HashMap, time::Instant};
+
+const PER_PAGE: i64 = 12;
+const COLS: &str = "id, name, slug, description, printf('%.2f', price) AS price, stock, featured, tags, released_at, created_at, updated_at";
+const LANE: &str = "rust";
+const P: &str = "/lane/rust";
+
+/// Blade `{{ }}` escaping (`'` becomes `&#039;`), unlike maud's own which leaves `'` alone.
+fn e(s: &str) -> PreEscaped<String> {
+    let mut o = String::with_capacity(s.len() + 8);
+    for c in s.chars() {
+        match c {
+            '&' => o.push_str("&amp;"),
+            '<' => o.push_str("&lt;"),
+            '>' => o.push_str("&gt;"),
+            '"' => o.push_str("&quot;"),
+            '\'' => o.push_str("&#039;"),
+            c => o.push(c),
+        }
+    }
+    PreEscaped(o)
+}
+
+/// `?tag=..&q=..&page=..` in that order, empty values and page 1 dropped, urlencoded (space = +).
+fn query(tag: &str, q: &str, page: i64) -> String {
+    let enc = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>();
+    let mut v = vec![];
+    if !tag.is_empty() {
+        v.push(format!("tag={}", enc(tag)));
+    }
+    if !q.is_empty() {
+        v.push(format!("q={}", enc(q)));
+    }
+    if page > 1 {
+        v.push(format!("page={page}"));
+    }
+    if v.is_empty() { String::new() } else { format!("?{}", v.join("&")) }
+}
+
+struct Ctx {
+    token: String,
+    email: Option<String>,
+    cart: Vec<(i64, i64)>,
+    path: String, // request path, with prefix
+    sw: String,   // switchable path + canonical query, no prefix
+}
+
+fn csrf(c: &Ctx) -> Markup {
+    html! { input type="hidden" name="_token" value=(c.token) autocomplete="off"; }
+}
+
+fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
+    let n: i64 = c.cart.iter().map(|(_, q)| q).sum();
+    let cart_label = if n > 0 { format!("Cart ({n})") } else { "Cart".to_string() };
+    let links: Vec<(String, String)> = [
+        (format!("{P}/shop"), "Shop".to_string()),
+        (format!("{P}/cart"), cart_label),
+        ("/demo/routes".into(), "Route map".into()),
+        ("/demo/search".into(), "Search".into()),
+        ("/demo/export".into(), "Export".into()),
+        ("/demo/session".into(), "Session".into()),
+        ("/demo/cache".into(), "Cache".into()),
+        ("/demo/queue".into(), "Queues".into()),
+        ("/demo/models".into(), "Models".into()),
+        ("/demo/shadow".into(), "Shadow".into()),
+        ("/demo/ops".into(), "Ops".into()),
+        ("/demo/edge".into(), "Edge".into()),
+        ("/demo/bench".into(), "Bench".into()),
+        ("/demo/doctor".into(), "Doctor".into()),
+        ("/site/".into(), "Site".into()),
+        ("/docs/".into(), "Docs".into()),
+    ]
+    .into();
+    let cur = c.path.trim_start_matches('/');
+    let nav = html! {
+        @for (href, label) in &links {
+            @let t = href.trim_matches('/');
+            a href=(href) aria-current=[(!t.is_empty() && cur.starts_with(t)).then_some("page")] { (e(label)) }
+        }
+    };
+    html! {
+        (PreEscaped("<!doctype html>"))
+        html lang="en" {
+            head {
+                meta charset="utf-8"; meta name="viewport" content="width=device-width,initial-scale=1";
+                meta name="csrf-token" content=(c.token);
+                meta name="color-scheme" content="dark light";
+                title { (e(title)) " · laneshift" }
+                (PreEscaped("<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>"))
+                link rel="stylesheet" href="/demo/demo.css";
+            }
+            body {
+                a class="skip" href="#main" { "Skip to content" }
+                header class="topbar" {
+                    div class="topbar-in" {
+                        a class="brand" href="/demo/home" aria-label="laneshift demo home" {
+                            (PreEscaped(r#"<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg>"#))
+                            "laneshift" b { "/demo" }
+                        }
+                        nav class="navbar" aria-label="Main" { (nav) }
+                        span class="spacer" {}
+                        @if let Some(email) = &c.email {
+                            span class="who-am-i" { (e(email)) }
+                            form method="post" action="/logout" { (csrf(c)) button class="logout" type="submit" { "log out" } }
+                        } @else { a class="logout" href="/login" { "log in" } }
+                        button class="iconbtn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)" { span aria-hidden="true" { "◐" } }
+                    }
+                    nav class="mnav" aria-label="Main (compact)" { (nav) }
+                }
+                main id="main" { (content) }
+                (footer(c))
+                script src="/demo/demo.js" {}
+            }
+        }
+    }
+}
+
+fn footer(c: &Ctx) -> Markup {
+    html! {
+        footer class="statusbar" role="status" aria-label="Lane and timing" {
+            div class="statusbar-in" {
+                span title="Lane that rendered this page" { span class="badge rust" id="sb-lane" { "rust" } " " span class="hide-s" { "rendered this page" } }
+                span class="pills" role="group" aria-label="Render this page with" {
+                    span class="hide-s mut" { "render with" }
+                    @for l in ["php", "rust", "go"] {
+                        a class={"pill " (l)} data-lane=(l) href={"/lane/" (l) (e(&c.sw))} aria-current=[(l == LANE).then_some("true")] { (l) }
+                    }
+                }
+                span { "ttfb " b class="ms" id="sb-ttfb" { "…" } }
+                span class="hide-s" { "load " b class="ms" id="sb-load" { "…" } }
+                span class="hide-s" id="sb-hist" title="Last 5 loads per lane: ttfb / server render" {}
+                button type="button" class="alt cmp-btn" id="cmp-btn" aria-expanded="false" aria-controls="cmp" { "Compare" }
+                span id="sb-last" class="push" aria-live="polite" { span class="mut" { "no lane calls yet" } }
+                span class="hide-s" { kbd { "t" } " theme" }
+            }
+            div class="cmp" id="cmp" hidden data-path=(c.sw) {
+                div class="cmp-head" { b { "Same page, three lanes" } " " span class="mut" { "fetched 3 warm-up + 20 timed times per lane from this browser; dev machine, includes proxy hop; no caching" } }
+                div class="cmp-body" id="cmp-body" { span class="mut" { "press Compare" } }
+            }
+        }
+    }
+}
+
+struct Req {
+    started: Instant,
+    ctx: Ctx,
+}
+
+/// Session, user and cart; `Err` is the redirect to /lane/boot for a visitor with no session yet.
+async fn begin(s: &crate::AppState, headers: &HeaderMap, uri: &Uri, booted: bool, sw: String) -> Result<Req, Response> {
+    let started = Instant::now();
+    let sess = Session::load(&s.ls, headers).await.map_err(crate::fail)?;
+    if !sess.exists && !booted {
+        let next = uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
+        let enc: String = url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
+        return Err(Redirect::to(&format!("/lane/boot?next={enc}")).into_response());
+    }
+    let email = match sess.user_id {
+        Some(id) => sqlx::query_scalar::<_, String>("SELECT email FROM users WHERE id = ?1").bind(id).fetch_optional(&s.pool).await.ok().flatten(),
+        None => None,
+    };
+    let cart = match sess.get("cart") {
+        Some(Value::Array(kv)) => kv.iter().filter_map(|(k, v)| Some((k.as_i64()?, v.as_i64()?))).collect(),
+        _ => vec![],
+    };
+    let ctx = Ctx { token: sess.csrf_token.unwrap_or_default(), email, cart, path: uri.path().to_string(), sw };
+    Ok(Req { started, ctx })
+}
+
+fn finish(r: Req, title: &str, content: Markup) -> Response {
+    let body = layout(&r.ctx, title, content).into_string();
+    page(body, r.started)
+}
+
+fn page(body: String, started: Instant) -> Response {
+    let mut res = Html(body).into_response();
+    let h = res.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=UTF-8"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    h.insert("x-served-by", HeaderValue::from_static("rust"));
+    h.insert("server-timing", HeaderValue::from_str(&format!("render;dur={:.2}", started.elapsed().as_secs_f64() * 1000.0)).unwrap());
+    res
+}
+
+pub async fn shop(State(s): State<crate::AppState>, headers: HeaderMap, uri: Uri, Query(qs): Query<HashMap<String, String>>) -> Response {
+    let tag = qs.get("tag").cloned().unwrap_or_default();
+    let q = qs.get("q").cloned().unwrap_or_default();
+    let want = qs.get("page").and_then(|p| p.parse::<i64>().ok()).filter(|p| *p >= 1).unwrap_or(1);
+    let r = match begin(&s, &headers, &uri, qs.contains_key("booted"), format!("/shop{}", query(&tag, &q, want))).await {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let mut wh = vec![];
+    let mut binds: Vec<String> = vec![];
+    if !tag.is_empty() {
+        binds.push(format!("%\"{tag}\"%"));
+        wh.push(format!("tags LIKE ?{}", binds.len()));
+    }
+    if !q.is_empty() {
+        binds.push(format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
+        let n = binds.len();
+        wh.push(format!("(name LIKE ?{n} ESCAPE '\\' OR description LIKE ?{n} ESCAPE '\\')"));
+    }
+    let wh = if wh.is_empty() { String::new() } else { format!(" WHERE {}", wh.join(" AND ")) };
+    let csql = format!("SELECT COUNT(*) FROM products{wh}");
+    let mut cq = sqlx::query_scalar::<_, i64>(&csql);
+    for b in &binds {
+        cq = cq.bind(b);
+    }
+    let total = match cq.fetch_one(&s.pool).await { Ok(n) => n, Err(e) => return crate::fail(e) };
+    let last = ((total + PER_PAGE - 1) / PER_PAGE).max(1);
+    let n = binds.len();
+    let psql = format!("SELECT {COLS} FROM products{wh} ORDER BY name LIMIT ?{} OFFSET ?{}", n + 1, n + 2);
+    let mut pq = sqlx::query_as::<_, Product>(&psql);
+    for b in &binds {
+        pq = pq.bind(b);
+    }
+    let products = match pq.bind(PER_PAGE).bind((want - 1) * PER_PAGE).fetch_all(&s.pool).await { Ok(p) => p, Err(e) => return crate::fail(e) };
+    let content = html! {
+        h1 { "Shop " span class="badge rust" { "rust" } }
+        p class="lead" { "Rendered by Rust. Add things to the cart, then see the same cart from the Rust and Go lanes on the " a href="/demo/session" { "session page" } "." }
+        @if !tag.is_empty() || !q.is_empty() {
+            p class="mut" { "Showing " @if !q.is_empty() { "“" (e(&q)) "”" } " " @if !tag.is_empty() { "tagged " (e(&tag)) } " · " a href={(P) "/shop"} { "clear" } }
+        }
+        form method="get" action={(P) "/shop"} class="row" role="search" {
+            @if !tag.is_empty() { input type="hidden" name="tag" value=(tag); }
+            input name="q" value=(q) placeholder="Search products" aria-label="Search products"; button class="alt" { "Search" }
+        }
+        div class="grid" {
+            @for p in &products {
+                div class="card" { a href={(P) "/shop/" (e(&p.slug))} { strong { (e(&p.name)) } } br;
+                    span class="mut" { "$" (p.price) " · " (p.stock) " in stock" } br;
+                    @for t in p.tags.as_array().into_iter().flatten().filter_map(|t| t.as_str()) {
+                        a class="badge" href={(P) "/shop" (e(&query(t, "", 1)))} { (e(t)) } " "
+                    }
+                    form method="post" action="/cart/add" class="row" { (csrf(&r.ctx)) input type="hidden" name="product_id" value=(p.id); button { "Add to cart" } }
+                }
+            }
+        }
+        @if last > 1 {
+            nav class="pager row" aria-label="Pages" {
+                @if want > 1 { a class="btn alt" href={(P) "/shop" (e(&query(&tag, &q, want - 1)))} { "‹ prev" } }
+                span class="mut" { "page " (want) " of " (last) }
+                @if want < last { a class="btn alt" href={(P) "/shop" (e(&query(&tag, &q, want + 1)))} { "next ›" } }
+            }
+        }
+    };
+    finish(r, "Shop", content)
+}
+
+pub async fn show(State(s): State<crate::AppState>, headers: HeaderMap, uri: Uri, Path(slug): Path<String>, Query(qs): Query<HashMap<String, String>>) -> Response {
+    let r = match begin(&s, &headers, &uri, qs.contains_key("booted"), format!("/shop/{}", uri.path().rsplit('/').next().unwrap_or(&slug))).await {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let p = match sqlx::query_as::<_, Product>(&format!("SELECT {COLS} FROM products WHERE slug = ?1 LIMIT 1")).bind(&slug).fetch_optional(&s.pool).await {
+        Ok(Some(p)) => p,
+        Ok(None) => return (StatusCode::NOT_FOUND, "Not found").into_response(),
+        Err(e) => return crate::fail(e),
+    };
+    let content = html! {
+        h1 { (e(&p.name)) } p class="lead" { (e(&p.description)) }
+        p { "$" (p.price) " · released " (p.released_at.format("%b %-d, %Y").to_string()) }
+        form method="post" action="/cart/add" { (csrf(&r.ctx)) input type="hidden" name="product_id" value=(p.id); button { "Add to cart" } }
+        p { a href={(P) "/shop"} { "‹ back to the shop" } }
+    };
+    finish(r, &p.name, content)
+}
+
+pub async fn cart(State(s): State<crate::AppState>, headers: HeaderMap, uri: Uri, Query(qs): Query<HashMap<String, String>>) -> Response {
+    let r = match begin(&s, &headers, &uri, qs.contains_key("booted"), "/cart".into()).await {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let mut lines = vec![];
+    if !r.ctx.cart.is_empty() {
+        let ids = r.ctx.cart.iter().map(|(i, _)| i.to_string()).collect::<Vec<_>>().join(",");
+        match sqlx::query_as::<_, Product>(&format!("SELECT {COLS} FROM products WHERE id IN ({ids}) ORDER BY id")).fetch_all(&s.pool).await {
+            Ok(ps) => lines = ps.into_iter().map(|p| { let q = r.ctx.cart.iter().find(|(i, _)| *i == p.id).map_or(0, |x| x.1); (p, q) }).collect(),
+            Err(e) => return crate::fail(e),
+        }
+    }
+    let content = html! {
+        h1 { "Cart " span class="badge rust" { "rust" } }
+        @for (p, qty) in &lines { div class="card" { (qty) " × " (e(&p.name)) " — $" (p.price) } }
+        @if lines.is_empty() { p class="mut" { "Empty. " a href={(P) "/shop"} { "Go shopping." } } }
+        @else {
+            div class="row" {
+                form method="post" action="/checkout" { (csrf(&r.ctx)) button { "Check out (queues a Laravel job)" } }
+                form method="post" action="/cart/clear" { (csrf(&r.ctx)) button class="alt" { "Clear" } }
+            }
+        }
+    };
+    finish(r, "Cart", content)
+}

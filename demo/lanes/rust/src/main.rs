@@ -1,6 +1,7 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
 mod lab;
 mod models;
+mod render;
 
 use axum::{
     extract::{ws::{Message, WebSocket, WebSocketUpgrade}, FromRef, Query, State},
@@ -17,9 +18,9 @@ use sqlx::SqlitePool;
 use std::{collections::HashMap, time::Duration};
 
 #[derive(Clone)]
-struct AppState {
-    ls: Laneshift,
-    pool: SqlitePool,
+pub(crate) struct AppState {
+    pub(crate) ls: Laneshift,
+    pub(crate) pool: SqlitePool,
 }
 
 impl FromRef<AppState> for Laneshift {
@@ -35,7 +36,7 @@ fn reply(status: u16, body: J) -> Response {
     r
 }
 
-fn fail(e: impl std::fmt::Display) -> Response {
+pub(crate) fn fail(e: impl std::fmt::Display) -> Response {
     reply(500, json!({"lane": "rust", "error": e.to_string()}))
 }
 
@@ -107,6 +108,9 @@ async fn main() {
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())
         .route("/lane/rust/lab", get(lab::page))
+        .route("/lane/rust/shop", get(render::shop))
+        .route("/lane/rust/shop/{slug}", get(render::show))
+        .route("/lane/rust/cart", get(render::cart))
         .route("/lane/rust/maintenance", get(lab::maintenance_status))
         .route("/lane/rust/logs", get(lab::logs))
         .merge(guarded)
