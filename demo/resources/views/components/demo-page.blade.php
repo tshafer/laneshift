@@ -25,7 +25,6 @@
   $ts = array_filter(array_map('trim', explode(',', $terms)));
   $ls = array_filter(array_map('trim', explode(',', $lanes)));
   $ls = \App\Support\DemoMenu::lanesFor('/'.request()->path()) ?? $ls; // the badges are what scripts/verify-lanes.sh proved
-  $iso = 7.6 + max(2.4, count($ls) * 1.75 + .5); // ui.js buildDiorama's viewBox: reserve it so the art does not push the page
 @endphp
 <link rel="stylesheet" href="/demo/ui/iso.css"><link rel="stylesheet" href="/demo/ui/ui.css"><link rel="stylesheet" href="/shared/demo-iso.css">
 @push('scripts')<script src="/demo/ui/ui.js"></script>@endpush
@@ -37,7 +36,7 @@
       <p class="ph-promise">{{ $promise ?? '' }}</p>
       @if ($ts)<dl class="gloss" aria-label="Words used on this page"><div class="gk">In plain words</div>@foreach ($ts as $t)<div><dt>{{ $t }}</dt><dd>{{ $G[strtolower($t)] ?? '' }}</dd></div>@endforeach</dl>@endif
     </div>
-    <figure class="ph-dio" data-diorama="{{ implode(',', $ls) }}" style="aspect-ratio:{{ round($iso * 20.784 + 28) }}/{{ round($iso * 12 + 58) }}"><noscript><p class="mut" style="padding:16px">browser → proxy → {{ implode(' / ', $ls) }} lane</p></noscript></figure>
+    <figure class="ph-dio" data-diorama="{{ implode(',', $ls) }}" data-n="{{ count($ls) }}"><noscript><p class="mut" style="padding:16px">browser → proxy → {{ implode(' / ', $ls) }} lane</p></noscript></figure>
   </header>
   {{ $slot }}
   <nav class="pnav" aria-label="More">
