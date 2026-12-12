@@ -8,10 +8,10 @@ import IsoShowcase from './IsoShowcase.vue'
 import './tokens.css'
 import './console.css'
 import { registerWidgets } from './widgets/register'
-import './shared-header.css'
 import './art/iso.css'
 import './art/art.css'
 import './art/sidebar.gen.css'
+import './shared-header.css'
 
 export default {
   extends: DefaultTheme,
