@@ -1,5 +1,7 @@
 /* laneshift shared header: the markup is server-rendered in each app (works without JS). This only marks the current section. */
 (() => {
+  // custom dropdowns for every <select> (shared/select.js + select.css, imported by header.css); the docs use widgets/kit/Select.vue instead
+  if (!window.__lsSelect && !document.querySelector('script[src$="select.js"]')) { window.__lsSelect = 1; const s = document.createElement('script'); s.src = new URL('select.js', document.currentScript?.src || location.origin + '/shared/header.js').href; document.head.append(s) }
   const nav = document.querySelector('#lsh .lsh-nav'); if (!nav) return
   const section = () => { const p = location.pathname
     if (p.startsWith('/docs')) return 'docs'

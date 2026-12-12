@@ -141,9 +141,9 @@ curl -si localhost:8080/demo/canary-live/hit | grep -iE 'x-laneshift-(lane|canar
     </div>
     <div class="wg-row">
       <label class="wg-label" for="cr-st">sticky</label>
-      <select id="cr-st" v-model="sticky" class="wg-select"><option value="session">session (cookie)</option><option value="ip">ip</option><option value="none">none (random)</option></select>
+      <Select id="cr-st" v-model="sticky"><option value="session">session (cookie)</option><option value="ip">ip</option><option value="none">none (random)</option></Select>
       <label class="wg-label" for="cr-ln">canary lane</label>
-      <select id="cr-ln" v-model="canaryLane" class="wg-select"><option>rust</option><option>go</option></select>
+      <Select id="cr-ln" v-model="canaryLane"><option>rust</option><option>go</option></Select>
       <label class="wg-label" for="cr-rps">req/s</label>
       <input id="cr-rps" v-model.number="rps" type="range" min="1" max="10" class="wg-range" style="width:90px" @input="schedule" />
       <button type="button" class="wg-btn sm" :aria-pressed="paused" @click="paused = !paused">{{ paused ? '▶ resume' : '❚❚ pause' }}</button>

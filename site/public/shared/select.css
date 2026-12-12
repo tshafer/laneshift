@@ -1,0 +1,24 @@
+/* laneshift custom select: styles for shared/select.js (vanilla) and docs widgets/kit/Select.vue. Tokens from tokens.css. */
+.ls-sel{position:relative;display:inline-block;vertical-align:middle;max-width:100%;font:13px var(--font-mono,ui-monospace,monospace);color:var(--foreground)}
+.ls-sel>select{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;z-index:-1}
+.ls-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:7px 10px;border:1px solid var(--edge);border-radius:2px;background:var(--background);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.ls-btn:hover{border-color:var(--muted-foreground)}
+.ls-btn:focus-visible,.ls-btn[aria-expanded=true]{outline:none;border-color:var(--signal-ink);box-shadow:var(--glow)}
+.ls-btn:disabled{opacity:.45;cursor:not-allowed}
+.ls-btn::after{content:'';flex:none;width:10px;height:10px;margin-left:auto;background:var(--muted-foreground);transition:transform .18s,background .15s;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat}
+.ls-btn[aria-expanded=true]::after{transform:rotate(180deg);background:var(--signal-ink)}
+.ls-txt{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-txt[data-lane]::before,.ls-opt[data-lane]::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px color-mix(in srgb,var(--c) 70%,transparent)}
+[data-lane=php]{--c:var(--lane-php,#a78bfa)}[data-lane=rust]{--c:var(--lane-rust,#ff7a3d)}[data-lane=go]{--c:var(--lane-go,#2fd0e8)}
+.ls-pop{position:fixed;z-index:2147483000;overflow:auto;overscroll-behavior:contain;padding:4px;margin:0;list-style:none;box-sizing:border-box;border:1px solid var(--edge);border-radius:2px;background:var(--popover,var(--card,#111316));color:var(--foreground);font:13px var(--font-mono,ui-monospace,monospace);box-shadow:0 14px 36px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--signal) 8%,transparent);transform-origin:top;animation:ls-in .16s cubic-bezier(.2,.8,.2,1)}
+:root[data-theme=light] .ls-pop{box-shadow:0 14px 30px rgba(20,22,26,.16)}
+.ls-pop.up{transform-origin:bottom;animation-name:ls-in-up}
+.ls-opt{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:2px;cursor:pointer;white-space:nowrap;line-height:1.35}
+.ls-opt>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ls-opt::after{content:'';flex:none;width:12px;height:12px;margin-left:12px;background:var(--signal-ink);opacity:0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.3 4.8 9 10 3' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.3 4.8 9 10 3' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") center/contain no-repeat}
+.ls-opt[aria-selected=true]{color:var(--signal-ink)}.ls-opt[aria-selected=true]::after{opacity:1}
+.ls-opt.act{background:color-mix(in srgb,var(--signal) 12%,transparent)}
+.ls-opt[aria-disabled=true]{opacity:.4;cursor:not-allowed}
+@keyframes ls-in{from{opacity:0;transform:translateY(-4px) scaleY(.96)}}
+@keyframes ls-in-up{from{opacity:0;transform:translateY(4px) scaleY(.96)}}
+@media(prefers-reduced-motion:reduce){.ls-pop{animation:none}.ls-btn,.ls-btn::after{transition:none}}

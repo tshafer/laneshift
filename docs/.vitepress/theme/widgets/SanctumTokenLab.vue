@@ -186,18 +186,18 @@ const ann = computed(() => (res.value.status ? `HTTP ${res.value.status} ${res.v
         <span class="wg-label">row in personal_access_tokens</span>
         <dl class="wg-kv">
           <dt>id</dt><dd>{{ row.id }}</dd>
-          <dt>tokenable_type</dt><dd><select v-model="rowType" class="wg-select" aria-label="tokenable_type"><option :value="USER_MODEL">App\Models\User</option><option value="App\Models\Admin">App\Models\Admin</option></select></dd>
+          <dt>tokenable_type</dt><dd><Select v-model="rowType" aria-label="tokenable_type"><option :value="USER_MODEL">App\Models\User</option><option value="App\Models\Admin">App\Models\Admin</option></Select></dd>
           <dt>token</dt><dd><code>{{ row.token ? row.token.slice(0, 24) + '…' : '' }}</code> <span class="wg-dim">sha256(secret)</span></dd>
           <dt>abilities</dt>
           <dd><label class="wg-check"><input v-model="wildcard" type="checkbox" /> *</label>
             <label v-for="a in ALL" :key="a" class="wg-check" style="margin-left:8px"><input v-model="abilities" type="checkbox" :value="a" :disabled="wildcard" /> {{ a }}</label></dd>
           <dt v-if="!liveOn">created_at</dt><dd v-if="!liveOn">{{ ageMin }} min ago <input v-model.number="ageMin" type="range" min="0" max="10080" step="5" class="wg-range" aria-label="created minutes ago" /></dd>
-          <dt>expires_at</dt><dd><select v-model="expiresAt" class="wg-select" aria-label="expires_at"><option value="none">NULL</option><option value="future">tomorrow</option><option value="past">1 hour ago</option></select></dd>
+          <dt>expires_at</dt><dd><Select v-model="expiresAt" aria-label="expires_at"><option value="none">NULL</option><option value="future">tomorrow</option><option value="past">1 hour ago</option></Select></dd>
         </dl>
         <div class="wg-row" style="margin-top:8px">
-          <label v-if="liveOn" class="wg-check"><span class="wg-label">verify on</span> <select v-model="lane" class="wg-select" aria-label="lane"><option>rust</option><option>go</option></select></label>
+          <label v-if="liveOn" class="wg-check"><span class="wg-label">verify on</span> <Select v-model="lane" aria-label="lane"><option>rust</option><option>go</option></Select></label>
           <label v-if="!liveOn" class="wg-check"><span class="wg-label">sanctum.expiration</span> <input v-model.number="expiration" type="number" min="0" class="wg-input" style="width:80px" /> min (0 = null)</label>
-          <label class="wg-check"><span class="wg-label">route needs</span> <select v-model="need" class="wg-select"><option value="">(none)</option><option v-for="a in ALL" :key="a">{{ a }}</option></select></label>
+          <label class="wg-check"><span class="wg-label">route needs</span> <Select v-model="need"><option value="">(none)</option><option v-for="a in ALL" :key="a">{{ a }}</option></Select></label>
         </div>
       </div>
       <div>

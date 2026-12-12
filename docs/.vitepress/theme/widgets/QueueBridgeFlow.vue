@@ -92,7 +92,7 @@ const code = computed(() => `// push from a lane (Rust)\nQueue::push("${queue.va
       <label class="wg-label" for="qb-d">delay</label><input id="qb-d" v-model.number="delay" type="number" min="0" max="120" class="wg-input" style="width:70px" />s
       <label class="wg-label" for="qb-t">tries</label><input id="qb-t" v-model.number="maxTries" type="number" min="1" max="6" class="wg-input" style="width:64px" />
       <label class="wg-label" for="qb-f">outcome</label>
-      <select id="qb-f" v-model="failMode" class="wg-select"><option value="never">succeeds</option><option value="once">fails once</option><option value="always">always fails</option></select>
+      <Select id="qb-f" v-model="failMode"><option value="never">succeeds</option><option value="once">fails once</option><option value="always">always fails</option></Select>
     </div>
     <div class="wg-flow stack">
       <LaneBox lane="php" title="producers" sub="addressed to a lane via data.lane"><div class="wg-row" style="margin-top:6px"><button class="wg-btn sm" data-lane="rust" @click="push('rust')">push → rust</button><button class="wg-btn sm" data-lane="go" @click="push('go')">push → go</button><button class="wg-btn sm" data-lane="php" @click="push('php')">dispatch (php)</button></div></LaneBox>
