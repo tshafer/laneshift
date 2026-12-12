@@ -533,7 +533,7 @@ class LaneParityController extends Controller
 
     private function pusher(): array
     {
-        return ['driver' => 'pusher', 'app_id' => 'demo', 'key' => 'demo-key', 'secret' => substr(hash('sha256', (string) config('app.key')), 0, 20),
+        return ['driver' => 'pusher', 'app_id' => 'demo', 'key' => 'demo-key', 'secret' => substr(hash_hmac('sha256', 'laneshift-demo-pusher', (string) config('app.key')), 0, 20),
             'host' => 'in-process', 'scheme' => 'http'];
     }
 

@@ -30,7 +30,7 @@ class LanePhpEndpointsTest extends TestCase
             $r->assertJsonPath('lane', 'php');
         }
         $this->get('/lane/php/export/products.csv')->assertOk()->assertStreamedContent("id,name,slug,price,stock,featured,tags,released\n1,Lamp,lamp,9.50,3,true,home,".now()->format('Y-m-d')."\n");
-        $this->assertStringNotContainsString(substr(hash('sha256', (string) config('app.key')), 0, 20), $this->get('/lane/php/round3')->getContent());
+        $this->assertStringNotContainsString(substr(hash_hmac('sha256', 'laneshift-demo-pusher', (string) config('app.key')), 0, 20), $this->get('/lane/php/round3')->getContent());
         $this->getJson('/lane/php/ws')->assertStatus(426)->assertJsonPath('websocket', false);
     }
 
