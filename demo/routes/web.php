@@ -29,6 +29,7 @@ Route::prefix('demo')->group(function () {
     Route::get('/routes', [DemoController::class, 'routes'])->name('demo.routes');
     Route::get('/search', [DemoController::class, 'search'])->name('demo.search');
     Route::get('/export', [DemoController::class, 'export'])->name('demo.export');
+    Route::get('/storage', [DemoController::class, 'storage'])->name('demo.storage');
     Route::get('/session', [DemoController::class, 'session'])->name('demo.session');
     Route::get('/cache', [DemoController::class, 'cache'])->name('demo.cache');
     Route::get('/queue', [DemoController::class, 'queue'])->name('demo.queue');

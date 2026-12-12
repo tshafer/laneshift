@@ -1,0 +1,99 @@
+{
+    "credentials": {
+        "key": "AKIAIOSFODNN7EXAMPLE",
+        "secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    },
+    "presign": [
+        {
+            "name": "aws-vhost",
+            "region": "us-east-1",
+            "endpoint": null,
+            "pathStyle": false,
+            "bucket": "my-bucket",
+            "key": "reports/2024/q1.pdf",
+            "ttl": 600,
+            "start": 1700000000,
+            "url": "https://my-bucket.s3.amazonaws.com/reports/2024/q1.pdf?X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20231114%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20231114T221320Z&X-Amz-SignedHeaders=host&X-Amz-Expires=600&X-Amz-Signature=53f26bae5dd318ecbf5713b32e4f75473bb228adfa70202d777582326ecd1cb3"
+        },
+        {
+            "name": "aws-vhost-eu-encoded",
+            "region": "eu-west-1",
+            "endpoint": null,
+            "pathStyle": false,
+            "bucket": "my-bucket",
+            "key": "dir with space/ü & é+plus/(x)'!*.txt",
+            "ttl": 3600,
+            "start": 1700000000,
+            "url": "https://my-bucket.s3.eu-west-1.amazonaws.com/dir%20with%20space/%C3%BC%20%26%20%C3%A9%2Bplus/%28x%29%27%21%2A.txt?X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20231114%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20231114T221320Z&X-Amz-SignedHeaders=host&X-Amz-Expires=3600&X-Amz-Signature=e618f7b9791483e13a2a4be39ae9e7cd0ebf28e8a8f9ee294adb802b491b9bca"
+        },
+        {
+            "name": "minio-pathstyle",
+            "region": "us-east-1",
+            "endpoint": "http://127.0.0.1:9000",
+            "pathStyle": true,
+            "bucket": "laneshift",
+            "key": "a/b c.txt",
+            "ttl": 300,
+            "start": 1700000000,
+            "url": "http://127.0.0.1:9000/laneshift/a/b%20c.txt?X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20231114%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20231114T221320Z&X-Amz-SignedHeaders=host&X-Amz-Expires=300&X-Amz-Signature=81a7982ae6c681f4ca88230594ba1f8ec79aff7205ef8f7b6db4c6f5f8331daf"
+        },
+        {
+            "name": "custom-vhost",
+            "region": "auto",
+            "endpoint": "https://abc.r2.cloudflarestorage.com",
+            "pathStyle": false,
+            "bucket": "media",
+            "key": "x.png",
+            "ttl": 60,
+            "start": 1700000000,
+            "url": "https://media.abc.r2.cloudflarestorage.com/x.png?X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20231114%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20231114T221320Z&X-Amz-SignedHeaders=host&X-Amz-Expires=60&X-Amz-Signature=77b7f70222caf4bef98e12076efdde4302b64b2cd6ab789e95e7fc3eb1bae441"
+        }
+    ],
+    "signed": [
+        {
+            "method": "PUT",
+            "url": "http://127.0.0.1:9000/laneshift/dir/a%20b.txt",
+            "body": "hello world",
+            "headers": {
+                "host": "127.0.0.1:9000",
+                "content-type": "text/plain",
+                "x-amz-content-sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+                "x-amz-date": "20261212T012253Z",
+                "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261212/us-east-1/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=e0eb63bbc25786e850805f8136ade6dae1d6f438ca23fef9604d341560ff39dd"
+            }
+        },
+        {
+            "method": "GET",
+            "url": "http://127.0.0.1:9000/laneshift?list-type=2&prefix=dir%2F&delimiter=%2F",
+            "body": "",
+            "headers": {
+                "host": "127.0.0.1:9000",
+                "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "x-amz-date": "20261212T012253Z",
+                "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261212/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=eec87743a04d5df8eb1d55ec8674952b8ca6ceba654d6e93587d0c8c6259b4ca"
+            }
+        },
+        {
+            "method": "DELETE",
+            "url": "https://my-bucket.s3.us-east-1.amazonaws.com/k.txt",
+            "body": "",
+            "headers": {
+                "host": "my-bucket.s3.us-east-1.amazonaws.com",
+                "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "x-amz-date": "20261212T012253Z",
+                "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261212/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=929aba2c189ab2433b3e640d71bb0395b83fbdcd59db5e11e2f9762615754219"
+            }
+        },
+        {
+            "method": "POST",
+            "url": "http://127.0.0.1:9000/laneshift/big.bin?uploads",
+            "body": "",
+            "headers": {
+                "host": "127.0.0.1:9000",
+                "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "x-amz-date": "20261212T012253Z",
+                "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261212/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=7f9240bab48d0d99c83d24b7fdde2092e5674029dc13d7cc0f1cdb19f8dbf99c"
+            }
+        }
+    ]
+}
