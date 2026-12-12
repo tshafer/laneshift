@@ -61,13 +61,14 @@ async fn csrf() {
         if !origin.is_empty() {
             h.push(("origin", origin));
         }
-        let params = CsrfParams { authenticity_token: (!param.is_empty()).then_some(param), method_override: None };
-        rails.verify_csrf(&Method::POST, path, &headers(&h), params, Some(&s))
+        rails.verify_csrf(&Method::POST, path, &headers(&h), (!param.is_empty()).then_some(param), Some(&s))
     };
     assert!(post("/submit", global, "", ""));
     assert!(post("/anything", "", global, ""));
     assert!(post("/submit", "", per_form, "http://app.test"));
     assert!(!post("/other", "", per_form, ""));
+    // bound to POST: a form_with token for one method is not good for another
+    assert!(!rails.verify_csrf(&Method::DELETE, "/submit", &headers(&[]), Some(per_form), Some(&s)));
     assert!(post("/x", &real, "", ""));
     assert!(!post("/submit", "", "", ""));
     assert!(!post("/submit", other, "", ""));
@@ -90,6 +91,7 @@ fn cache_store_session() {
 #[test]
 fn cache_entries() {
     let (_, v) = vectors("cookie");
+    assert_eq!(decode_entry(&B64.decode(text(&v["expired_entry"])).unwrap()).unwrap(), None, "expired");
     for (name, entry) in v["cache"].as_object().unwrap() {
         let raw = B64.decode(text(&entry["raw"])).unwrap();
         let got = decode_entry(&raw);

@@ -93,6 +93,6 @@ err := signed.VerifyRelative(laneshift.RequestURL(r), nil)
 ## Go deeper
 
 - Contract: [ARCHITECTURE.md §24](https://github.com/dply-io/laneshift/blob/main/ARCHITECTURE.md)
-- Demos: <a href="/demo/signed" target="_self">/demo/signed</a> (Go lane) and <a href="/demo/signed-rust" target="_self">/demo/signed-rust</a> (Rust lane) sign in one lane, verify in another, and tamper with the link.
+- Demo: <a href="/demo/signed" target="_self">/demo/signed</a> signs in PHP, Rust or Go, verifies in another lane, and tampers with the link.
 - [Rust API](/reference/rust) and [Go API](/reference/go)
 - Related: [Storage](/features/storage) uses signed URLs for local-disk temporary links.

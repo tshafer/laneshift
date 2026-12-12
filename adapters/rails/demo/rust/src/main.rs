@@ -1,4 +1,4 @@
-//! The demo's Rust lane: /rust/whoami and /rust/visit.
+//! The demo's Rust lane: whoami and visit, under /rust and the movable /api.
 use axum::{
     extract::{rejection::FormRejection, Form, State},
     http::{HeaderMap, Method, StatusCode, Uri},
@@ -6,7 +6,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use laneshift_rails::{CsrfParams, Rails, Value};
+use laneshift_rails::{Rails, Value};
 use serde_json::json;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 use std::time::Duration;
@@ -45,29 +45,37 @@ async fn user(app: &App, headers: &HeaderMap) -> Result<(i64, String), Response>
 
 async fn whoami(State(app): State<App>, headers: HeaderMap) -> Result<Response, Response> {
     let (id, email) = user(&app, &headers).await?;
-    let greeting = app.rails.cache_read("greeting").await.map_err(server_error)?;
-    Ok(Json(json!({"lane": "rust", "user": {"id": id, "email": email}, "greeting": greeting})).into_response())
+    let read = |key: &'static str| {
+        let rails = app.rails.clone();
+        async move { rails.cache_read(key).await.map_err(server_error) }
+    };
+    Ok(Json(json!({
+        "lane": "rust", "runtime": "Rust, axum 0.8",
+        "user": {"id": id, "email": email},
+        "greeting": read("greeting").await?,
+        "visits": read("visits").await?.unwrap_or(json!(0)),
+        "last_write": read("last_write").await?,
+    }))
+    .into_response())
 }
 
 #[derive(serde::Deserialize, Default)]
 struct Params {
     authenticity_token: Option<String>,
-    _method: Option<String>,
 }
 
 async fn visit(State(app): State<App>, method: Method, uri: Uri, headers: HeaderMap, form: Result<Form<Params>, FormRejection>) -> Result<Response, Response> {
     // a fetch() without a form body sends the token in X-CSRF-Token instead
     let params = form.map(|f| f.0).unwrap_or_default();
     let session = app.rails.session(&headers).await.map_err(server_error)?;
-    let csrf = CsrfParams { authenticity_token: params.authenticity_token.as_deref(), method_override: params._method.as_deref() };
-    if !app.rails.verify_csrf(&method, uri.path(), &headers, csrf, session.as_ref()) {
+    if !app.rails.verify_csrf(&method, uri.path(), &headers, params.authenticity_token.as_deref(), session.as_ref()) {
         return Err((StatusCode::UNPROCESSABLE_ENTITY, "Invalid authenticity token.").into_response());
     }
     let (_, email) = user(&app, &headers).await?;
     let ttl = Some(Duration::from_secs(3600));
     app.rails.cache_increment("visits", 1, ttl).await.map_err(server_error)?;
     app.rails.cache_write("last_write", &json!({"lane": "rust", "by": email}), ttl).await.map_err(server_error)?;
-    Ok(Redirect::to("/").into_response())
+    Ok(Redirect::to("/?lane=rust&wrote=1").into_response())
 }
 
 #[tokio::main]
@@ -79,6 +87,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/__laneshift/health", get(|| async { Json(json!({"ok": true, "lane": "rust"})) }))
         .route("/rust/whoami", get(whoami))
         .route("/rust/visit", post(visit))
+        .route("/api/whoami", get(whoami)) // the route the proxy can move between runtimes
+        .route("/api/visit", post(visit))
         .with_state(App { rails, db });
     let listener = tokio::net::TcpListener::bind(env("LISTEN", "127.0.0.1:3918")).await?;
     axum::serve(listener, router).await?;
