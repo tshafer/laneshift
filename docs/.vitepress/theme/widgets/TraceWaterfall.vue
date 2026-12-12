@@ -1,0 +1,77 @@
+<script setup lang="ts">
+// Feature 13. W3C traceparent handling per §13/§14/§19: join valid inbound (same trace id + flags, new span id), else mint; request id kept if valid uuid.
+import { computed, reactive, ref } from 'vue'
+import { copy, randHex, uuid, pretty } from './kit/util'
+
+const TP = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/
+const parseTp = (s: string) => { const m = TP.exec(s.trim()); if (!m || m[1] === 'ff' || /^0+$/.test(m[2]) || /^0+$/.test(m[3])) return null; return { trace: m[2], parent: m[3], flags: m[4] } }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const scenario = ref('single'), inbound = ref(''), inboundRid = ref(''), sampled = ref(true)
+const lat = reactive({ proxy: 4, php: 40, rust: 12, go: 20 }), seed = ref<string[]>([]), preset = ref(''), announce = ref(''), copied = ref('')
+const fresh = () => { seed.value = Array.from({ length: 6 }, () => randHex(8)).concat([randHex(16), uuid()]) }; fresh()
+const scenarios = [
+  { id: 'single', label: 'single lane (rust)', hint: '' }, { id: 'chain', label: 'rust calls go', hint: '' },
+  { id: 'shadow', label: 'shadow to php', hint: '' }, { id: 'malformed', label: 'malformed traceparent', hint: '' },
+]
+function use(p: any) { scenario.value = p.id; preset.value = p.id; inbound.value = p.id === 'malformed' ? '00-xyz-123-01' : ''; fresh(); announce.value = `scenario ${p.label}` }
+const joined = computed(() => parseTp(inbound.value))
+const trace = computed(() => joined.value?.trace ?? seed.value[6].slice(0, 32))
+const flags = computed(() => joined.value ? joined.value.flags : sampled.value ? '01' : '00')
+const isSampled = computed(() => (parseInt(flags.value, 16) & 1) === 1)
+const rid = computed(() => (UUID.test(inboundRid.value.trim()) ? inboundRid.value.trim() : seed.value[7]))
+const tp = (span: string) => `00-${trace.value}-${span}-${flags.value}`
+
+type Span = { name: string; svc: string; lane: string; id: string; parent: string; start: number; dur: number; kind: number; depth: number }
+const spans = computed<Span[]>(() => {
+  const s = seed.value, L = lat, out: Span[] = []
+  const lane = scenario.value === 'chain' || scenario.value !== 'shadow' ? 'rust' : 'rust'
+  const rustWork = L.rust + (scenario.value === 'chain' ? L.go + 4 : 0)
+  const total = L.proxy + rustWork + 2
+  const pId = s[0], parent0 = joined.value?.parent ?? ''
+  out.push({ name: 'proxy GET /search', svc: 'laneshift-proxy', lane: 'proxy', id: pId, parent: parent0, start: 0, dur: total, kind: 2, depth: 0 })
+  out.push({ name: `${lane} GET /search`, svc: lane, lane, id: s[1], parent: pId, start: L.proxy / 2, dur: rustWork, kind: 2, depth: 1 })
+  if (scenario.value === 'chain') {
+    out.push({ name: 'rust → go GET /export', svc: 'rust', lane: 'rust', id: s[2], parent: s[1], start: L.proxy / 2 + L.rust / 2, dur: L.go + 4, kind: 3, depth: 2 })
+    out.push({ name: 'go GET /export', svc: 'go', lane: 'go', id: s[3], parent: s[2], start: L.proxy / 2 + L.rust / 2 + 2, dur: L.go, kind: 2, depth: 3 })
+  }
+  if (scenario.value === 'shadow') {
+    out.push({ name: 'shadow php GET /search', svc: 'php', lane: 'php', id: s[4], parent: pId, start: L.proxy / 2 + rustWork, dur: L.php, kind: 2, depth: 1 })
+    out[0].dur = Math.max(total, L.proxy / 2 + rustWork + L.php)
+  }
+  return out
+})
+const T = computed(() => Math.max(...spans.value.map((x) => x.start + x.dur)))
+const logs = computed(() => spans.value.map((x) => JSON.stringify({ time: new Date(0).toISOString().slice(0, 19) + 'Z', level: 'info', msg: `${x.kind === 3 ? 'client call' : 'request'} ${x.name}`, lane: x.lane, request_id: rid.value, trace_id: trace.value, span_id: x.id })))
+const otlp = computed(() => {
+  const base = 1_700_000_000_000n * 1_000_000n, by: Record<string, any[]> = {}
+  spans.value.forEach((x) => (by[x.svc] ||= []).push({ traceId: trace.value, spanId: x.id, parentSpanId: x.parent, name: x.name, kind: x.kind, startTimeUnixNano: String(base + BigInt(Math.round(x.start * 1e6))), endTimeUnixNano: String(base + BigInt(Math.round((x.start + x.dur) * 1e6))) }))
+  return { resourceSpans: Object.entries(by).map(([svc, spans]) => ({ resource: { attributes: [{ key: 'service.name', value: { stringValue: svc } }] }, scopeSpans: [{ spans }] })) }
+})
+const otlpText = computed(() => (isSampled.value ? pretty(otlp.value) : '// flags bit 0 clear: unsampled spans are not exported (§13)'))
+const status = computed(() => !inbound.value.trim() ? 'no inbound traceparent: proxy mints a trace' : joined.value ? 'valid inbound: joined (same trace id and flags, new span id)' : 'malformed / ff / all-zero: treated as absent, a new trace is minted')
+const reset = () => { scenario.value = 'single'; inbound.value = ''; inboundRid.value = ''; sampled.value = true; Object.assign(lat, { proxy: 4, php: 40, rust: 12, go: 20 }); preset.value = ''; fresh() }
+async function cp(t: string, w: string) { await copy(t); copied.value = w; setTimeout(() => (copied.value = ''), 1500) }
+const hdrs = computed(() => `X-Laneshift-Request-Id: ${rid.value}\ntraceparent: ${tp(spans.value[1]?.id ?? '')}\nX-Laneshift-Trace-Id: ${trace.value}\nX-Laneshift-Lane: rust`)
+</script>
+
+<template>
+  <WidgetFrame title="traceparent · request waterfall" :announce="announce || status" note="§13 / §19" @reset="reset">
+    <Presets v-model="preset" :items="scenarios" label="scenario" @pick="use($event as any)"><button class="wg-btn sm" @click="fresh">new ids</button></Presets>
+    <div class="wg-two">
+      <div><label class="wg-label" for="tw-tp">inbound traceparent</label><input id="tw-tp" v-model="inbound" class="wg-input" style="width:100%" placeholder="00-<32 hex>-<16 hex>-01 (empty = none)" spellcheck="false" /></div>
+      <div><label class="wg-label" for="tw-rid">inbound X-Laneshift-Request-Id</label><input id="tw-rid" v-model="inboundRid" class="wg-input" style="width:100%" placeholder="uuid (invalid → minted)" spellcheck="false" /></div>
+    </div>
+    <div class="wg-hint" :class="inbound && !joined ? 'wg-warn' : ''">{{ status }}</div>
+    <div class="wg-row"><label class="wg-check"><input v-model="sampled" type="checkbox" :disabled="!!joined" />sampled (flags 01)</label>
+      <label v-for="k in (['proxy', 'php', 'rust', 'go'] as const)" :key="k" class="wg-check" :data-lane="k === 'proxy' ? 'proxy' : k"><LanePill :lane="k" /> {{ lat[k] }}ms <input v-model.number="lat[k]" type="range" min="1" max="120" class="wg-range" :aria-label="`${k} latency`" /></label></div>
+    <div role="img" :aria-label="`Waterfall of ${spans.length} spans, total ${T.toFixed(0)} ms`" style="border:1px solid var(--border);background:var(--background);padding:8px 10px;display:grid;gap:4px">
+      <div v-for="s in spans" :key="s.id" :data-lane="s.lane" style="display:grid;grid-template-columns:minmax(110px,34%) 1fr;gap:8px;align-items:center;font-size:11px">
+        <span :style="{ paddingLeft: s.depth * 10 + 'px' }" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span style="color:var(--c)">●</span> {{ s.name }}</span>
+        <div style="position:relative;height:16px;background:color-mix(in srgb,var(--edge) 25%,transparent)"><div :title="`span ${s.id} parent ${s.parent || '-'}`" :style="{ position: 'absolute', left: (s.start / T) * 100 + '%', width: Math.max(1.5, (s.dur / T) * 100) + '%', top: 0, bottom: 0, background: 'color-mix(in srgb,var(--c) 55%,transparent)', borderLeft: '2px solid var(--c)', transition: 'all .3s' }"><span style="padding:0 4px;white-space:nowrap">{{ s.dur.toFixed(0) }}ms</span></div></div>
+      </div>
+      <div class="wg-hint">total {{ T.toFixed(0) }}ms · {{ spans.length }} spans · {{ isSampled ? 'sampled' : 'unsampled, not exported' }}</div>
+    </div>
+    <dl class="wg-kv"><template v-for="s in spans" :key="s.id"><dt><LanePill :lane="(s.lane as any)" /></dt><dd><code>{{ tp(s.id) }}</code> <span class="wg-dim">parent {{ s.parent || 'none (root)' }}</span></dd></template></dl>
+    <CodeOut :tabs="[{ id: 'h', label: 'response headers', code: hdrs }, { id: 'l', label: 'json logs', code: logs.join('\n') }, { id: 'o', label: 'OTLP JSON', code: otlpText }]" />
+  </WidgetFrame>
+</template>
