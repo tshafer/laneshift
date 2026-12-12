@@ -1,9 +1,10 @@
+<% lanes = [ Laneshift.config.name, *Laneshift.config.lanes.keys ] %>
 <h1>One sign-in. Three runtimes.</h1>
 <p class="lead">You signed in on Rails. Switch runtime: Rust and Go read the same cookie, check the same CSRF token and share <code>Rails.cache</code>.</p>
 
-<nav class="switch" aria-label="Answer with">
-  <% { "rails" => "the app you have", "rust" => "a lane", "go" => "a lane" }.each do |lane, note| %>
-    <a class="<%= lane %>" data-lane="<%= lane %>" href="/?lane=<%= lane %>"><b><%= lane.capitalize %></b><span><%= note %></span></a>
+<nav class="switch" aria-label="Answer with" data-origin="<%= Laneshift.config.name %>">
+  <% lanes.each do |lane| %>
+    <a class="<%= lane %>" data-lane="<%= lane %>" href="/?lane=<%= lane %>"><b><%= lane.capitalize %></b><span><%= lane == Laneshift.config.name ? "the app you have" : "a lane" %></span></a>
   <% end %>
 </nav>
 
@@ -31,7 +32,7 @@
 
     <h2>Post a Rails form to it</h2>
     <p class="mut small">A plain <code>form_with</code> with Rails' own authenticity token.</p>
-    <% %w[rails rust go].each do |lane| %>
+    <% lanes.each do |lane| %>
       <%= form_with url: "/#{lane}/visit", class: "write", data: { for: lane } do |f| %>
         <%= f.submit "Write with #{lane.capitalize}" %>
       <% end %>
@@ -41,11 +42,17 @@
 </div>
 
 <section class="card">
-  <h2>All three, same cookie</h2>
+  <h2>A route you can move</h2>
+  <p><code>/api/whoami</code> belongs to no runtime: right now <span class="badge" id="api-lane">…</span> serves it.</p>
+  <p class="mut small">Move it with <code>./run.sh move rust</code> in a second terminal, then reload. The proxy picks it up without a restart.</p>
+</section>
+
+<section class="card">
+  <h2>Every runtime, same cookie</h2>
   <table>
     <thead><tr><th>runtime</th><th>signed in as</th><th>status</th><th>round trip</th></tr></thead>
     <tbody>
-      <% %w[rails rust go].each do |lane| %>
+      <% lanes.each do |lane| %>
         <tr data-row="<%= lane %>"><td><span class="badge <%= lane %>"><%= lane %></span></td><td>…</td><td>…</td><td class="ms">…</td></tr>
       <% end %>
     </tbody>
@@ -55,8 +62,8 @@
 <footer class="bar">
   <span><span class="badge" id="sb-lane">…</span> answered</span>
   <span class="pills" role="group" aria-label="Switch runtime"><span class="mut">switch to</span>
-    <% %w[rails rust go].each do |lane| %><a class="<%= lane %>" data-lane="<%= lane %>" href="/?lane=<%= lane %>"><%= lane %></a><% end %>
+    <% lanes.each do |lane| %><a class="<%= lane %>" data-lane="<%= lane %>" href="/?lane=<%= lane %>"><%= lane %></a><% end %>
   </span>
-  <span class="push mut">keys: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span>
+  <span class="push mut">keys: <% lanes.each_index do |i| %><kbd><%= i + 1 %></kbd> <% end %></span>
 </footer>
 <script src="/app.js"></script>

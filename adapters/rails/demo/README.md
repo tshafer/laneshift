@@ -24,6 +24,8 @@ installed, it starts a private one.
    authenticity token and writes to `Rails.cache`; Rails shows the new count.
 3. **Try it without the token**: refused with 422, nothing written.
 4. **Sign out**: all three stop knowing you.
+5. **Move a route**: `/api/whoami` and `/api/visit` exist in every runtime. In a second terminal,
+   `./run.sh move rust` (or `rails`, `go`), then reload. Nothing restarts.
 
 ## Options
 

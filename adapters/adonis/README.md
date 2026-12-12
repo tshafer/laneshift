@@ -1,8 +1,8 @@
 # laneshift for AdonisJS
 
-Serve chosen AdonisJS routes from Rust or Go. `laneshift-proxy` (`../../proxy`) sits in
+Move routes between AdonisJS, Rust and Go, and back. `laneshift-proxy` (`../../proxy`) sits in
 front; the lanes read the same session cookie, store, auth and CSRF secret, and share the
-cache. How the formats work, and what is not supported: [DESIGN.md](DESIGN.md).
+cache. AdonisJS can also be the lane, next to a Laravel app. How the formats work, and what is not supported: [DESIGN.md](DESIGN.md).
 
 ## Run the demo
 
@@ -13,9 +13,10 @@ From the repository root, with a redis running on `127.0.0.1:6379`:
 ```
 
 Open http://127.0.0.1:18620 and sign in (the form is filled in: `demo@example.com` /
-`secret-password`). The same page is then built by Node (AdonisJS), Rust or Go: switch at the
-top, and each shows the same logged-in user and which runtime answered. Write a value to the
-shared cache from one runtime and watch all three read it, or post without a CSRF token and
+`secret-password`). The same page is then built by Node (AdonisJS), Rust or Go: the switcher
+at the top moves you (a proxy cookie, `laneshift_lane`), and `/console` keeps its URL. Each
+shows the same logged-in user and which runtime answered. Login and logout stay on AdonisJS. Write a value to the
+shared cache from one runtime and watch every one read it, or post without a CSRF token and
 see it refused. Ctrl-C stops everything.
 
 It needs Node 24+, Go, Cargo, curl and redis. The first run installs packages and compiles
@@ -29,16 +30,17 @@ crates.io or a Go module proxy yet; use it from a checkout.
 
 | Directory | What |
 | --- | --- |
-| `package/` | AdonisJS package: `laneshift:export-config` ace command, health endpoint |
+| `package/` | AdonisJS package: export command, request/health middleware, Laravel-session reader |
 | `go/` | Go lane helpers |
 | `rust/` | Rust lane helpers |
-| `demo/` | AdonisJS app with a Rust and a Go lane: `run.sh` and `e2e.sh` |
+| `demo/` | AdonisJS app with a Rust and a Go lane: `run.sh`, `e2e.sh`, `e2e-laravel.sh` |
+| `laravel-origin/` | A tiny real-Laravel origin and vector generator, for testing AdonisJS as a lane |
 
 ## AdonisJS
 
 ```sh
 npm install --install-links file:path/to/adapters/adonis/package
-node ace configure laneshift-adonis   # config/laneshift.ts, the command, the health middleware
+node ace configure laneshift-adonis   # config/laneshift.ts, the command, the request middleware
 node ace laneshift:export-config      # tmp/laneshift/config.json
 laneshift-proxy --config tmp/laneshift/config.json --listen 127.0.0.1:8080
 ```
@@ -47,7 +49,43 @@ Start AdonisJS before the proxy: it refuses to start while its fallback lane is 
 `X-Laneshift-Lane: node` means AdonisJS answered. If you share the cache, use a redis-only
 store (no memory layer).
 
-## Lanes
+## Moving a route
+
+Lanes implement the same path as AdonisJS; `routes` says who has it:
+
+```ts
+export default defineConfig({
+  app_url: env.get('APP_URL'),
+  lanes: { rust: { url: '...' }, go: { url: '...' } },   // any names, any number
+  routes: [{ path: '/whoami', lane: 'go' }],             // delete the line to move it back
+  pins: [{ path: '/login' }, { path: '/logout' }],       // only AdonisJS writes sessions
+})
+```
+
+Then `node ace laneshift:export-config`; the proxy reloads.
+
+## AdonisJS as a lane (Laravel origin)
+
+```ts
+import { createLaravel } from 'laneshift-adonis/laravel'
+
+const laravel = createLaravel({
+  appKey: env.get('LARAVEL_APP_KEY'),
+  redis: redis.connection().ioConnection, // keyPrefix = database.redis.options.prefix
+  prefix: env.get('LARAVEL_CACHE_PREFIX'), // config('cache.prefix'); required, never guessed
+})
+
+const session = await laravel.session(request.header('cookie')) // null for guests
+session?.userId
+laravel.verifyCsrf({ method, headers, body }, session)         // on every unsafe request
+await laravel.cache.get('key')
+```
+
+For the database session driver pass `readRow` instead. Register
+`laneshift-adonis/request_middleware` as server middleware, and keep Adonis's session, Shield
+and auth middleware off these routes. Laravel exports the route map.
+
+## Go and Rust lanes
 
 Both need the app's `APP_KEY` and the same `SESSION_DRIVER` and redis `keyPrefix`/db.
 
@@ -58,6 +96,7 @@ user, ok := s.UserID()
 app.VerifyCSRF(r, s)              // true for GET/HEAD/OPTIONS
 s.CSRFToken()                     // for forms in pages the lane renders
 adonis.NewCache(rdb, prefix).Get(ctx, "key", &out)
+adonis.Request(mux)               // request id and traceparent
 ```
 
 ```rust
@@ -67,6 +106,7 @@ let user = session.user_id();
 app.verify_csrf(&method, &headers, csrf_field, Some(&session));
 session.csrf_token();                         // for forms in pages the lane renders
 Cache::new(conn, &prefix).get("key").await?;
+request_headers(&headers);                    // add to the response
 ```
 
 With the `database` driver, call `session_id`, select `data` from your `sessions` table
@@ -82,6 +122,8 @@ A logged-in session is not a CSRF check: call `verify_csrf` on every unsafe requ
 (cd adapters/adonis/go && go test ./...)
 (cd adapters/adonis/rust && cargo test)
 ./adapters/adonis/demo/e2e.sh        # through the real proxy, once per session driver
+./adapters/adonis/demo/e2e-laravel.sh  # AdonisJS as a lane; also needs PHP 8.2+ and composer
 ```
 
-After upgrading AdonisJS, run `node scripts/fixtures.mjs` in `demo/` and the tests again.
+After upgrading AdonisJS, run `node scripts/fixtures.mjs` in `demo/` and the tests again;
+after upgrading Laravel, `APP_KEY=base64:… php laravel-origin/vectors.php` (needs redis).

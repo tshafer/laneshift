@@ -46,9 +46,15 @@ def json(res) = res.code == "200" ? JSON.parse(res.body) : {}
 
 browser = Browser.new
 
+# Lane names come from the route map, not from this file.
+CONFIG = ENV.fetch("LANESHIFT_CONFIG")
+MAP = JSON.parse(File.read(CONFIG))
+ORIGIN = MAP.fetch("origin")
+LANES = [ ORIGIN, *(MAP["lanes"].keys - [ ORIGIN ]) ]
+
 health = json(browser.get("/__laneshift/health"))
-check "proxy sees every lane", health["ok"] != false && health.to_s.include?("rust") && health.to_s.include?("go"), health
-%w[rails rust go].each do |lane|
+check "proxy sees every lane", health["ok"] != false && (LANES - [ ORIGIN ]).all? { |l| health.to_s.include?(l) }, health
+LANES.each do |lane|
   res = browser.get("/#{lane}/whoami")
   check "#{lane}: guest is 401", res.code == "401", res.code
 end
@@ -64,7 +70,7 @@ assets = %w[/tokens.css /app.css /app.js].map { |a| browser.get(a).code }
 check "page assets load through the proxy", assets.all?("200"), assets
 meta = CGI.unescapeHTML(home.body[/name="csrf-token" content="([^"]+)"/, 1].to_s)
 
-%w[rails rust go].each do |lane|
+LANES.each do |lane|
   res = browser.get("/#{lane}/whoami")
   body = json(res)
   check "#{lane}: same signed-in user, served by #{lane}",
@@ -98,12 +104,31 @@ end
 visits = json(browser.get("/rails/whoami"))["visits"].to_i
 check "shared counter: 5 accepted posts, 5 visits", visits - before == 5, "#{before} -> #{visits}"
 
+# Move /api/* onto every runtime and back, the way a re-export does it: rewrite the file, no restart.
+original = File.read(CONFIG)
+start = json(browser.get("/api/whoami"))["lane"]
+begin
+  [ *LANES, start ].each do |lane|
+    moved = JSON.parse(original)
+    moved["routes"].find { |r| r["path"] == "/api/*" }["lane"] = lane
+    File.write("#{CONFIG}.tmp", JSON.generate(moved))
+    File.rename("#{CONFIG}.tmp", CONFIG)
+    res = nil
+    50.times { res = browser.get("/api/whoami"); break if res["x-laneshift-lane"] == lane; sleep 0.2 }
+    check "/api/* moved to #{lane}: same user", res["x-laneshift-lane"] == lane && json(res).dig("user", "email") == "ada@example.com", "#{res['x-laneshift-lane']} #{res.code}"
+    res = browser.post("/api/visit", headers: { "x-csrf-token" => meta, "origin" => BASE.to_s })
+    check "/api/* on #{lane}: same token still posts", res.code == "303" && res["x-laneshift-lane"] == lane, res.code
+  end
+ensure
+  File.write(CONFIG, original)
+end
+
 stolen = browser.cookies.dup
 res = browser.post("/session", form: { _method: "delete", authenticity_token: form_token(home.body, "/session") })
 check "rails: sign out", res.code == "303", res.code
 thief = Browser.new
 thief.cookies = stolen
-%w[rails rust go].each do |lane|
+LANES.each do |lane|
   res = thief.get("/#{lane}/whoami")
   check "#{lane}: cookies copied before sign-out no longer work", res.code == "401", res.code
 end

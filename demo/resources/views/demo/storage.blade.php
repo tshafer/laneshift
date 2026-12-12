@@ -1,7 +1,7 @@
 @extends('layout')
 @section('title','Storage: uploads, signed URLs, S3')
 @section('content')
-<x-pb.page eyebrow="Files" title="Storage" :lanes="['php','rust','go']" mod="pb-files" docs="/docs/features/storage-broadcasting" docs-label="Storage in Rust" next="/demo/rust-broadcast" next-label="Broadcasting"
+<x-pb.page eyebrow="Files" title="Storage" :lanes="['php','rust','go']" mod="pb-files" docs="/docs/features/storage-broadcasting" docs-label="Storage and broadcasting" next="/demo/broadcast" next-label="Broadcasting"
   :terms="['disk' => 'A place files are kept. <code>public</code> files can be opened by anyone; <code>private</code> ones need a signed link.', 'signed URL' => 'A link with an expiry and a signature, so only people you gave it to can open it, and only until it expires.', 'presign' => 'Building that signed link on your own server, without asking S3 to do it.']">
 <x-slot:promise>Pick a lane, upload through it, and the other two lanes list and serve the very same file. Make a signed link, then change it and watch it refused.</x-slot:promise>
 
@@ -41,7 +41,8 @@
 @push('scripts')<script>
 let links = [];
 const L = () => document.getElementById('lane').value;
-const card = f => `<div>${f.image ? `<img src="${esc(f.php_view)}" alt="" width="64" height="64" style="object-fit:cover;vertical-align:middle;border-radius:4px"> ` : ''}<code>${esc(f.path)}</code> <span class="mut">${f.bytes} B</span> <button class="alt del" data-p="${esc(f.path)}">delete</button></div>`;
+document.getElementById('lane').value = document.getElementById('sb-lane').textContent.trim(); // start on the lane that rendered this page
+const card = f => `<div>${f.image && f.signed_url ? `<img src="${esc(rel(f.signed_url))}" alt="" width="64" height="64" style="object-fit:cover;vertical-align:middle;border-radius:4px"> ` : ''}<code>${esc(f.path)}</code> <span class="mut">${f.bytes} B</span> <button class="alt del" data-p="${esc(f.path)}">delete</button></div>`;
 async function lists() {
   const ttl = document.getElementById('ttl').value;
   for (const l of ['php', 'rust', 'go']) {

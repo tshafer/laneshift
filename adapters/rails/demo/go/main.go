@@ -1,4 +1,4 @@
-// The demo's Go lane: /go/whoami and /go/visit.
+// The demo's Go lane: whoami and visit, under /go and the movable /api.
 package main
 
 import (
@@ -62,7 +62,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /__laneshift/health", rails.Health("go"))
-	mux.HandleFunc("GET /go/whoami", func(w http.ResponseWriter, r *http.Request) {
+	whoami := func(w http.ResponseWriter, r *http.Request) {
 		id, email, ok := user(w, r)
 		if !ok {
 			return
@@ -82,8 +82,8 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(out)
-	})
-	mux.HandleFunc("POST /go/visit", func(w http.ResponseWriter, r *http.Request) {
+	}
+	visit := func(w http.ResponseWriter, r *http.Request) {
 		s, err := app.Session(r)
 		if err != nil && !errors.Is(err, rails.ErrNoSession) {
 			log.Print(err)
@@ -109,7 +109,12 @@ func main() {
 			return
 		}
 		http.Redirect(w, r, "/?lane=go&wrote=1", http.StatusSeeOther)
-	})
+	}
+	// /go/* stays put; /api/* is the route the proxy can move between runtimes.
+	for _, prefix := range []string{"/go", "/api"} {
+		mux.HandleFunc("GET "+prefix+"/whoami", whoami)
+		mux.HandleFunc("POST "+prefix+"/visit", visit)
+	}
 
 	addr := env("LISTEN", "127.0.0.1:3919")
 	log.Fatal((&http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}).ListenAndServe())

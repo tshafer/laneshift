@@ -19,13 +19,13 @@ All through the proxy, `X-Laneshift-Lane: go`. Same shapes as Rust/PHP. Code: `d
 | rcache | `GET /lane/go/rcache/catalog` (tag `products`), `POST /lane/go/rcache/product` (needs `X-Laneshift-Demo: 1`) | new; proxy only caches it if a route entry `cache: {tags:[products]}` points at it (config, not Go) |
 | bench | `GET /lane/go/products`, `/lane/go/search`, `/lane/go/ping` | existing/new; bench results are `docs/bench/results.json` (harness output, not an endpoint) |
 | console | `GET /lane/go/info` (`uptime_seconds`, `down`, `flags`, request id); stats stay at proxy `/__laneshift/stats` | new |
-| signed | `GET /lane/go/signed/make`, `/signed/dl/{id}` | existing |
-| crypt | `POST /lane/go/crypt`, `/crypt/decrypt`, `/hash`, `/hash/check` | existing (paths differ from Rust's `/crypt/encrypt`, `/hash/make`) |
+| signed | `GET /lane/go/signed/link`, `POST /signed/verify`, `GET /signed/download/{id}`; docs widget: `GET /signed/make`, `/signed/dl/{id}` | ok |
+| crypt | `POST /lane/go/crypt/encrypt`, `/decrypt`, `/crypt/cookie` (+ `GET`), `/hash/make`, `/hash/check` | ok, same names as Rust/PHP |
 | validation | `POST /lane/go/validate` | existing |
 | contracts | `billing.invoice.*` via `registerContracts` | existing |
-| resources | `GET /lane/go/resources?kind=` | existing (Rust path is `/products/page`) |
-| storage | `/lane/go/storage/*`, `/tagged` | existing |
-| broadcast | `POST /lane/go/broadcast/event`, `/auth`, `GET /received` | existing |
+| resources | `GET /lane/go/products/page?kind=`; docs widget: `GET /lane/go/resources` | ok |
+| storage | `POST /lane/go/upload`, `GET /uploads`, `POST /uploads/delete`, `GET /signed/{path}`, `GET /s3/presign` | ok |
+| broadcast | `POST /lane/go/broadcast`, `/broadcast/auth`, `GET /broadcast/log`, `/broadcast/ws` | ok |
 | inertia | `/lane/go/inertia` | existing |
 | livewire | `GET /lane/go/search` (sibling list; same CSRF header works) + `GET /lane/go/info`. Livewire itself stays PHP-pinned | new |
 | ops | `GET /lane/go/flags` (alias of `/features`), `/maintenance`, `POST /maintenance/{down,up}` | flags alias new |
@@ -104,13 +104,13 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 | rcache | `GET /lane/php/tagged` (cache entry in `config/laneshift.php`), `POST /lane/php/tagged/forget` | ok (MISS then HIT verified) |
 | bench | `GET /lane/php/ping`, `GET /lane/php/products` | ok (existing) |
 | console | `GET /lane/php/info`, `GET /lane/php/trace`, `GET /lane/php/logs` | ok |
-| signed | `GET /lane/php/signed/link`, `POST /signed/verify`, `GET /signed/download/{id}`; Go names `GET /signed/make` | ok |
-| crypt | `POST /lane/php/crypt/encrypt`, `/decrypt`, `/cookie`, `/hash/make`, `/hash/check`; Go names `POST /crypt`, `POST /hash` | ok |
+| signed | `GET /lane/php/signed/link`, `POST /signed/verify`, `GET /signed/download/{id}` | ok |
+| crypt | `POST /lane/php/crypt/encrypt`, `/decrypt`, `/crypt/cookie` (+ `GET`), `/hash/make`, `/hash/check` | ok |
 | validation | `POST /lane/php/validate` | ok (existing) |
 | contracts | PHP is already a lane of the matrix (`/demo/contracts/matrix` runs php, rust, go) | ok |
-| resources | `GET /lane/php/resources` (Go), `GET /lane/php/products/page` (Rust); `kind=length\|simple\|cursor` | ok |
-| storage | `GET /lane/php/uploads` (= Go `storage/list`), `POST /upload` (= Go `storage/upload`), `POST /uploads/delete` (= Go `storage/delete`), `GET /files/{disk}/{path}` (signed), `GET /s3/presign` (= Go `storage/s3`), `GET /round3`. Disks `demo-public` / `demo-private` map to Laravel `public` / `local`. | ok |
-| broadcast | `POST /lane/php/broadcast` (Rust) / `/broadcast/event` (Go), `POST /broadcast/auth`, `GET /broadcast/log` (= Go `broadcast/received`) | ok, loopback only (see below) |
+| resources | `GET /lane/php/products/page` (the demo page), `GET /lane/php/resources`; `kind=length\|simple\|cursor` | ok |
+| storage | `POST /lane/php/upload`, `GET /uploads`, `POST /uploads/delete`, `GET /signed/{path}`, `GET /s3/presign` (`LaneStorageController`) | ok |
+| broadcast | page: `POST /lane/php/broadcast/signed`, `/signed/auth`, `GET /signed/log` (real signed sender to the rust or go receiver); parity loopback: `POST /broadcast`, `/broadcast/auth`, `GET /broadcast/log` | ok; no WebSocket |
 | inertia | `GET /lane/php/inertia`, `POST /lane/php/inertia/items` (same page as `/demo/inertia`) | ok |
 | livewire | pinned to PHP by design; `GET /lane/php/info` reports `livewire_pinned`; the page's lane calls use `/lane/php/search` | ok |
 | ops | `GET /lane/php/features` (= Rust `flags`), `POST /features`, `GET /maintenance`, `POST /maintenance/down`, `POST /maintenance/up` (real `artisan down/up`) | ok |
@@ -153,3 +153,24 @@ Still PHP, as pinned fragments the pages name on screen: `/demo/doctor/data` (`l
 ## Fallback lane (whole site, per visitor)
 
 With the `laneshift_lane` cookie on `rust` or `go`, that lane answers every unrouted GET: the marketing site, the docs, `/shared/*`, `/art/*`, `/build/*`, the exported demo shells and `/shop`, `/shop/{slug}`, `/cart` (rendered natively). Same content types and cache policy in all three lanes. PHP-only routes are listed with reasons in `demo/serve-matrix.md`. Checked by `tests/Feature/ServeAllParityTest.php` (`LANESHIFT_TEST_BASE=...`).
+
+# Security demo pages (ws21-pages-security)
+
+`/demo/signed`, `/demo/crypt`, `/demo/validation`, `/demo/resources`, `/demo/storage`, `/demo/broadcast` are one page each, exported
+shells served by php, rust or go; their live calls default to the lane that rendered them. The old `-rust` and `rust-` names redirect.
+Every data call is a `/lane/{php,rust,go}/...` endpoint with one shared shape, so none needs a PHP-only fragment. Test:
+`tests/Feature/SecurityLaneParityTest.php`.
+
+- Broadcasting: PHP sends (`/lane/php/broadcast/signed`) but cannot hold a WebSocket, so the receiver is rust or go; the page says so.
+- Go keeps two Go-only names for the docs widgets: `/lane/go/signed/make` (+ `/signed/dl/{id}`) and `/lane/go/resources` (`lanes/go/round3a_names.go`).
+
+
+## Framework pages: contracts, inertia, livewire (ws21)
+
+Served by Rust and Go when they are the fallback lane; `tests/Feature/FrameworkPagesParityTest.php` checks all three lanes.
+
+| page | from the lane | stays on PHP, and why |
+|---|---|---|
+| `/demo/contracts` | exported shell; `GET /demo/contracts/data?op=` (the JSON PHP produced at `demo:export-pages` time) | `POST /matrix` and `/break`: `laneshift:contracts:test` / `diff` are PHP tools |
+| `/demo/inertia` | `GET /demo/inertia` (lane's own Inertia handler), `POST /lane/<lane>/inertia/items` | `/demo/inertia/start`: creates the Laravel session; `/build/*` (pinned for every page) |
+| `/demo/livewire` | exported shell; search and CSRF calls go to the lane that built the page (Rust when PHP did) | `GET /demo/livewire/counter` + `/livewire/*`: PHP renders the component and signs its state for the request's origin |

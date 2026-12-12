@@ -316,7 +316,7 @@
             "title": "Signed URLs",
             "desc": "Same HMAC and expiry rules in every lane.",
             "see": "A temporary signed URL made in PHP and verified by Go or Rust, and back.",
-            "href": "/demo/signed-rust",
+            "href": "/demo/signed",
             "lanes": [
                 "php",
                 "rust",
@@ -331,7 +331,7 @@
             "title": "Crypt and Hash",
             "desc": "Encrypt in one lane, decrypt in another.",
             "see": "Crypt payloads and bcrypt hashes that every lane can open.",
-            "href": "/demo/crypt-rust",
+            "href": "/demo/crypt",
             "lanes": [
                 "php",
                 "rust",
@@ -346,7 +346,7 @@
             "title": "Validation",
             "desc": "Laravel's rules, messages and 422 JSON.",
             "see": "The same form checked by PHP and by the lane; identical 422 bodies.",
-            "href": "/demo/validation-rust",
+            "href": "/demo/validation",
             "lanes": [
                 "php",
                 "rust",
@@ -376,7 +376,7 @@
             "title": "Resources",
             "desc": "Length, simple and cursor pagination.",
             "see": "Paginated products from a lane, diffed against Eloquent.",
-            "href": "/demo/resources-rust",
+            "href": "/demo/resources",
             "lanes": [
                 "php",
                 "rust",
@@ -391,7 +391,7 @@
             "title": "Storage",
             "desc": "Uploads, signed links and S3 from a lane.",
             "see": "Upload an image through a lane; PHP lists and serves the same file.",
-            "href": "/demo/rust-storage",
+            "href": "/demo/storage",
             "lanes": [
                 "php",
                 "rust",
@@ -404,9 +404,9 @@
             "key": "broadcast",
             "group": "security",
             "title": "Broadcasting",
-            "desc": "Pusher and Reverb events sent from Rust.",
-            "see": "Rust signs and sends an event; your browser gets it over a WebSocket.",
-            "href": "/demo/rust-broadcast",
+            "desc": "Pusher and Reverb events sent from any lane.",
+            "see": "A lane signs and sends an event; your browser gets it over a WebSocket.",
+            "href": "/demo/broadcast",
             "lanes": [
                 "php",
                 "rust",

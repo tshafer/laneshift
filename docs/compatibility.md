@@ -7,6 +7,11 @@
 - Session cookie names and prefixes must match (`SESSION_COOKIE`, `SESSION_PATH`, `SESSION_DOMAIN`).
 - Lanes read sessions; let PHP write them (login, logout, flash data) to avoid format drift.
 
+### Sessions on a new Laravel 13 app
+The Laravel 13 app skeleton differs from what the lanes expect. Before a lane reads a session:
+- In `config/session.php`, set `'serialization' => 'php'` (the skeleton hard-codes `json`; the Rust crate cannot decode it). This signs out existing sessions.
+- Set `SESSION_COOKIE` in `.env`, in the environment of the lanes too. The skeleton names the cookie `<app>-session`, while the Go helper assumes `<app>_session`.
+
 ## Cache
 - Use the same `CACHE_PREFIX` and Redis connection/database number as Laravel.
 - Values are PHP-serialized. Caching a PHP object that a lane cannot decode is an error; cache scalars and arrays when sharing.

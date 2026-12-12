@@ -1,6 +1,6 @@
 # Quick start
 
-Requirements: PHP 8.2+, Laravel 11 or 12, Redis or the database session driver, and Rust and/or Go toolchains
+Requirements: PHP 8.2+, Laravel 11, 12 or 13 (for lanes that read sessions on 13, see [compatibility](compatibility.md#sessions-on-a-new-laravel-13-app)), Redis or the database session driver, and Rust and/or Go toolchains
 for the lanes you use.
 
 ## 1. Install

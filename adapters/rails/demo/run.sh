@@ -2,6 +2,7 @@
 # The whole demo with one command: Rails + Rust lane + Go lane behind laneshift-proxy.
 #   ./run.sh          serve on http://127.0.0.1:3920 until Ctrl-C
 #   ./run.sh smoke    start everything, run smoke.rb against the proxy, stop
+#   ./run.sh move X   while it is running, send /api/* to lane X (rails, rust or go)
 # SESSION_STORE=cache keeps sessions in Redis. REDIS_URL defaults to redis://127.0.0.1:6379/0.
 # Ports: PORT RAILS_PORT RUST_PORT GO_PORT.
 set -euo pipefail
@@ -27,6 +28,19 @@ export LANESHIFT_RUST_URL=http://127.0.0.1:$RUST_PORT LANESHIFT_GO_URL=http://12
 export LANESHIFT_CONFIG="$PWD/storage/laneshift/config.json" DEMO_DB="$PWD/storage/development.sqlite3"
 export REDIS_URL=${REDIS_URL:-redis://127.0.0.1:6379/0}
 export BUNDLE_PATH=vendor/bundle
+
+if [ "${1:-}" = move ]; then
+  # edit only that route, so the running demo's ports stay; the proxy notices and nothing restarts
+  exec ruby -rjson -e '
+    path, lane = ARGV
+    map = JSON.parse(File.read(path))
+    abort "unknown lane #{lane}; one of #{map["lanes"].keys.join(", ")}" unless map["lanes"].key?(lane)
+    map["routes"].find { |r| r["path"] == "/api/*" }["lane"] = lane
+    File.write("#{path}.tmp", JSON.pretty_generate(map), perm: 0o600)
+    File.rename("#{path}.tmp", path)
+    puts "/api/* -> #{lane}"
+  ' "$LANESHIFT_CONFIG" "${2:?usage: ./run.sh move <lane>}"
+fi
 
 for p in "$RAILS_PORT" "$RUST_PORT" "$GO_PORT" "$PORT"; do
   listening 127.0.0.1 "$p" && die "port $p is taken (is the demo already running? or set PORT/RAILS_PORT/RUST_PORT/GO_PORT)"
