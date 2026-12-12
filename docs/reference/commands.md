@@ -41,7 +41,7 @@ Arguments and options:
 | `laneshift:models` | | `--model=*` model class (repeatable) instead of scanning `models.paths`; `--stdout` print instead of writing |
 | `laneshift:shadow:report` | | `--file=` report file; `--json`; `--fail-on-diff` exit 1 on any diff |
 | `laneshift:doctor` | | none |
-| `laneshift:make:lane` | `kind` = `rust` or `go`; `name` = project name | `--route=` glob such as `/reports/*` (default `/<name>/*`); `--force` |
+| `laneshift:make:lane` | `kind` = `rust` or `go`; `name` = project name | `--route=` glob such as `/reports/*` (default `/<name>/*`); `--force`; `--dry-run` prints the files and config wiring without writing |
 | `laneshift:suggest` | | `--limit=` (default 15); `--json`; `--file=` shadow report |
 | `laneshift:compose` | | `--force`; `--stdout` |
 | `laneshift:flags` | `action` = `list` (default), `set` or `forget`; `name`; `value` = `on` (default), `off` or `0` to `100` | `--users=` comma-separated user ids; `--lanes=` comma-separated lanes |

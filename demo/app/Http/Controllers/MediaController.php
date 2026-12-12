@@ -8,16 +8,6 @@ use Illuminate\Support\Facades\Storage;
 /** PHP side of the storage demo: it reads and writes the same `public` disk the Rust lane uploads to. */
 class MediaController extends Controller
 {
-    public function storage()
-    {
-        return view('demo.rust-storage', ['files' => $this->files()]);
-    }
-
-    public function broadcast()
-    {
-        return view('demo.rust-broadcast');
-    }
-
     public function list()
     {
         return response()->json(['lane' => 'php', 'disk' => 'public', 'files' => $this->files()]);

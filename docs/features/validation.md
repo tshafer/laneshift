@@ -4,7 +4,7 @@ A lane can validate JSON input with Laravel's own rule strings and answer with L
 
 ## Try it
 
-<ClientOnly><ValidationPlayground/></ClientOnly>
+<ValidationPlayground/>
 
 Type some input and rules and see the messages and the 422 body.
 
@@ -107,5 +107,5 @@ Go only: `present`, `filled`, `declined`, `digits_between`. The Rust lane does n
 ## Go deeper
 
 - Contract §26 in [ARCHITECTURE.md](https://github.com/dply-io/laneshift/blob/main/ARCHITECTURE.md).
-- Demos: <a href="/demo/validation" target="_self">/demo/validation</a> sends the same data to Go and Laravel and compares; <a href="/demo/validation-rust" target="_self">/demo/validation-rust</a> does the same with Rust.
+- Demo: <a href="/demo/validation" target="_self">/demo/validation</a> sends the same data to PHP, Rust and Go and compares.
 - [Rust API](/reference/rust) and [Go API](/reference/go).

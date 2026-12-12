@@ -147,7 +147,7 @@ const trunc = (h: string) => h.slice(0, 16) + '…'
       <template v-else><button type="button" class="wg-btn" @click="liveLogin">log in as demo user</button><button type="button" class="wg-btn primary" data-lane="rust" @click="liveAuthCall('rust')">Broadcast::auth on rust</button><button type="button" class="wg-btn" data-lane="go" @click="liveAuthCall('go')">on go</button><span v-if="who" class="wg-hint">{{ who }}</span></template>
     </div>
     <div v-if="isLive && lr" class="wg-log" style="max-height:none" aria-label="real response"><div><LanePill :lane="lr.lane as any" /> {{ lr.req }} → <b :class="lr.status < 400 ? 'wg-ok' : 'wg-bad'">{{ lr.status }}</b> <span class="wg-dim">{{ lr.ms }}ms · X-Laneshift-Lane: {{ lr.lane }}</span></div><Hl block :text="lr.body" style="margin:4px 0 0;font-size:11px" /></div>
-    <p v-if="isLive" class="wg-hint">The panels below are the offline signing walkthrough with your own inputs (WebCrypto, same algorithm); the buttons above call the real lanes, which use the demo's configured keys.</p>
+    <p v-if="isLive" class="wg-hint">The buttons above call the real lanes, which sign with the demo's configured keys. Below is the same signature worked step by step for the inputs and example keys in the fields.</p>
 
     <template v-if="section === 's3'">
       <div class="wg-two">

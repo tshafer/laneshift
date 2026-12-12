@@ -1,6 +1,6 @@
 # Livewire stays on PHP
 
-<ClientOnly><LivewirePins/></ClientOnly>
+<LivewirePins/>
 
 A Livewire component is a PHP object. Its state lives on the server, travels to the browser as a signed snapshot, and every `wire:click` posts that snapshot back to `/livewire/update` to be hydrated, changed and rendered by PHP. Rust and Go cannot do that, so laneshift does not try: **Livewire traffic is pinned to PHP**, and the rest of the page can still be fast.
 

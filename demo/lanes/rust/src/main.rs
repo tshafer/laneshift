@@ -1,4 +1,5 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
+mod canary;
 mod contracts;
 mod contracts_impl;
 mod info;
@@ -10,6 +11,7 @@ mod pages;
 mod parity;
 mod r3;
 mod render;
+mod widgets;
 
 use axum::{
     extract::{ws::{Message, WebSocket, WebSocketUpgrade}, FromRef, Query, State},
@@ -116,6 +118,11 @@ async fn main() {
         .route("/lane/rust/cart", get(render::cart))
         .route("/lane/rust/checkout", get(render::checkout))
         .route("/lane/rust/order/{id}", get(render::order))
+        .route("/shop", get(render::shop)) // unprefixed: this lane is the visitor's fallback lane
+        .route("/shop/{slug}", get(render::show))
+        .route("/cart", get(render::cart))
+        .route("/checkout", get(render::checkout))
+        .route("/order/{id}", get(render::order))
         .route("/api/v2/products", get(api_products))
         .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer))
         .layer(middleware::from_fn(laneshift::axum_support::trace_layer));
@@ -162,6 +169,8 @@ async fn main() {
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())
         .route("/lane/rust/lab", get(lab::page))
+        .route("/lane/rust/canary/state", get(canary::state))
+        .route("/lane/rust/canary/{action}", post(canary::act))
         .route("/lane/rust/features", get(parity::features))
         .route("/lane/rust/maintenance/down", post(parity::down))
         .route("/lane/rust/maintenance/up", post(parity::up))
@@ -170,6 +179,7 @@ async fn main() {
         .route("/lane/rust/maintenance", get(lab::maintenance_status))
         .route("/lane/rust/logs", get(lab::logs))
         .merge(inertia_demo::routes())
+        .merge(widgets::routes())
         .layer(middleware::from_fn(laneshift::axum_support::trace_layer))
         .merge(hot)
         .merge(guarded)

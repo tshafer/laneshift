@@ -1,4 +1,5 @@
 # Left out of the Composer download (GitHub zipball / git archive). Still in the repo and in git clones.
+/adapters       export-ignore
 /art            export-ignore
 /demo           export-ignore
 /docs           export-ignore

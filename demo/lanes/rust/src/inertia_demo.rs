@@ -28,14 +28,15 @@ fn inertia() -> &'static Inertia {
             let css: String = e["css"].as_array().into_iter().flatten().filter_map(|c| c.as_str())
                 .map(|c| format!("<link rel=\"stylesheet\" href=\"/build/{c}\">\n")).collect();
             let js = e["file"].as_str().map(|f| format!("<script type=\"module\" src=\"/build/{f}\"></script>\n")).unwrap_or_default();
-            format!("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Inertia · laneshift demo</title>\n{css}{js}</head>\n<body>\n{}</body>\n</html>\n", p.tag())
+            format!("{css}{js}{}", p.tag()) // goes into the exported shell (page)
         });
         Inertia::new(InertiaConfig { public_dir: Some("public".into()), root_view, ..Default::default() })
     })
 }
 
 pub fn routes() -> Router<AppState> {
-    Router::new().route(BASE, get(page)).route(&format!("{BASE}/items"), post(store))
+    // /demo/inertia is the fallback-lane URL of the same page; its buttons call BASE
+    Router::new().route(BASE, get(page)).route("/demo/inertia", get(page)).route(&format!("{BASE}/items"), post(store))
 }
 
 fn origin(h: &HeaderMap) -> String {
@@ -46,6 +47,7 @@ fn origin(h: &HeaderMap) -> String {
 fn out(r: InertiaResponse) -> Response {
     let mut r = r.into_response();
     r.headers_mut().insert("x-served-by", HeaderValue::from_static("rust"));
+    r.headers_mut().insert("cache-control", HeaderValue::from_static("no-cache, private")); // what PHP sends
     r
 }
 
@@ -61,8 +63,8 @@ async fn auth_user(s: &AppState, session: &Session) -> J {
 }
 
 /// Lanes cannot create a session: send the visitor through PHP once (it sets the cookie and comes back).
-fn need_session(req: &InertiaRequest) -> Response {
-    let to = format!("/demo/inertia/start?to={}", req.url.replace('?', "%3F").replace('&', "%26"));
+fn need_session(req: &InertiaRequest, back: &str) -> Response {
+    let to = format!("/demo/inertia/start?to={}", back.replace('?', "%3F").replace('&', "%26"));
     out(inertia().finish(req, inertia().location(req, &to)))
 }
 
@@ -75,7 +77,7 @@ async fn page(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Respon
     let url = uri.path_and_query().map(|p| p.as_str()).unwrap_or(BASE);
     let req = InertiaRequest::new("GET", url, headers.clone()).with_origin(&origin(&headers));
     if !session.exists {
-        return need_session(&req);
+        return need_session(&req, &req.url);
     }
     let user = auth_user(&s, &session).await;
     let all = items(&s).await;
@@ -96,7 +98,14 @@ async fn page(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Respon
         .set("stats", Prop::defer(move || json!({"by_lane": by_lane}), "default"))
         .value("old", if old.as_object().is_some_and(|o| o.is_empty()) { json!({}) } else { old })
         .value("served_ms", (t.elapsed().as_secs_f64() * 100_000.0).round() / 100.0);
-    let res = inertia().finish(&req, inertia().render(&req, "Demo/Items", props));
+    let mut res = inertia().finish(&req, inertia().render(&req, "Demo/Items", props));
+    if res.headers.get("content-type").and_then(|v| v.to_str().ok()).is_some_and(|c| c.starts_with("text/html")) {
+        // a full page load, not an Inertia visit
+        let Some(shell) = crate::pages::shell(&s, &headers, "/demo/inertia/shell").await else {
+            return (StatusCode::SERVICE_UNAVAILABLE, "inertia page shell not exported: run php artisan demo:export-pages").into_response();
+        };
+        res.body = shell.replacen("<!--ls-inertia-->", &res.body, 1);
+    }
     if let Err(e) = st.commit(&s.ls, &session.id, &res).await {
         eprintln!("inertia commit: {e}");
     }
@@ -135,7 +144,7 @@ async fn store(State(s): State<AppState>, method: Method, uri: Uri, headers: Hea
     };
     let req = InertiaRequest::new(method.as_str(), uri.path(), headers.clone()).with_origin(&origin(&headers)).with_session(st.clone());
     if !session.exists {
-        return need_session(&req);
+        return need_session(&req, BASE); // a POST URL cannot be revisited
     }
     if !verify_csrf(&s.ls, &headers, None, &session) {
         return (StatusCode::from_u16(419).unwrap(), "CSRF token mismatch.").into_response();

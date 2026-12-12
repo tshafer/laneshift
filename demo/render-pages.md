@@ -14,7 +14,8 @@ compares them after normalization (below), so a drift fails the test.
 | `/shop/{slug}` | one product by `slug`; unknown slug = 404 | |
 | `/cart` | session `cart` (map product id -> qty), products `ORDER BY id` | |
 
-Everything else (`/demo/*`, `/login`, `/docs/`, ...) stays PHP-only and is not switchable; the footer has no pills there.
+The Rust and Go lanes also answer the unprefixed `/shop`, `/shop/{slug}` and `/cart` when they are the visitor's fallback lane
+(`P` is then empty, and Shop is the current header link). The footer pills exist only on these pages.
 POSTs (`/cart/add`, `/cart/clear`, `/checkout`, `/logout`) are **never** prefixed: forms post to the plain PHP routes and PHP
 `back()`-redirects to the Referer, which is the lane-prefixed page, so the visitor stays in the lane. PHP does not flash a
 status message when the Referer contains `/lane/` (lanes cannot consume a flash), the nav shows `Cart (n)` instead.
@@ -61,7 +62,7 @@ Whitespace between tags is not significant (the test collapses it); everything e
 <meta name="csrf-token" content="T">
 <meta name="color-scheme" content="dark light">
 <title>{title} · laneshift</title>
-<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('vitepress-theme-appearance');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/demo/demo.css">
 </head>
 <body>

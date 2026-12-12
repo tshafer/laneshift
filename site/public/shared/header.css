@@ -1,7 +1,8 @@
 @import url('select.css');
 /* laneshift shared header: one bar for site, docs and demo. Needs tokens.css (--background, --border, --signal...). */
 .lsh,.lsh *{box-sizing:border-box}
-.lsh{position:sticky;top:0;z-index:60;height:52px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--background) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font:500 11px/1 var(--font-mono,ui-monospace,monospace);color:var(--foreground)}
+:root{--lsh-h:52px}
+.lsh{position:sticky;top:0;z-index:60;height:var(--lsh-h);border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--background) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font:500 11px/1 var(--font-mono,ui-monospace,monospace);color:var(--foreground)}
 .lsh-in{display:flex;align-items:center;gap:8px;max-width:1280px;height:51px;margin:0 auto;padding-inline:16px}
 .lsh a,.lsh button{color:inherit;text-decoration:none;font:inherit}
 .lsh-brand{display:inline-flex;align-items:center;gap:9px;flex:none;height:32px;padding:0 8px;margin-left:-8px;border-radius:2px;font:700 14px var(--font-mono,monospace);letter-spacing:-.02em;text-transform:none;transition:color .15s,background .15s}
@@ -14,7 +15,19 @@
 .lsh-nav a:hover,.lsh-nav a[aria-current]{color:var(--foreground)}
 .lsh-nav a[aria-current]::after{content:'';position:absolute;left:11px;right:11px;bottom:-1px;height:2px;background:var(--signal);box-shadow:0 0 10px var(--signal)}
 .lsh-sp{flex:1}
+/* lane-switch.js adds its control once the proxy answers: hold its width so the tools beside it do not slide */
+.lsh-in>.lsw{width:192px;justify-content:flex-end}
+.lsh-in:not(:has(>.lsw))>.lsh-tools{margin-right:200px}
+@media(max-width:699px){.lsh-in>.lsw{width:46px}.lsh-in:not(:has(>.lsw))>.lsh-tools{margin-right:48px}}
+/* room for what demo-menu.js adds after load, so nothing moves: the Demo chevron, and the 37px breadcrumb on demo and shop pages */
+.lsh-nav a[data-s=demo],.lsh-nav a[data-s=features]{margin-right:15px}
+html.js body:not(.no-crumb) #lsh:has([data-s=demo][aria-current],[data-s=shop][aria-current])+main{margin-top:37px}
 .lsh-tools{display:flex;align-items:center;gap:6px}
+.lsh-acct,.lsh-acct form{display:contents}
+.lsh .logout{flex:none;white-space:nowrap}
+.lsh .who-am-i{display:none}
+@media(min-width:1100px){.lsh .who-am-i{display:inline}}
+.lsh-nav a[data-s=demo],.lsh-nav a[data-s=features]{gap:6px}
 .lsh-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;min-width:32px;padding:0 8px;color:var(--muted-foreground);background:none;border:1px solid transparent;border-radius:2px;cursor:pointer;transition:color .15s,border-color .15s}
 .lsh-btn:hover{color:var(--foreground);border-color:var(--edge)}
 .lsh-search{border-color:var(--border);background:var(--card)}
@@ -25,4 +38,8 @@
 .lsh-nav .lsh-gh-m{display:none}
 @media(max-width:699px){.lsh-search span,.lsh-search kbd{display:none}.lsh-in{gap:2px;padding-inline:12px}.lsh-nav a{padding:0 9px}.lsh-brand span{display:none}.lsh-gh{display:none}.lsh-nav .lsh-gh-m{display:flex}}
 @media(min-width:1100px){.lsh-in{padding-inline:24px}}
-@media(max-width:699px){.lsh-nav a[data-s=home],.lsh-nav a[data-s=features]{display:none}} /* phones: keep Docs, Demo and Shop in view */
+@media(max-width:699px){.lsh-nav a[data-s=home]{display:none}} /* phones: keep Features, Docs, Demo and Shop in view */
+/* narrow: the nav gets its own row, so it and every tool stay in view */
+/* ponytail: measured with the lane switch and demo@example.com; raise this if the header gains another tool */
+@media(max-width:1279px){:root{--lsh-h:88px}.lsh-in{flex-wrap:wrap;height:auto;row-gap:0}.lsh-nav{order:1;flex:0 0 100%;height:36px;justify-content:space-between;border-top:1px solid var(--border)}.lsh-nav a,.lsh-nav .lsh-top{padding:0 6px}.lsh-brand span{display:inline}}
+@media(max-width:359px){.lsh-nav a,.lsh-nav .lsh-top{padding:0 2px;letter-spacing:.02em}.lsh-nav .lsh-top,.lsh-nav a[data-s]{gap:3px}}

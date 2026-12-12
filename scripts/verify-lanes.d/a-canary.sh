@@ -4,7 +4,8 @@ canary_lane() {   # $1 = go|rust, $2 = route path
   local l=$1 path=$2
   check GET "/lane/$l/canary/failing" $l 200 '"failing"'
   check POST "/demo/canary-live/percent" php 200 '"percent"' "${JSON[@]}" -d "{\"percent\":100,\"lane\":\"$l\"}"
-  for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 1; curl -s -m 5 -o /dev/null -D "$T/head" "$BASE$path"; [ "$(hdr x-laneshift-lane)" = "$l" ] && break; done   # the proxy re-reads the Redis hash every ~2 s
+  # the proxy re-reads the Redis hash every ~2 s; one canary answer can be a lucky 20% pick, so wait for 5 in a row
+  local n=0; for _ in $(seq 20); do curl -s -m 5 -o /dev/null -D "$T/head" "$BASE$path"; if [ "$(hdr x-laneshift-lane)" = "$l" ]; then n=$((n+1)); [ $n -ge 5 ] && break; else n=0; sleep 1; fi; done
   check GET "$path" $l 200 '"ok"'
   check POST "/demo/canary-live/percent" php 200 '"percent"' "${JSON[@]}" -d "{\"percent\":20,\"lane\":\"$l\"}"
 }

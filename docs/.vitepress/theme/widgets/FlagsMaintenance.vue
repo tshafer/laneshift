@@ -5,9 +5,10 @@ import { evaluate, phpArr, type Flag } from './lib/flags.ts'
 import { lane as mlane, bypassCookie, type Decision, type Payload } from './lib/maintenance.ts'
 import { crc32 } from './lib/hash.ts'
 
-import { useLive } from './kit/live'
+import { useLive, useServer } from './kit/live'
 import { csrf, post } from './kit/lanes'
 
+// Online the dots come from Laneshift\Flags and the decision table from Laneshift\Maintenance on the PHP lane; lib/*.ts is the static copy.
 // ---- live: flags are written by the go lane into the shared Laravel cache and read back by the rust and go lanes;
 // the maintenance drill writes the real storage/framework/down file, probes every lane, and ALWAYS brings the stack back up.
 const lv = useLive()
@@ -48,9 +49,15 @@ const sel = ref<string | null>('1')
 const N = 200
 const ids = computed(() => Array.from({ length: N }, (_, i) => String(Math.max(0, from.value | 0) + i)))
 const flag = computed<Flag>(() => ({ ...f.value, users: usersTxt.value.split(',').map((s) => s.trim()).filter(Boolean) }))
-const res = computed(() => ids.value.map((id) => evaluate(name.value, flag.value, curLane.value, { id })))
+const offline = computed(() => lv.st.value.mode === 'simulated')
+const flagSrv = useServer<{ on: boolean[]; guest: boolean }>(() => '/lane/php/widgets/flags', () => ({ name: name.value, lane: curLane.value, ids: ids.value, flag: { ...flag.value, percentage: Number(flag.value.percentage) || 0 } }))
+const res = computed(() => (offline.value ? ids.value.map((id) => evaluate(name.value, flag.value, curLane.value, { id })) : ids.value.map((_, i) => ({ on: !!flagSrv.data.value?.on[i], reason: '' }))))
 const onCount = computed(() => res.value.filter((r) => r.on).length)
-const one = computed(() => evaluate(name.value, flag.value, curLane.value, { id: sel.value }))
+const one = computed(() => {
+  if (offline.value) return evaluate(name.value, flag.value, curLane.value, { id: sel.value })
+  const on = sel.value === null ? !!flagSrv.data.value?.guest : !!res.value[ids.value.indexOf(sel.value)]?.on
+  return { on, reason: `Laneshift\\Flags::enabled() on the PHP lane, lane ${curLane.value}` }
+})
 const toggleLane = (l: string) => { const a = f.value.lanes; f.value.lanes = a.includes(l) ? a.filter((x) => x !== l) : [...a, l] }
 const fp = [
   { id: 'half', label: '50% rollout' }, { id: 'canary', label: '5% + allowlist' }, { id: 'rust', label: 'rust lane only' }, { id: 'off', label: 'kill switch' }, { id: 'full', label: '100%' },
@@ -86,7 +93,13 @@ async function run() {
   const d = await mlane((reqPath.value.trim() || '/').split('?')[0], payload.value, c)
   if (my === tok) { dec.value = d; cookieShown.value = c ? c.slice(0, 40) + '…' : '' }
 }
-watch([payload, reqPath, cookieMode], run, { immediate: true, deep: true })
+watch([payload, reqPath, cookieMode], () => offline.value && run(), { immediate: true, deep: true })
+watch(offline, (v) => v && run())
+const maintSrv = useServer<Decision & { cookie: string }>(() => '/lane/php/widgets/maintenance', () => ({
+  path: (reqPath.value.trim() || '/'), cookie: cookieMode.value, unreadable: payload.value === 'unreadable',
+  payload: payload.value === 'unreadable' ? {} : payload.value,
+}))
+watch(maintSrv.data, (d) => { if (d) { dec.value = d; cookieShown.value = d.cookie } })
 const mp = [
   { id: 'plain', label: 'php artisan down' }, { id: 'retry', label: '--retry=60 --refresh=15' }, { id: 'redir', label: '--redirect=/maintenance' }, { id: 'secret', label: 'bypass secret' }, { id: 'bad', label: 'corrupt down file' },
 ]
@@ -116,7 +129,7 @@ const ann = computed(() => tab.value === 'flags' ? `${onCount.value} of ${N} use
 </script>
 
 <template>
-  <WidgetFrame title="storage/framework/down · laneshift:feature:*" :announce="ann" note="the dots and decision table below run the same algorithm in your browser" :live="lv.st.value" @reset="reset">
+  <WidgetFrame title="storage/framework/down · laneshift:feature:*" :announce="ann" :live="lv.st.value" @reset="reset">
     <div class="wg-presets" role="tablist" aria-label="Section">
       <button v-for="t in [['flags', 'feature flags'], ['maint', 'maintenance mode']]" :key="t[0]" type="button" role="tab" class="wg-btn" :aria-selected="tab === t[0]" :aria-pressed="tab === t[0]" @click="tab = t[0] as any">{{ t[1] }}</button>
     </div>
@@ -146,6 +159,7 @@ const ann = computed(() => tab.value === 'flags' ? `${onCount.value} of ${N} use
         </div>
         <p class="wg-hint"><b :style="{ color: 'var(--c)' }">{{ onCount }}</b> of {{ N }} users on ({{ ((onCount / N) * 100).toFixed(1) }}%): crc32 spreads ids evenly but not perfectly, so it hovers near {{ f.percentage }}%. Ringed dots are allowlisted.</p>
       </div>
+      <p v-if="flagSrv.error.value" class="wg-bad wg-hint">{{ flagSrv.error.value }}</p>
       <div class="wg-two">
         <dl class="wg-kv">
           <dt>user</dt><dd>#{{ sel ?? 'guest' }}</dd>
@@ -190,6 +204,7 @@ const ann = computed(() => tab.value === 'flags' ? `${onCount.value} of ${N} use
         <PacketLine :lane="dec && dec.pass ? 'rust' : 'php'" on :fire="1" :label="dec ? (dec.pass ? 'pass' : String(dec.status)) : ''" />
         <LaneBox :lane="dec && dec.pass ? 'rust' : 'none'" :title="dec && dec.pass ? 'lane serves it' : 'maintenance answers'" :sub="dec?.why" :on="true" />
       </div>
+      <p v-if="maintSrv.error.value" class="wg-bad wg-hint">{{ maintSrv.error.value }}</p>
       <dl v-if="dec" class="wg-kv" aria-label="Response">
         <dt>decision</dt><dd :class="dec.pass ? 'wg-ok' : 'wg-warn'">{{ dec.pass ? 'pass through' : dec.status + (dec.status === 302 ? ' redirect' : dec.status === 503 ? ' Service Unavailable' : '') }}</dd>
         <template v-if="!dec.pass"><template v-for="(v, k) in dec.headers" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></template>

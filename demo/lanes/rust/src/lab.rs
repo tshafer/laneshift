@@ -3,7 +3,7 @@
 use crate::{fail, reply, AppState};
 use axum::{
     extract::{Extension, Query, State},
-    http::{HeaderMap, HeaderName, HeaderValue},
+    http::{HeaderMap, HeaderName, HeaderValue, StatusCode},
     response::{Html, IntoResponse, Response},
     Json,
 };
@@ -16,8 +16,12 @@ const RATE_LIMITER: &str = "rust-demo";
 const RATE_MAX: i64 = 5;
 const RATE_DECAY_S: u64 = 30;
 
-pub async fn page() -> Response {
-    let mut r = Html(include_str!("lab.html")).into_response();
+/// The exported demo.lab-rust view (shared header and UI kit), filled for this visitor.
+pub async fn page(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(html) = crate::pages::shell(&s, &headers, "/demo/lab-rust").await else {
+        return (StatusCode::SERVICE_UNAVAILABLE, "page not exported: run php artisan demo:export-pages").into_response();
+    };
+    let mut r = Html(html).into_response();
     r.headers_mut().insert("x-served-by", HeaderValue::from_static("rust"));
     r
 }
@@ -201,10 +205,12 @@ pub async fn flags(State(s): State<AppState>) -> Response {
         Ok(f) => f,
         Err(e) => return fail(e),
     };
-    let (all, banner) = (f.all().await, f.active("lane-banner").await);
+    // The record is `{enabled, ..}` or a bare bool; a whole record is always "truthy", so read the field.
+    let on = |v: &serde_json::Value| laneshift::flags::truthy(v.get("enabled").unwrap_or(v));
+    let (all, banner) = (f.all().await, f.value("lane-banner").await.map(|v| v.as_ref().is_some_and(on)));
     match (all, banner) {
         (Ok(rows), Ok(banner)) => reply(200, json!({"lane": "rust", "banner": banner, "redis_hash": format!("{}laneshift:feature:*", s.ls.config().cache_key("")),
-            "flags": rows.iter().map(|(n, v)| json!({"name": n, "value": v, "active": laneshift::flags::truthy(v)})).collect::<Vec<_>>()})),
+            "flags": rows.iter().map(|(n, v)| json!({"name": n, "value": v, "active": on(v)})).collect::<Vec<_>>()})),
         (Err(e), _) | (_, Err(e)) => fail(e),
     }
 }

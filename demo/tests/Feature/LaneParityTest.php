@@ -59,7 +59,7 @@ class LaneParityTest extends TestCase
                 $r = $this->fetch($jar, "/lane/$l$page");
                 $this->assertSame(200, $r->status(), "$l $page");
                 $this->assertSame($l, $r->header('X-Served-By'), "$l $page served by");
-                $this->assertMatchesRegularExpression('/^render;dur=\d+(\.\d+)?$/', $r->header('Server-Timing'), "$l $page Server-Timing");
+                $this->assertMatchesRegularExpression('/^render;dur=\d+(\.\d+)?(, |$)/', $r->header('Server-Timing'), "$l $page Server-Timing");
                 $this->assertStringContainsString('no-store', $r->header('Cache-Control'), "$l $page cache");
                 $out[$l] = self::normalize($r->body());
             }
@@ -76,5 +76,52 @@ class LaneParityTest extends TestCase
         $check('/cart');
         $check('/checkout');
         $check('/shop');
+    }
+
+    /** The canary pages' state endpoints: same answer from every lane, and a write in one is read by the others. */
+    public function test_canary_state_is_the_same_in_every_lane(): void
+    {
+        $path = '/demo/canary-live/hit';
+        $lanes = ['php', 'rust', 'go'];
+        $state = function (string $l) use ($path) {
+            $r = Http::get($this->base."/lane/$l/canary/state", ['path' => $path]);
+            $this->assertSame(200, $r->status(), "$l state");
+            $this->assertSame($l, $r->json('lane'));
+
+            return \Illuminate\Support\Arr::except($r->json(), ['lane']);
+        };
+        $act = fn (string $l, string $action, array $body = []) => Http::withHeaders(['X-Laneshift-Demo' => '1'])->post($this->base."/lane/$l/canary/$action", ['path' => $path] + $body);
+        $before = $state('php')['effective'];
+
+        foreach ($lanes as $writer) {
+            foreach ([['set', ['percent' => 37], 37], ['promote', [], 100], ['rollback', [], 0]] as [$action, $body, $want]) {
+                $r = $act($writer, $action, $body);
+                $this->assertSame(200, $r->status(), "$writer $action");
+                $this->assertSame($want, $r->json('effective'), "$writer $action");
+                [$php, $rust, $go] = array_map($state, $lanes);
+                $this->assertEquals($php, $rust, "rust differs after $writer $action");
+                $this->assertEquals($php, $go, "go differs after $writer $action");
+                $this->assertSame($action === 'rollback' ? 'manual' : null, $php['live']['reason']);
+            }
+            $this->assertSame(422, $act($writer, 'set', ['percent' => 101])->status(), "$writer range");
+            $this->assertSame(400, Http::post($this->base."/lane/$writer/canary/set", ['path' => $path, 'percent' => 5])->status(), "$writer needs the header");
+            $this->assertSame(404, Http::get($this->base."/lane/$writer/canary/state", ['path' => '/nope'])->status());
+        }
+        $act('php', 'set', ['percent' => $before]);
+    }
+
+    /** A flag set off must read off from every lane (the ops page renders its table from the lane it is on). */
+    public function test_a_disabled_flag_reads_off_in_every_lane(): void
+    {
+        $set = fn (bool $on) => Http::withHeaders(['X-Laneshift-Demo' => '1'])->post($this->base.'/lane/php/features', ['name' => 'dark-banner', 'enabled' => $on, 'percentage' => 100])->throw();
+        foreach ([false, true] as $on) {
+            $set($on);
+            foreach (['php', 'rust', 'go'] as $l) {
+                $flag = collect(Http::get($this->base."/lane/$l/features")->json('flags'))->firstWhere('name', 'dark-banner');
+                $this->assertSame($on, $flag['enabled'], "$l enabled");
+            }
+            $row = collect(Http::get($this->base.'/lane/rust/flags')->json('flags'))->firstWhere('name', 'dark-banner');
+            $this->assertSame($on, $row['active'], 'rust /flags active');
+        }
     }
 }

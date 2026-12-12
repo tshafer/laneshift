@@ -5,12 +5,14 @@ namespace Laneshift\Commands;
 use Illuminate\Console\Command;
 use Laneshift\Models\Generator;
 use Laneshift\RouteMap;
+use Symfony\Component\Console\Output\OutputInterface;
 
 class MakeLaneCommand extends Command
 {
     protected $signature = 'laneshift:make:lane {kind : rust|go} {name : project name, created at lanes/<name>}
         {--route= : Route glob the lane serves, e.g. /reports/* (default /<name>/*)}
-        {--force : Overwrite existing files}';
+        {--force : Overwrite existing files}
+        {--dry-run : Print the files and the config wiring without writing anything}';
 
     protected $description = 'Scaffold a Rust or Go lane project wired to config, health route, maintenance mode, flags and models';
 
@@ -67,14 +69,25 @@ class MakeLaneCommand extends Command
         }
         $dir = base_path("lanes/$name");
         foreach ($out as $to => $src) {
+            $src = rtrim(preg_replace("/\n{3,}/", "\n\n", $src))."\n";
+            if ($this->option('dry-run')) {
+                $this->output->writeln("# --- lanes/$name/$to\n$src", OutputInterface::OUTPUT_RAW);
+
+                continue;
+            }
             if (file_exists("$dir/$to") && ! $this->option('force')) {
                 $this->line("skip  lanes/$name/$to (exists)");
 
                 continue;
             }
             @mkdir(dirname("$dir/$to"), 0775, true);
-            file_put_contents("$dir/$to", rtrim(preg_replace("/\n{3,}/", "\n\n", $src))."\n");
+            file_put_contents("$dir/$to", $src);
             $this->info("wrote lanes/$name/$to");
+        }
+        if ($this->option('dry-run')) {
+            $this->line("dry run: nothing written; config/laneshift.php would get routes[] = ['path' => '$route', 'lane' => '$kind'] and dev.lanes.$kind.cwd = lanes/$name");
+
+            return self::SUCCESS;
         }
         $this->wireConfig($kind, $name, $route);
         $this->line('Models: '.($classes ? count($classes).' model(s) written' : 'none found; run `php artisan laneshift:models` later (it writes config laneshift.models.'.$kind.')'));

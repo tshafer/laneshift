@@ -4,7 +4,7 @@ A lane can answer in the JSON that a Laravel `JsonResource` and the three pagina
 
 ## Try it
 
-<ClientOnly><ResourcesPagination/></ClientOnly>
+<ResourcesPagination/>
 
 Page through the products and compare the three paginators.
 
@@ -96,5 +96,5 @@ Each entry of `meta.links` has `url`, `label`, `page` and `active`; the `...` se
 ## Go deeper
 
 - Contract §27 in [ARCHITECTURE.md](https://github.com/dply-io/laneshift/blob/main/ARCHITECTURE.md).
-- Demos: <a href="/demo/resources" target="_self">/demo/resources</a> (Go) and <a href="/demo/resources-rust" target="_self">/demo/resources-rust</a> (Rust) page through the products API and check the bodies match Laravel.
+- Demo: <a href="/demo/resources" target="_self">/demo/resources</a> pages through the products API in PHP, Rust and Go and checks the three bodies match.
 - [Rust API](/reference/rust) and [Go API](/reference/go).

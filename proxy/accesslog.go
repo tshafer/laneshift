@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -86,8 +87,19 @@ type recorder struct {
 	hijack bool
 }
 
+// serverTiming mirrors the final X-Laneshift-* answer into Server-Timing, the one response header a page's own
+// script can read (performance.getEntriesByType('navigation')[0].serverTiming). Lane timings are kept.
+func serverTiming(h http.Header) {
+	for _, m := range [][2]string{{"lane", "X-Laneshift-Lane"}, {"pin", "X-Laneshift-Pinned"}, {"failover", "X-Laneshift-Failover"}} {
+		if v := h.Get(m[1]); v != "" {
+			h.Add("Server-Timing", m[0]+`;desc="`+strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v)+`"`)
+		}
+	}
+}
+
 func (r *recorder) WriteHeader(code int) {
-	if r.status == 0 {
+	if r.status == 0 && code >= 200 {
+		serverTiming(r.Header())
 		r.status = code
 	}
 	r.ResponseWriter.WriteHeader(code)
@@ -95,7 +107,7 @@ func (r *recorder) WriteHeader(code int) {
 
 func (r *recorder) Write(p []byte) (int, error) {
 	if r.status == 0 {
-		r.status = http.StatusOK
+		r.WriteHeader(http.StatusOK)
 	}
 	n, err := r.ResponseWriter.Write(p)
 	r.bytes += int64(n)

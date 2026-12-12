@@ -22,14 +22,20 @@ class ExportConfigCommand extends Command
             return self::FAILURE;
         }
         $path = $this->option('path') ?: self::defaultPath();
+        self::write($map, $path);
+        $this->info("Wrote $path");
+
+        return self::SUCCESS;
+    }
+
+    /** The one writer of config.json (export-config and dev), so doctor agrees with both. */
+    public static function write(RouteMap $map, string $path): void
+    {
         @mkdir(dirname($path), 0775, true);
         // disks/broadcast carry secrets: owner-only file, created restrictive before anything is written.
         touch($path);
         chmod($path, 0600);
         file_put_contents($path, ExportExtras::json($map));
-        $this->info("Wrote $path");
-
-        return self::SUCCESS;
     }
 
     public static function defaultPath(): string

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Feature 5. Snippets use the real names from crates/laneshift/src and go/ (session.rs, cache.rs, queue.rs, ratelimit.rs, sanctum.rs ...).
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useLive } from './kit/live'
+import { lh } from './kit/csrf'
 import { copy } from './kit/util'
 
 const TASKS: Record<string, { label: string; hint: string; php: string; rust: string; go: string }> = {
@@ -40,12 +42,49 @@ const tabs = computed(() => (['php', 'rust', 'go'] as const).map((l) => ({ id: l
 const all = computed(() => `// ${cur.value.label}\n\n// php\n${cur.value.php}\n\n// rust\n${cur.value.rust}\n\n// go\n${cur.value.go}\n`)
 const copied = ref('')
 async function copyAll() { copied.value = (await copy(all.value)) ? 'copied' : 'press ⌘C'; setTimeout(() => (copied.value = ''), 1600) }
-const reset = () => { task.value = 'session'; view.value = 'side'; tab.value = 'rust' }
+// Live: the same task on all three lanes of the running stack (the demo's /lane/{php,rust,go}/... endpoints, one shared Redis and session).
+type Lane = 'php' | 'rust' | 'go'
+type Out = { lane: Lane; status: number; ms: number; text: string }
+const { st, call } = useLive()
+const out = ref<Out[]>([]), busy = ref(false)
+const LIVE: Record<string, (l: Lane) => Parameters<typeof call>> = {
+  session: (l) => [`/lane/${l}/session`],
+  csrf: (l) => [`/lane/${l}/csrf`, { method: 'POST' }],
+  cache: (l) => [`/lane/${l}/cache/remember`],
+  lock: (l) => [`/lane/${l}/lock`, { json: { hold_ms: 100 } }],
+  queue: (l) => [`/lane/${l}/queue`, { json: { target: l, note: 'docs widget' } }],
+  rate: (l) => [{ php: '/lane/php/widgets/limited', rust: '/lane/rust/limited', go: '/lane/go/rate-limit' }[l]],
+  sanctum: (l) => [`/lane/${l}/${l === 'go' ? 'me' : 'protected'}`],
+}
+async function run() {
+  const id = task.value
+  busy.value = true; out.value = []
+  let bearer: Record<string, string> = {}
+  if (id === 'sanctum') {
+    const m = await call('/lane/php/widgets/sanctum/mint', { json: { abilities: ['read'] }, headers: await lh('php') })
+    if (m?.json?.token) bearer = { Authorization: 'Bearer ' + m.json.token }
+  }
+  const csrfAll = id === 'csrf' || id === 'lock' || id === 'queue' ? await lh('php') : {} // one shared session: the same token is valid in every lane
+  for (const lane of ['php', 'rust', 'go'] as const) {
+    const [path, init = {}] = LIVE[id](lane)
+    const h = await call(path, { ...init, headers: { ...csrfAll, ...bearer } })
+    if (!h || task.value !== id) break
+    out.value = [...out.value, { lane, status: h.status, ms: h.ms, text: h.text.trim().slice(0, 400) }]
+  }
+  busy.value = false
+}
+// read-only or idempotent tasks show real output as soon as they are picked; queue, lock, rate and sanctum write, so they wait for a click
+const AUTO = ['session', 'csrf', 'cache']
+const auto = () => AUTO.includes(task.value) && run()
+watch(task, () => { out.value = []; auto() })
+onMounted(auto)
+const reset = () => {
+  out.value = [];  task.value = 'session'; view.value = 'side'; tab.value = 'rust' }
 function key(e: KeyboardEvent) { const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0; if (d) { task.value = ids[(ids.indexOf(task.value) + d + ids.length) % ids.length]; e.preventDefault() } }
 </script>
 
 <template>
-  <WidgetFrame title="lanes/*/handler" :announce="`${cur.label}: ${cur.hint}`" @reset="reset">
+  <WidgetFrame title="lanes/*/handler" :live="st" :announce="`${cur.label}: ${cur.hint}`" @reset="reset">
     <div class="wg-presets" role="group" aria-label="Task" @keydown="key">
       <span class="wg-label">task</span>
       <button v-for="(t, id) in TASKS" :key="id" type="button" class="wg-btn sm" :aria-pressed="task === id" :title="t.hint" @click="task = id as string">{{ t.label }}</button>
@@ -62,12 +101,18 @@ function key(e: KeyboardEvent) { const d = e.key === 'ArrowDown' || e.key === 'A
       </div>
     </div>
     <CodeOut v-else v-model="tab" :tabs="tabs" />
-    <div class="wg-row"><button type="button" class="wg-btn" @click="copyAll">{{ copied || 'copy all three' }}</button></div>
+    <div class="wg-row">
+      <button type="button" class="wg-btn primary" :disabled="busy" @click="run">{{ busy ? 'running…' : 'run on all three lanes' }}</button>
+      <button type="button" class="wg-btn" @click="copyAll">{{ copied || 'copy all three' }}</button>
+      <span class="wg-hint">the demo's endpoint for this task in each lane, not the snippet verbatim</span>
+    </div>
+    <ul v-if="out.length" class="wg-log" style="list-style:none;margin:0;padding:6px 10px">
+      <li v-for="o in out" :key="o.lane" style="overflow-wrap:anywhere"><LanePill :lane="o.lane" /> <b :class="o.status < 400 ? 'wg-ok' : 'wg-bad'">{{ o.status }}</b> <span class="wg-dim">{{ o.ms }}ms</span> <code>{{ o.text }}</code></li>
+    </ul>
   </WidgetFrame>
 </template>
 
 <style>
 /* .vp-doc resets pre padding inside .wg; restore it for code panels */
 .vp-doc .wg .wg-code pre { padding: 10px 12px; }
-.vp-doc .wg p.wg-hint { margin: 4px 0 0; line-height: 1.5; }
 </style>

@@ -25,7 +25,8 @@ return [
         ['path' => '/lane/rust/ping', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]],
         ['path' => '/lane/rust/tagged', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60]],
         ['path' => '/lane/rust/rcache/catalog', 'lane' => 'rust', 'methods' => ['GET'], 'cache' => ['ttl' => 60, 'tags' => ['products']]],
-        ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'HEAD', 'POST', 'DELETE']], // DELETE: the lab's "clear limiter"
+        ['path' => '/lane/rust/limited', 'lane' => 'rust', 'methods' => ['DELETE']], // the Rust lab's Reset button
+        ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'HEAD', 'POST']],
         ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Canary (feature 21): 30% of /lane/go/ping goes to PHP instead, per request; the proxy rolls it back on errors.
         ['path' => '/lane/go/ping', 'lane' => 'go', 'canary' => ['percent' => 30, 'lane' => 'php', 'sticky' => 'none',
@@ -42,7 +43,7 @@ return [
         // Shadowed: Go answers, the proxy replays to PHP and diffs (the Shadow page's second primary lane).
         ['path' => '/api/v3/*', 'lane' => 'go', 'shadow' => true],
         // Pinned to PHP (feature 29): what no lane can render. One list, shared with demo/serve-matrix.md.
-        ...array_map(fn ($p) => array_filter(['path' => $p[0], 'lane' => 'php', 'methods' => match ($p[1]) {
+        ...array_map(fn ($p) => array_filter(['path' => $p[0], 'lane' => 'php', 'pinned' => $p[2], 'methods' => match ($p[1]) {
             'any' => null, 'POST, PUT, PATCH, DELETE' => ['POST', 'PUT', 'PATCH', 'DELETE'], default => [$p[1]],
         }]), \App\Support\ServeMatrix::PINNED),
     ],
@@ -50,6 +51,8 @@ return [
     // Feature 29: the lane that serves every request no route above matches. The footer switch flips it live (Redis override).
     'fallback_lane' => env('LANESHIFT_FALLBACK_LANE', 'php'),
     'fallback_failover' => 'php', // GET/HEAD that the fallback lane fails are retried once on PHP
+    // Each visitor picks their own lane (the header switch sets this cookie); nobody else is affected.
+    'fallback_cookie' => 'laneshift_lane',
 
     // Contracts (§31B): PHP serves the #[Handles] classes of app/Contracts like any other lane; contracts/ is committed.
     'contracts' => [
@@ -76,10 +79,6 @@ return [
         'sample' => 1.0, // demo: shadow every GET
         'report' => storage_path('laneshift/shadow.jsonl'),
     ],
-
-    // Feature 30: Blade pages that embed <livewire:...> (the router cannot see inside them) are pinned to PHP by hand;
-    // Livewire's own routes and full-page components are pinned automatically by laneshift:export-config.
-    'pins' => ['/demo/livewire'],
 
     // Live console (feature 23): a demo token, since behind a TLS terminator (Paddock) every visitor carries forwarding headers and loopback alone is refused.
     'console' => ['token' => env('DEMO_CONSOLE_TOKEN', 'demo')],

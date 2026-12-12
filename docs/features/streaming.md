@@ -1,6 +1,6 @@
 # SSE and WebSocket passthrough
 
-<ClientOnly><StreamProxy/></ClientOnly>
+<StreamProxy/>
 
 The proxy streams. Lanes need no change, and neither does the route map: a route that answers with a stream just works.
 

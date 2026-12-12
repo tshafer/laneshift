@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // Feature 32. The inertia-laravel 3.8 rules (Middleware::handle + PropsResolver + Response::toResponse) in kit/inertiaEngine.ts,
-// checked against tests/Fixtures/inertia/*.json. Rust and Go lanes implement the same rules (laneshift::inertia / laneshift.NewInertia).
-import { computed, ref } from 'vue'
+// checked against tests/Fixtures/inertia/*.json, is the static-hosting fallback. Online every panel is what the real engines answered:
+// PHP (inertia-laravel) is the reference, the Rust and Go lanes (laneshift::inertia / laneshift.NewInertia) are compared with it.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useLive } from './kit/live'
 import { handle, type Cfg, type Req } from './kit/inertiaEngine'
 
 const VERSION = 'b2c1d4e5f60718293a4b5c6d7e8f9012' // what the server's asset hash is (xxh128 of public/build/manifest.json, 32 hex)
@@ -54,15 +56,56 @@ const cfg = computed<Cfg>(() => ({
   component: 'Users/Index', version: VERSION, shared: SHARED, props: PROPS, encrypt_history: encrypt.value, page_mode: attrMode.value ? 'attribute' : 'script',
   respond: { render: undefined, redirect: handlerKind.value === 'redirect' ? '/users' : handlerKind.value === 'fragment' ? '/users#top' : undefined, location: handlerKind.value === 'location' ? 'https://example.com/away' : undefined, empty: handlerKind.value === 'empty' || undefined } as any,
 }))
-const res = computed(() => handle(cfg.value, request.value))
+const local = computed(() => handle(cfg.value, request.value))
+
+// Live: each lane's /lane/{lane}/widgets/inertia runs these inputs through its real Inertia engine (same fixed page) and returns what it would send.
+const { st, call } = useLive()
+type Real = { lane: string; status: number; headers: Record<string, string>; body: string; session?: unknown; diff: string[] }
+const real = shallowRef<Real[]>([]), busy = ref(false)
+const offline = computed(() => st.value.mode === 'simulated')
+const canon = (v: any): string => Array.isArray(v) ? `[${v.map(canon)}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${k}:${canon(v[k])}`)}}` : JSON.stringify(v)
+const pageOf = (body: string) => { try { const m = body.match(/type="application\/json">(.*?)<\/script>/s); return JSON.parse(m ? m[1] : body) } catch { return undefined } }
+let seq = 0, timer: ReturnType<typeof setTimeout> | undefined
+async function run() {
+  const mine = ++seq, out: Real[] = []
+  busy.value = true
+  const payload = { method: method.value, uri: uri.value, headers: request.value.headers, session: request.value.session, respond: cfg.value.respond, encrypt_history: encrypt.value, attribute: attrMode.value }
+  for (const lane of ['php', 'rust', 'go']) {
+    const h = await call(`/lane/${lane}/widgets/inertia`, { json: payload })
+    if (!h || mine !== seq) break
+    if (!h.json?.status) { out.push({ lane, status: h.status, headers: {}, body: h.text.slice(0, 300), diff: ['no answer'] }); continue }
+    const r = h.json, want = out.find((x) => x.lane === 'php' && !x.diff.length)
+    const diff = !want ? [] : [
+      r.status !== want.status ? 'status' : '',
+      r.status === 200 && want.headers['content-type'] !== r.headers['content-type'] ? 'content-type' : '', // lanes send no body, so no content-type, on 409s and redirects
+      ...['x-inertia', 'x-inertia-location', 'x-inertia-redirect', 'x-inertia-version', 'location'].filter((k) => want.headers[k] !== r.headers[k]),
+      pageOf(want.body) && canon(pageOf(r.body)) !== canon(pageOf(want.body)) ? 'page' : '',
+    ].filter(Boolean)
+    out.push({ lane, status: r.status, headers: r.headers, body: r.body, session: r.session, diff })
+  }
+  if (mine !== seq) return
+  real.value = out
+  busy.value = false
+}
+const rerun = () => { clearTimeout(timer); timer = setTimeout(run, 350) }
+onMounted(() => { run(); watch(() => JSON.stringify([request.value, cfg.value, attrMode.value]), rerun) })
+onBeforeUnmount(() => clearTimeout(timer))
+const res = computed<{ status: number; headers: Record<string, string>; body: string; page?: any; session?: unknown }>(() => {
+  if (offline.value) return local.value
+  const p = real.value.find((r) => r.lane === 'php')
+  return p ? { ...p, page: p.status === 200 ? pageOf(p.body) : undefined } : { status: 0, headers: {}, body: '' }
+})
+const realTabs = computed(() => real.value.map((r) => ({ id: r.lane, label: r.lane, lane: r.lane, code: `HTTP/1.1 ${r.status}\n${Object.entries(r.headers).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${pretty(r.body).slice(0, 1500)}\n` })))
+const realTab = ref('rust')
 
 const pretty = (s: string) => { try { return JSON.stringify(JSON.parse(s), null, 2) } catch { return s } }
 const reqText = computed(() => `${request.value.method} ${request.value.uri} HTTP/1.1\nHost: localhost\n` + Object.entries(request.value.headers ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n'))
 const resHead = computed(() => `HTTP/1.1 ${res.value.status}\n` + Object.entries(res.value.headers).map(([k, v]) => `${k}: ${v}`).join('\n'))
 const resBody = computed(() => (res.value.headers['content-type'] ?? '').startsWith('application/json') ? pretty(res.value.body) : res.value.body.length > 900 ? res.value.body.slice(0, 900) + '\n…' : res.value.body)
-const sessText = computed(() => JSON.stringify(res.value.session, null, 2))
+const sessText = computed(() => JSON.stringify(res.value.session ?? {}, null, 2))
 const verdict = computed(() => {
   const s = res.value.status, h = res.value.headers
+  if (!s) return 'asking the lanes…'
   if (s === 409 && h['x-inertia-location']) return `409 · full reload to ${h['x-inertia-location']}${h['x-inertia-version'] ? ' (asset version changed)' : ''}`
   if (s === 409 && h['x-inertia-redirect']) return '409 · X-Inertia-Redirect (fragment redirect)'
   if (s === 303) return '303 · 302 upgraded for ' + method.value
@@ -70,7 +113,7 @@ const verdict = computed(() => {
   return res.value.page ? `200 · ${xInertia.value ? 'page JSON' : 'HTML shell'}` : '200'
 })
 const keys = computed(() => res.value.page ? Object.keys(res.value.page).join(' → ') : '')
-const ann = computed(() => 'Rust and Go: ' + verdict.value)
+const ann = computed(() => 'Inertia answer: ' + verdict.value)
 
 const code = computed(() => {
   const m = request.value.method, h = request.value.headers ?? {}
@@ -114,7 +157,7 @@ function apply(id: string) {
 </script>
 
 <template>
-  <WidgetFrame title="inertia · Middleware::handle" :announce="ann" note="props and session are a fixed demo page" @reset="reset_()">
+  <WidgetFrame title="inertia · Middleware::handle" :announce="ann" note="props and session are a fixed demo page" :live="st" @reset="reset_()">
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">method</span>
@@ -145,6 +188,13 @@ function apply(id: string) {
       <label class="wg-check"><input v-model="encrypt" type="checkbox" /> encrypt history</label>
       <label class="wg-check"><input v-model="attrMode" type="checkbox" /> v1/v2 data-page attribute</label>
     </div>
+    <div class="wg-row">
+      <template v-if="!offline">
+        <button type="button" class="wg-btn sm" :disabled="busy" @click="run">{{ busy ? 'running…' : 'run again on php · rust · go' }}</button>
+        <span v-for="r in real" :key="r.lane" class="wg-hint"><LanePill :lane="r.lane as any" /> {{ r.status }} <b :class="r.diff.length ? 'wg-bad' : 'wg-ok'">{{ r.diff.length ? 'differs: ' + r.diff.join(', ') : r.lane === 'php' ? 'reference' : 'matches php' }}</b></span>
+      </template>
+    </div>
+    <CodeOut v-if="real.length" v-model="realTab" :tabs="realTabs" copy-label="copy" />
     <div class="wg-two">
       <div class="wg-flow"><LaneBox lane="proxy" title="request" :sub="method + ' ' + uri" on /><PacketLine lane="rust" :fire="0" :on="true" label="" /><LaneBox lane="rust" title="response" :sub="verdict" :on="res.status === 200" /></div>
       <p class="wg-hint">Page key order: <code>{{ keys || 'no page (not rendered)' }}</code><br />Version header / hash: <code>{{ VERSION }}</code> (xxh128 of the build manifest)</p>
@@ -154,7 +204,7 @@ function apply(id: string) {
       <CodeOut file="response headers" :code="resHead" copy-label="copy" />
     </div>
     <CodeOut :file="res.headers['content-type']?.startsWith('application/json') ? 'response body (page JSON, php json_encode form on the wire)' : 'response body'" :code="resBody" copy-label="copy" />
-    <CodeOut file="session after the request (flash consumed, or kept on redirect and version mismatch)" :code="sessText" copy-label="copy" />
+    <CodeOut file="session after the Inertia middleware ran (flash consumed, or kept on redirect and version mismatch)" :code="sessText" copy-label="copy" />
     <CodeOut :tabs="code" copy-label="copy" />
   </WidgetFrame>
 </template>

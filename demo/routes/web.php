@@ -19,6 +19,7 @@ Route::get('/assets/{path}', fn (string $path) => app(DemoController::class)->si
 // Shared header assets (site/public/shared), reachable from every app on this origin.
 // The demo menu data, live (guards evaluated now); static hosts use the exported site/public/shared/demo-pages.json.
 Route::get('/shared/demo-pages.json', fn () => response()->json(\App\Support\DemoMenu::data()));
+Route::get('/shared/account', fn () => view('account')); // the header's account links, for the static docs and site
 Route::get('/shared/{path}', fn (string $path) => app(DemoController::class)->site('shared/'.$path))->where('path', '[A-Za-z0-9._\-]+');
 // Art (site/public/art): icon sprite, logos, emblems, social images.
 Route::get('/art/{path}', fn (string $path) => app(DemoController::class)->site('art/'.$path))->where('path', '[A-Za-z0-9._\-/]+');
@@ -58,7 +59,6 @@ Route::prefix('demo')->group(function () {
     Route::get('/routes', [DemoController::class, 'routes'])->name('demo.routes');
     Route::get('/search', [DemoController::class, 'search'])->name('demo.search');
     Route::get('/export', [DemoController::class, 'export'])->name('demo.export');
-    Route::redirect('/storage', '/demo/rust-storage')->name('demo.storage'); // the old Go-only page; storage now runs in all three lanes
     Route::get('/session', [DemoController::class, 'session'])->name('demo.session');
     Route::get('/cache', [DemoController::class, 'cache'])->name('demo.cache');
     Route::get('/queue', [DemoController::class, 'queue'])->name('demo.queue');
@@ -81,17 +81,16 @@ Route::prefix('demo')->group(function () {
     Route::post('/contracts/matrix', [ContractsDemoController::class, 'matrix']);
     Route::post('/contracts/break', [ContractsDemoController::class, 'breakIt']);
     // round 3A: signed URLs, Crypt + Hash, validation, resources + pagination
-    Route::view('/signed-rust', 'demo.signed-rust')->name('demo.signed.rust');
-    Route::view('/crypt-rust', 'demo.crypt-rust')->name('demo.crypt.rust');
-    Route::view('/validation-rust', 'demo.validation-rust')->name('demo.validation.rust');
-    Route::view('/resources-rust', 'demo.resources-rust')->name('demo.resources.rust');
-    Route::get('/rust-storage', [MediaController::class, 'storage'])->name('demo.rust-storage');
-    Route::get('/rust-storage/file/{path}', [MediaController::class, 'file'])->where('path', 'uploads/[A-Za-z0-9._-]+');
-    Route::get('/rust-broadcast', [MediaController::class, 'broadcast'])->name('demo.rust-broadcast');
-    // The earlier Go-only pages are folded into the three-lane pages above (php / rust / go behind one selector).
-    foreach (['signed', 'crypt', 'validation', 'resources'] as $page) {
-        Route::redirect('/'.$page, '/demo/'.$page.'-rust');
+    // one page per feature, served by php, rust and go
+    foreach (['signed', 'crypt', 'validation', 'resources', 'storage', 'broadcast'] as $page) {
+        Route::view('/'.$page, 'demo.'.$page)->name('demo.'.$page);
     }
+    Route::get('/rust-storage/file/{path}', [MediaController::class, 'file'])->where('path', 'uploads/[A-Za-z0-9._-]+');
+    foreach (['signed', 'crypt', 'validation', 'resources'] as $page) {
+        Route::redirect('/'.$page.'-rust', '/demo/'.$page);
+    }
+    Route::redirect('/rust-storage', '/demo/storage');
+    Route::redirect('/rust-broadcast', '/demo/broadcast');
 
 });
 
@@ -179,4 +178,6 @@ Route::middleware(HandleInertiaDemo::class)->prefix('demo/inertia')->group(funct
     Route::get('/', [InertiaDemoController::class, 'index'])->name('demo.inertia');
     Route::post('/items', [InertiaDemoController::class, 'store']);
     Route::get('/start', [InertiaDemoController::class, 'start']);
+    // exported for the Rust and Go lanes (demo:export-pages): same layout, their Inertia tags go where the marker is
+    Route::get('/shell', fn () => view('inertia', ['tag' => '<!--ls-inertia-->']));
 });

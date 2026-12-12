@@ -119,10 +119,22 @@ fn resolve(r: &Rule, rel: &str) -> Option<PathBuf> {
     cands.into_iter().map(|c| root.join(c)).find(|f| f.is_file())
 }
 
-fn file_response(f: &Path) -> Response {
+/// The policy all three lanes use: hashed Vite/VitePress output is immutable, everything else revalidates.
+fn cache_control(path: &str) -> &'static str {
+    if ["/assets/", "/docs/assets/", "/build/assets/"].iter().any(|p| path.starts_with(p)) { "public, max-age=31536000, immutable" } else { "no-cache, public" }
+}
+
+fn file_response(f: &Path, path: &str, req: &HeaderMap) -> Response {
     match std::fs::read(f) {
         Ok(b) => {
-            let mut r = b.into_response();
+            let modified = std::fs::metadata(f).and_then(|m| m.modified()).ok().map(|t| chrono::DateTime::<chrono::Utc>::from(t).format("%a, %d %b %Y %H:%M:%S GMT").to_string());
+            // exact-date match is enough: browsers echo Last-Modified back verbatim
+            let fresh = modified.is_some() && req.get(header::IF_MODIFIED_SINCE).and_then(|v| v.to_str().ok()) == modified.as_deref();
+            let mut r = if fresh { StatusCode::NOT_MODIFIED.into_response() } else { b.into_response() };
+            if let Some(v) = modified.and_then(|m| HeaderValue::from_str(&m).ok()) {
+                r.headers_mut().insert(header::LAST_MODIFIED, v);
+            }
+            r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(cache_control(path)));
             r.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(f)));
             r.headers_mut().insert("x-served-by", HeaderValue::from_static(LANE));
             r
@@ -131,7 +143,37 @@ fn file_response(f: &Path) -> Response {
     }
 }
 
+/// The JSON PHP produced for this op at export time (demo:export-pages). Whitelisted op names only.
+fn contracts_data(uri: &Uri, req: &HeaderMap) -> Response {
+    let op = uri.query().unwrap_or("").split('&').find_map(|p| p.strip_prefix("op=")).map(percent_decode);
+    match op.as_deref().filter(|o| !o.is_empty()).unwrap_or("billing.invoice.find") {
+        op @ ("billing.invoice.find" | "billing.invoice.list" | "billing.invoice.create") => file_response(&dir().join(format!("contracts.{op}.json")), uri.path(), req),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 /// Router fallback: every GET/HEAD no other route claims.
+/// One exported page filled for this visitor: guest or user variant, CSRF token, email, lane.
+async fn render(s: &AppState, set: &PageSet, sess: Option<&Session>) -> std::io::Result<String> {
+    let (mut file, mut csrf, mut uid, mut email) = (&set.guest, String::new(), String::new(), String::new());
+    if let Some(x) = sess {
+        csrf = x.csrf_token.clone().unwrap_or_default();
+        if let Some(id) = x.user_id {
+            if let Ok(Some(e)) = sqlx::query_scalar::<_, String>("SELECT email FROM users WHERE id = ?1").bind(id).fetch_optional(&s.pool).await {
+                (file, uid, email) = (&set.user, id.to_string(), e);
+            }
+        }
+    }
+    Ok(fill(&std::fs::read_to_string(dir().join(file))?, &csrf, &uid, &email))
+}
+
+/// The exported page at `path`, for handlers that put their own content into it.
+pub async fn shell(s: &AppState, headers: &HeaderMap, path: &str) -> Option<String> {
+    let m = manifest()?;
+    let sess = Session::load(&s.ls, headers).await.ok().filter(|x| x.exists);
+    render(s, m.pages.get(path)?, sess.as_ref()).await.ok()
+}
+
 pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers: HeaderMap) -> Response {
     if method != Method::GET && method != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
@@ -140,6 +182,9 @@ pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers:
         return (StatusCode::SERVICE_UNAVAILABLE, "fallback lane has no exported pages: run php artisan demo:export-pages").into_response();
     };
     let path = uri.path();
+    if path == "/demo/contracts/data" {
+        return contracts_data(&uri, &headers);
+    }
     if let Some(set) = m.pages.get(path) {
         let sess = Session::load(&s.ls, &headers).await.ok().filter(|x| x.exists);
         let booted = uri.query().map_or(false, |q| q.split('&').any(|p| p == "booted=1"));
@@ -149,18 +194,9 @@ pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers:
             let enc: String = next.bytes().map(|c| if c.is_ascii_alphanumeric() || b"-_.~".contains(&c) { (c as char).to_string() } else { format!("%{c:02X}") }).collect();
             return (StatusCode::FOUND, [(header::LOCATION, format!("/lane/boot?next={enc}")), (header::HeaderName::from_static("x-served-by"), LANE.to_string())]).into_response();
         }
-        let (mut file, mut csrf, mut uid, mut email) = (&set.guest, String::new(), String::new(), String::new());
-        if let Some(x) = &sess {
-            csrf = x.csrf_token.clone().unwrap_or_default();
-            if let Some(id) = x.user_id {
-                if let Ok(Some(e)) = sqlx::query_scalar::<_, String>("SELECT email FROM users WHERE id = ?1").bind(id).fetch_optional(&s.pool).await {
-                    (file, uid, email) = (&set.user, id.to_string(), e);
-                }
-            }
-        }
-        return match std::fs::read_to_string(dir().join(file)) {
+        return match render(&s, set, sess.as_ref()).await {
             Ok(html) => {
-                let mut r = fill(&html, &csrf, &uid, &email).into_response();
+                let mut r = html.into_response();
                 let h = r.headers_mut();
                 h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=UTF-8"));
                 h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache, private"));
@@ -172,11 +208,11 @@ pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers:
     }
     for r in &m.statics {
         if r.exact.as_deref() == Some(path) {
-            return file_response(Path::new(r.file.as_deref().unwrap_or("")));
+            return file_response(Path::new(r.file.as_deref().unwrap_or("")), path, &headers);
         }
         if let Some(rest) = r.prefix.as_deref().and_then(|p| path.strip_prefix(p)) {
             if let Some(f) = resolve(r, rest) {
-                return file_response(&f);
+                return file_response(&f, path, &headers);
             }
         }
     }

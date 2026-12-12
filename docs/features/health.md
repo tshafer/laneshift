@@ -10,8 +10,10 @@ GET /__laneshift/health  →  200 {"ok":true,"lane":"rust"}
 
 ::: code-group
 ```php [PHP]
-// Registered by the package for the PHP lane.
-Route::get('/__laneshift/health', fn () => ['ok' => true, 'lane' => 'php']);
+// Nothing to add: the package registers this route and answers
+// {"ok":true,"lane":"php","maintenance":false}, also during `artisan down`.
+// To replace it, define the same route in your app, or set
+// 'health_route' => false in config/laneshift.php.
 ```
 ```rust [Rust]
 let app = Router::new()

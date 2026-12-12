@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Feature 15. make:lane preview (MakeLaneCommand validation + file list) and laneshift:suggest (exact Ranker.php port).
 import { computed, reactive, ref } from 'vue'
+import { useServer } from './kit/live'
 import { rank, validateMakeLane, scaffoldFiles, type RouteRow, type ShadowEntry } from './lib/ranker.ts'
 
 interface R { uri: string; write: boolean; auth: boolean; session: boolean; hits: number; p95: number; diffs: number }
@@ -16,19 +17,29 @@ const kind = ref('rust'), name = ref('reports'), route = ref('/reports/*'), mode
 const moved = ref<string[]>([])
 const tab = ref('config')
 const preset = ref('')
-const presets = [{ id: 'base', label: 'sample app' }, { id: 'hot', label: 'one hot read route' }, { id: 'bad', label: 'invalid make:lane args' }]
+const presets = [{ id: 'base', label: 'reports lane' }, { id: 'hot', label: 'one hot read route' }, { id: 'bad', label: 'invalid make:lane args' }]
 function pick(p: { id: string }) {
   preset.value = p.id; moved.value = []
   if (p.id === 'base') { routes.value = base(); kind.value = 'rust'; name.value = 'reports'; route.value = '/reports/*' }
   if (p.id === 'hot') routes.value = [{ uri: 'api/search', write: false, auth: false, session: false, hits: 500, p95: 300, diffs: 0 }]
   if (p.id === 'bad') { kind.value = 'ruby'; name.value = 'Reports!'; route.value = '/reports' }
 }
-function reset() { routes.value = base(); kind.value = 'rust'; name.value = 'reports'; route.value = '/reports/*'; models.value = false; moved.value = []; preset.value = ''; tab.value = 'config' }
+function reset() { routes.value = base(); kind.value = 'rust'; name.value = 'reports'; route.value = '/reports/*'; models.value = false; moved.value = []; preset.value = ''; tab.value = 'config'; file.value = ''; sugg.load() }
 function addRoute() { routes.value.push({ uri: 'api/new', write: false, auth: false, session: false, hits: 10, p95: 50, diffs: 0 }) }
 
+// Online both halves are the real commands on the PHP lane: `laneshift:suggest --json` of the running app and
+// `laneshift:make:lane --dry-run`. The made-up routes below only exist for static hosting.
+const sugg = useServer<{ routes: { route: string; methods: string; score: number; safe: number; value: number; why: string[]; pinned?: string }[] }>(() => '/lane/php/widgets/suggest')
+const made = useServer<{ exit: number; output: string }>(() => '/lane/php/widgets/make-lane', () => ({ kind: kind.value, name: name.value, route: route.value }))
+const offline = sugg.offline, st = sugg.st
+const app = computed(() => sugg.data.value?.routes.filter((r) => !r.pinned) ?? null)
+const printed = computed(() => (made.data.value?.output ?? '').split(/^# --- (.+)$/m))
+const realFiles = computed(() => printed.value.flatMap((x, i) => (i % 2 ? [{ id: x, label: x.replace(/^lanes\/[^/]+\//, ''), lane: kind.value, code: printed.value[i + 1].replace(/^\n/, '') }] : [])))
+const file = ref('')
 const err = computed(() => validateMakeLane(kind.value, name.value, route.value))
 const files = computed(() => (err.value ? [] : scaffoldFiles(kind.value, models.value)))
-const tree = computed(() => `lanes/${name.value}/\n` + files.value.map((f, i) => (i === files.value.length - 1 ? '└── ' : '├── ') + f).join('\n'))
+const names = computed(() => (offline.value ? files.value : realFiles.value.map((f) => f.label)))
+const tree = computed(() => `lanes/${name.value}/\n` + names.value.map((f, i) => (i === names.value.length - 1 ? '└── ' : '├── ') + f).join('\n'))
 const rows = computed<RouteRow[]>(() => routes.value.map((r) => ({
   uri: r.uri, method: r.write ? 'POST' : 'GET|HEAD', action: 'App\\Http\\Controller',
   middleware: [...(r.auth ? ['auth'] : []), ...(r.session ? ['web', 'StartSession'] : [])],
@@ -42,25 +53,49 @@ function move(p: string) { if (!moved.value.includes(p)) moved.value.push(p); ta
 const cfg = computed(() => `// config/laneshift.php\n'lanes' => [\n${moved.value.map((p) => `    ['path' => '${p}', 'lane' => '${kind.value}'],`).join('\n') || "    // click “move this” on a candidate"}\n],`)
 const tabs = computed(() => [
   { id: 'config', label: 'config snippet', code: cfg.value },
-  { id: 'cmd', label: 'artisan', code: err.value ? `// ${err.value}` : `php artisan laneshift:make:lane ${kind.value} ${name.value} --route=${route.value}${models.value && kind.value === 'rust' ? ' --models' : ''}` },
+  { id: 'cmd', label: 'artisan', code: offline.value ? (err.value ? `// ${err.value}` : `php artisan laneshift:make:lane ${kind.value} ${name.value} --route=${route.value}`) : `$ php artisan laneshift:make:lane ${kind.value} ${name.value} --route=${route.value} --dry-run\n${printed.value[0]}${(made.data.value?.output ?? '').match(/^(dry run|Models|Next|Livewire).*$/gm)?.join('\n') ?? ''}\n(exit ${made.data.value?.exit ?? '…'})\n` },
 ])
-const ann = computed(() => ranked.value.length ? `top candidate ${ranked.value[0].route}, score ${ranked.value[0].score}` : 'no candidates')
+const ann = computed(() => { const c = (offline.value ? ranked.value : app.value ?? [])[0]; return c ? `top candidate ${c.route}, score ${c.score}` : 'no candidates' })
 </script>
 
 <template>
-  <WidgetFrame title="laneshift:make:lane · laneshift:suggest" :announce="ann" @reset="reset">
-    <Presets v-model="preset" :items="presets" label="try" @pick="pick" />
+  <WidgetFrame title="laneshift:make:lane · laneshift:suggest" :live="st" :announce="ann" @reset="reset">
+    <Presets v-model="preset" :items="offline ? presets : presets.filter((p) => p.id !== 'hot')" label="try" @pick="pick" />
     <h4 class="wg-label">make:lane</h4>
     <div class="wg-row">
       <label class="wg-label" for="ls-kind">kind</label>
       <Select id="ls-kind" v-model="kind"><option>rust</option><option>go</option><option>ruby</option></Select>
       <label class="wg-label" for="ls-name">name</label><input id="ls-name" v-model="name" class="wg-input" style="width:110px" spellcheck="false" />
       <label class="wg-label" for="ls-route">--route</label><input id="ls-route" v-model="route" class="wg-input" style="width:130px" spellcheck="false" />
-      <label v-if="kind === 'rust'" class="wg-check"><input v-model="models" type="checkbox" /> models</label>
     </div>
-    <p v-if="err" class="wg-bad" role="alert">✗ {{ err }}</p>
-    <Hl v-else block class="wg-log" aria-label="scaffold tree" lang="tree" :text="tree" />
-    <h4 class="wg-label">suggest · routes (simulated traffic and shadow data)</h4>
+    <template v-if="offline">
+      <p v-if="err" class="wg-bad" role="alert">✗ {{ err }}</p>
+      <Hl v-else block class="wg-log" aria-label="scaffold tree" lang="tree" :text="tree" />
+    </template>
+    <template v-else>
+      <p v-if="made.error.value" class="wg-bad" role="alert">✗ {{ made.error.value }}</p>
+      <p v-else-if="made.data.value?.exit" class="wg-bad" role="alert">✗ {{ made.data.value.output.trim() }}</p>
+      <template v-else-if="realFiles.length">
+        <Hl block class="wg-log" aria-label="scaffold tree" lang="tree" :text="tree" />
+        <CodeOut :model-value="realFiles.some((f) => f.id === file) ? file : realFiles[0].id" :tabs="realFiles" copy-label="copy file" @update:model-value="(v: string) => (file = v)" />
+      </template>
+      <p v-else class="wg-hint">running laneshift:make:lane --dry-run…</p>
+    </template>
+    <h4 class="wg-label">suggest · this app</h4>
+    <div class="wg-row">
+      <button v-if="!offline" type="button" class="wg-btn sm" :disabled="sugg.busy.value" @click="sugg.load">run laneshift:suggest again</button>
+      <span class="wg-hint">{{ app ? app.length + ' candidates from the real route list and shadow report (PHP lane)' : sugg.error.value || (offline ? 'needs the running stack' : 'running laneshift:suggest…') }}</span>
+    </div>
+    <ol v-if="app" class="wg-log" aria-label="this app's candidates" style="padding-left:2.2em;list-style-position:outside">
+      <li v-for="c in app" :key="c.methods + c.route">
+        <b>{{ c.route }}</b> <span class="wg-dim">{{ c.methods }}</span> · score <b>{{ c.score }}</b> · safe {{ c.safe }} · value {{ c.value }}
+        <div class="wg-row" style="gap:4px"><span v-for="w in c.why" :key="w" class="wg-pill" data-lane="none">{{ w }}</span>
+          <button type="button" class="wg-btn sm" @click="move(c.route)">move this</button></div>
+      </li>
+      <li v-if="!app.length" class="wg-dim">nothing left on php to move</li>
+    </ol>
+    <template v-if="offline">
+    <h4 class="wg-label">suggest · try your own (made-up routes and traffic)</h4>
     <div v-for="(r, i) in routes" :key="i" class="wg-row" style="gap:6px">
       <input v-model="r.uri" class="wg-input" style="width:130px" :aria-label="'route ' + (i + 1) + ' uri'" spellcheck="false" />
       <label class="wg-check"><input v-model="r.write" type="checkbox" /> write</label>
@@ -80,6 +115,7 @@ const ann = computed(() => ranked.value.length ? `top candidate ${ranked.value[0
       </li>
       <li v-if="!ranked.length" class="wg-dim">nothing left on php to move</li>
     </ol>
+    </template>
     <CodeOut v-model="tab" :tabs="tabs" copy-label="copy" />
   </WidgetFrame>
 </template>

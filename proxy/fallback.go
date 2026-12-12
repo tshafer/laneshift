@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httputil"
+	"sort"
 	"sync"
 	"time"
 )
@@ -57,8 +58,16 @@ func (p *Proxy) override(cfg *Config) string {
 	return s.override
 }
 
-// effectiveFallback is the live override when it names a configured lane, else fallback_lane.
-func (p *Proxy) effectiveFallback(cfg *Config) (lane, source string) {
+// effectiveFallback is the visitor's cookie (when fallback_cookie is set; r may be nil), else the live override when it names
+// a configured lane, else fallback_lane.
+func (p *Proxy) effectiveFallback(cfg *Config, r *http.Request) (lane, source string) {
+	if r != nil && cfg.FallbackCookie != "" {
+		if c, err := r.Cookie(cfg.FallbackCookie); err == nil {
+			if _, ok := cfg.Lanes[c.Value]; ok {
+				return c.Value, "cookie"
+			}
+		}
+	}
 	if o := p.override(cfg); o != "" {
 		if _, ok := cfg.Lanes[o]; ok {
 			return o, "redis"
@@ -68,8 +77,8 @@ func (p *Proxy) effectiveFallback(cfg *Config) (lane, source string) {
 }
 
 // fallbackLane resolves (and counts) the lane for a request no route matched.
-func (p *Proxy) fallbackLane(cfg *Config) string {
-	lane, _ := p.effectiveFallback(cfg)
+func (p *Proxy) fallbackLane(cfg *Config, r *http.Request) string {
+	lane, _ := p.effectiveFallback(cfg, r)
 	p.fb.mu.Lock()
 	if p.fb.served == nil {
 		p.fb.served = map[string]int64{}
@@ -114,8 +123,8 @@ func (p *Proxy) failover(w http.ResponseWriter, r *http.Request, cfg *Config, fr
 }
 
 // fallbackStatus answers GET /__laneshift/fallback.
-func (p *Proxy) fallbackStatus(cfg *Config, w http.ResponseWriter) {
-	lane, source := p.effectiveFallback(cfg)
+func (p *Proxy) fallbackStatus(cfg *Config, w http.ResponseWriter, r *http.Request) {
+	lane, source := p.effectiveFallback(cfg, r)
 	p.fb.mu.Lock()
 	served := map[string]int64{}
 	for k, v := range p.fb.served {
@@ -123,9 +132,14 @@ func (p *Proxy) fallbackStatus(cfg *Config, w http.ResponseWriter) {
 	}
 	n := p.fb.failovers
 	p.fb.mu.Unlock()
+	lanes := make([]string, 0, len(cfg.Lanes))
+	for name := range cfg.Lanes {
+		lanes = append(lanes, name)
+	}
+	sort.Strings(lanes)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"lane": lane, "source": source, "configured": cfg.FallbackLane,
+	_ = json.NewEncoder(w).Encode(map[string]any{"lane": lane, "source": source, "configured": cfg.FallbackLane, "cookie": cfg.FallbackCookie, "lanes": lanes, "origin": cfg.Origin,
 		"failover": cfg.FallbackFailover, "failovers": n, "served": served})
 }
 
@@ -165,7 +179,7 @@ func (p *Proxy) checkFallbackHealth(cfg *Config, lane string, wait time.Duration
 
 // checkFallback gates startup (wait=fallbackStartupWait) and reloads (wait=0): the origin is never checked, --force skips it.
 func (p *Proxy) checkFallback(cfg *Config, wait time.Duration) error {
-	lane, _ := p.effectiveFallback(cfg)
+	lane, _ := p.effectiveFallback(cfg, nil)
 	if p.Force || lane == cfg.Origin {
 		return nil
 	}
