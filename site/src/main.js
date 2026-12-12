@@ -38,8 +38,8 @@ const FEATURES = [
   ['Shadow requests', 'Replay sampled GETs against PHP and diff status, body and latency.'],
   ['Doctor and proxy', 'laneshift:doctor audits setup; proxy binary or Caddy, Nginx and Traefik rules.'],
 ]
-// Round-2 features 11-19, keyed by feature number (17 was never assigned, so it is simply absent).
-const ROUND2 = {
+// Features 11 onward, keyed by feature number (17 and 20 were never assigned, so they are simply absent).
+const MORE = {
   11: ['Sanctum tokens', 'Bearer id|secret checked against personal_access_tokens with Sanctum\'s expiry and ability rules; Go can mint tokens too.'],
   12: ['Shared rate limiting', 'Laravel RateLimiter keys, so PHP, lanes and the proxy spend one counter. Optional edge limit in the route map.'],
   13: ['Tracing and JSON logs', 'Request id, W3C traceparent, one JSON log line per request, optional OTLP export.'],
@@ -57,9 +57,33 @@ const ROUND2 = {
   27: ['Resources and pagination', 'JsonResource wrapping and the length, simple and cursor paginators.'],
   28: ['Storage and broadcasting', 'Local and S3 disks, multipart uploads, and Pusher/Reverb events and auth.'],
 }
-const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${FEATURE_ICON[n] ? icon(FEATURE_ICON[n]) : ''}<h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
-$('#feat').innerHTML = FEATURES.map((f, i) => cell(i + 1, ...f)).join('')
-$('#feat2').innerHTML = Object.keys(ROUND2).map(Number).sort((a, b) => a - b).map(n => cell(n, ...ROUND2[n])).join('')
+// [docs page, demo page] for every feature card; paths are relative to the site like the nav links.
+const LINKS = {
+  1: ['route-map', 'routes'], 2: ['sessions', 'session'], 3: ['sessions', 'session'], 4: ['sessions', 'session'],
+  5: ['cache', 'cache'], 6: ['cache', 'cache'], 7: ['queue', 'queue'], 8: ['models', 'models'], 9: ['shadow', 'shadow'], 10: ['doctor', 'doctor'],
+  11: ['sanctum', '../lane/rust/lab'], 12: ['rate-limit', 'edge'], 13: ['tracing', 'edge'], 14: ['bench', 'bench'], 15: ['make-lane', 'ops'],
+  16: ['streaming', 'edge'], 18: ['flags-maintenance', 'ops'], 19: ['compose', 'ops'], 21: ['canary', 'canary'], 22: ['response-cache', 'rcache'],
+  23: ['console', 'console'], 24: ['signed-urls', 'signed'], 25: ['crypt-hash', 'crypt'], 26: ['validation', 'validation'],
+  27: ['resources', 'resources'], 28: ['storage', 'rust-storage'],
+}
+const featLinks = n => { const l = LINKS[n]; if (!l) return ''; const demo = l[1].startsWith('../') ? l[1] : `../demo/${l[1]}`; return `<div class="go"><a href="../docs/features/${l[0]}">Docs <i>→</i></a><a href="${demo}">Demo <i>→</i></a></div>` }
+// Each card wears the isometric logo of the demo that shows it (symbols from art/demo-iso.svg, the same art as the Demo menu).
+const LOGO = { 1: 'routes', 2: 'session', 3: 'session', 4: 'session', 5: 'cache', 6: 'cache', 7: 'queue', 8: 'models', 9: 'shadow', 10: 'doctor',
+  11: 'sanctum', 12: 'edge', 13: 'edge', 14: 'bench', 15: 'ops', 16: 'edge', 18: 'ops', 19: 'ops', 21: 'canary', 22: 'rcache', 23: 'console',
+  24: 'signed', 25: 'crypt', 26: 'validation', 27: 'resources', 28: 'storage' }
+const logo = n => LOGO[n] ? `<svg class="dm-ico iso fl" viewBox="0 0 64 54" data-dmi="${LOGO[n]}" aria-hidden="true"><g class="ic"></g></svg>` : ''
+const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${logo(n)}<h3>${esc(t)}</h3><p>${esc(d)}</p>${featLinks(n)}</div>`
+const loadLogos = async () => {
+  if (!document.querySelector('link[data-fl]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'shared/demo-iso.css'; l.dataset.fl = 1; document.head.append(l) }
+  try {
+    const t = await (await fetch('art/demo-iso.svg')).text(), sym = {}
+    for (const m of t.matchAll(/<symbol id="dmi-([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)) sym[m[1]] = m[2]
+    $$('svg[data-dmi] .ic').forEach(g => { g.innerHTML = sym[g.parentNode.dataset.dmi] || '' })
+  } catch {}
+}
+const ALL = Object.fromEntries([...FEATURES.map((f, i) => [i + 1, f]), ...Object.entries(MORE)])
+$('#feat').innerHTML = Object.keys(ALL).map(Number).sort((a, b) => a - b).map(n => cell(n, ...ALL[n])).join('')
+loadLogos()
 
 /* ---------- route matching (shared by hero + playground) ---------- */
 const globRe = g => new RegExp('^' + g.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$')
