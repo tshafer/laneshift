@@ -333,25 +333,25 @@ fn local_signed_urls_interoperate_with_url_generator() {
         let ours = d.temporary_url(path, far).unwrap();
         let ok = r3b("has_valid_signature", json!({"key": key, "url": ours}));
         assert_eq!(ok["valid"], true, "{ours}");
-        d.verify_signed_url(&ours, &[]).unwrap();
+        d.verify_signed_url(&ours).unwrap();
         // Laravel makes it (same bytes), Rust accepts it
         let theirs = r3b("signed_route", json!({"key": key, "expires": far, "path": path}));
         assert_eq!(ours, theirs["url"].as_str().unwrap(), "byte-identical to temporarySignedRoute");
-        d.verify_signed_url(theirs["url"].as_str().unwrap(), &[]).unwrap();
+        d.verify_signed_url(theirs["url"].as_str().unwrap()).unwrap();
         // tampering
         let evil = ours.replace("expires=", "expires=9");
-        assert_eq!(d.verify_signed_url(&evil, &[]), Err("invalid"));
+        assert_eq!(d.verify_signed_url(&evil), Err("invalid"));
         assert_eq!(r3b("has_valid_signature", json!({"key": key, "url": evil}))["valid"], false);
     }
     // expired
     let old = d.temporary_url("a.txt", Utc::now().timestamp() - 5).unwrap();
-    assert_eq!(d.verify_signed_url(&old, &[]), Err("expired"));
+    assert_eq!(d.verify_signed_url(&old), Err("expired"));
     assert_eq!(r3b("has_valid_signature", json!({"key": key, "url": old}))["valid"], false);
     // APP_PREVIOUS_KEYS still validate
     let prev = Disk::new("local", local_cfg("/tmp", "http://localhost/storage"), OLD, &[]).unwrap().temporary_url("a.txt", far).unwrap();
-    assert_eq!(d.verify_signed_url(&prev, &[]), Err("invalid"));
-    let oldkey = B64.decode(OLD.strip_prefix("base64:").unwrap()).unwrap();
-    d.verify_signed_url(&prev, &[oldkey]).unwrap();
+    assert_eq!(d.verify_signed_url(&prev), Err("invalid"));
+    let rotated = Disk::new("local", local_cfg("/tmp", "http://localhost/storage"), KEY, &[OLD.to_string()]).unwrap();
+    rotated.verify_signed_url(&prev).unwrap();
 }
 
 // ---------------------------------------------------------------- uploads
@@ -359,7 +359,8 @@ fn local_signed_urls_interoperate_with_url_generator() {
 #[tokio::test]
 async fn multipart_bodies_built_by_guzzle_are_parsed_and_stored() {
     // binary payload that contains CRLF, a fake boundary line and every byte value
-    let mut bin: Vec<u8> = (0..=255u8).collect();
+    let mut bin: Vec<u8> = b"\x89PNG\r\n\x1a\n".to_vec();
+    bin.extend(0..=255u8);
     bin.extend_from_slice(b"\r\n--fake-boundary\r\nContent-Disposition: form-data; name=\"evil\"\r\n\r\nx\r\n");
     bin.extend_from_slice(b"\r\n");
     let parts = json!([
@@ -392,7 +393,12 @@ async fn multipart_bodies_built_by_guzzle_are_parsed_and_stored() {
     let evil = r3b("multipart", json!({"parts": [{"name": "f", "filename": "../../etc/x.p/h\\p", "b64": B64.encode("x")}]}));
     let (b, c) = (B64.decode(evil["body_b64"].as_str().unwrap()).unwrap(), format!("multipart/form-data; boundary={}", evil["boundary"].as_str().unwrap()));
     let p = Upload::from_multipart(&d, "uploads", &c, &b, "f").await.unwrap();
-    assert!(p.starts_with("uploads/") && !p.contains(".."), "{p}");
+    assert!(p.starts_with("uploads/") && !p.contains("..") && p.ends_with(".txt"), "extension comes from the content, not the client: {p}");
+    // an HTML/PHP payload named .png never gets an executable extension
+    let sneaky = r3b("multipart", json!({"parts": [{"name": "f", "filename": "a.png", "b64": B64.encode(b"\x00\x01<?php evil();")}]}));
+    let (b, c) = (B64.decode(sneaky["body_b64"].as_str().unwrap()).unwrap(), format!("multipart/form-data; boundary={}", sneaky["boundary"].as_str().unwrap()));
+    let p = Upload::from_multipart(&d, "uploads", &c, &b, "f").await.unwrap();
+    assert_eq!(p.len(), "uploads/".len() + 40, "unknown binary gets no extension: {p}");
     assert!(Upload::from_multipart(&d, "uploads", &ct, &body, "missing").await.is_err());
     assert!(Upload::from_multipart(&d, "uploads", &ct, &body, "caption").await.is_err(), "a non-file field is not an upload");
     assert!(Upload::parse("application/json", b"{}").is_err());

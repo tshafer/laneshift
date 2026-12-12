@@ -59,6 +59,7 @@ pub struct Disk {
     name: String,
     cfg: DiskCfg,
     app_key: Vec<u8>,
+    previous_keys: Vec<Vec<u8>>,
 }
 
 fn key_bytes(k: &str) -> Vec<u8> {
@@ -70,7 +71,7 @@ fn key_bytes(k: &str) -> Vec<u8> {
 }
 
 impl Disk {
-    pub fn new(name: &str, cfg: DiskCfg, app_key: &str, _previous: &[String]) -> Result<Self> {
+    pub fn new(name: &str, cfg: DiskCfg, app_key: &str, previous: &[String]) -> Result<Self> {
         match cfg.driver.as_str() {
             "local" if cfg.root.is_empty() => return Err(err("local disk needs a root")),
             "local" => {}
@@ -78,7 +79,7 @@ impl Disk {
             "s3" => {}
             d => return Err(err(format!("unsupported driver [{d}]"))),
         }
-        Ok(Self { name: name.into(), cfg, app_key: key_bytes(app_key) })
+        Ok(Self { name: name.into(), cfg, app_key: key_bytes(app_key), previous_keys: previous.iter().map(|k| key_bytes(k)).collect() })
     }
     pub fn name(&self) -> &str {
         &self.name
@@ -234,11 +235,11 @@ impl Disk {
     }
 
     /// Check a URL made by `temporary_url` (or Laravel's `hasValidSignature`): signature over everything but
-    /// `signature`, constant-time compare, then `expires` must be in the future.
-    pub fn verify_signed_url(&self, url: &str, keys: &[Vec<u8>]) -> std::result::Result<(), &'static str> {
+    /// `signature` under `APP_KEY` or any `APP_PREVIOUS_KEYS`, constant-time compare, then `expires` must be in the future.
+    pub fn verify_signed_url(&self, url: &str) -> std::result::Result<(), &'static str> {
         let (head, sig) = url.rfind("&signature=").map(|i| (&url[..i], &url[i + 11..])).ok_or("invalid")?;
         use subtle::ConstantTimeEq;
-        let all: Vec<&[u8]> = std::iter::once(self.app_key.as_slice()).chain(keys.iter().map(|k| k.as_slice())).collect();
+        let all: Vec<&[u8]> = std::iter::once(self.app_key.as_slice()).chain(self.previous_keys.iter().map(|k| k.as_slice())).collect();
         if !all.iter().any(|k| hex::encode(hmac(k, head.as_bytes())).as_bytes().ct_eq(sig.as_bytes()).into()) {
             return Err("invalid");
         }
@@ -446,8 +447,8 @@ impl Upload {
         Ok(parts)
     }
 
-    /// Like `$request->file($field)->store($dir, $disk)`: the file is stored under `dir` with a random 40-char
-    /// name plus the (lowercased, alphanumeric) extension of the client file name, never the client's path.
+    /// Like `$request->file($field)->store($dir, $disk)`: the file is stored under `dir` as a random 40-char name
+    /// plus the extension guessed from the *content* (`guessExtension()`), never anything the client named.
     /// Returns the stored path. The caller bounds the body size.
     pub async fn from_multipart(disk: &Disk, dir: &str, content_type: &str, body: &[u8], field: &str) -> Result<String> {
         use rand::{distributions::Alphanumeric, Rng};
@@ -455,16 +456,39 @@ impl Upload {
             .into_iter()
             .find(|p| p.name == field && p.filename.is_some())
             .ok_or_else(|| err(format!("no file in field [{field}]")))?;
-        let ext: String = part
-            .filename
-            .as_deref()
-            .and_then(|f| f.rsplit_once('.'))
-            .map(|(_, e)| e.chars().filter(|c| c.is_ascii_alphanumeric()).take(10).collect::<String>().to_ascii_lowercase())
-            .unwrap_or_default();
+        let ext = guess_extension(&part.data);
         let name: String = rand::thread_rng().sample_iter(Alphanumeric).take(40).map(char::from).collect();
         let path = normalize_path(&format!("{dir}/{name}{}", if ext.is_empty() { String::new() } else { format!(".{ext}") }))?;
-        disk.put(&path, &part.data, PutOptions { content_type: part.content_type, ..Default::default() }).await?;
+        disk.put(&path, &part.data, PutOptions { content_type: Some(mime_for(ext).into()), ..Default::default() }).await?;
         Ok(path)
+    }
+}
+
+/// `UploadedFile::guessExtension()` for the types that matter: magic bytes, else `txt` for plain UTF-8 text.
+pub fn guess_extension(b: &[u8]) -> &'static str {
+    match b {
+        [0x89, b'P', b'N', b'G', ..] => "png",
+        [0xff, 0xd8, 0xff, ..] => "jpg",
+        [b'G', b'I', b'F', b'8', ..] => "gif",
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "webp",
+        [b'%', b'P', b'D', b'F', ..] => "pdf",
+        [b'P', b'K', 3, 4, ..] => "zip",
+        _ if !b.is_empty() && !b.contains(&0) && std::str::from_utf8(b).is_ok() => "txt",
+        _ => "",
+    }
+}
+
+/// The stored Content-Type follows the sniffed content, never the client's header.
+pub fn mime_for(ext: &str) -> &'static str {
+    match ext {
+        "png" => "image/png",
+        "jpg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "pdf" => "application/pdf",
+        "zip" => "application/zip",
+        "txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
     }
 }
 
