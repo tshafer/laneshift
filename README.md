@@ -14,6 +14,8 @@
 
 The lanes share sessions, auth, CSRF, cache, locks and queues with Laravel by reading and writing the same formats: the lanes talk to Redis and SQL directly, not through PHP.
 
+Not on Laravel? The adapters for [Rails](adapters/rails/README.md) and [AdonisJS](adapters/adonis/README.md) put the same proxy in front of those apps.
+
 ## How a request flows
 
 <p align="center">
@@ -23,8 +25,6 @@ The lanes share sessions, auth, CSRF, cache, locks and queues with Laravel by re
     <img alt="The client calls laneshift-proxy. The proxy matches the route map (first match wins), applies canary, rate limit and response cache where configured, forwards to the Rust, Go or PHP lane, and writes an access log line. Shadowed routes also replay GET and HEAD to PHP. All lanes share Redis and SQL state." src="art/readme/flow-dark.svg" width="100%">
   </picture>
 </p>
-
-Not on Laravel? The adapters for [Rails](adapters/rails/README.md) and [AdonisJS](adapters/adonis/README.md) put the same proxy in front of those apps.
 
 A route no rule matches goes to PHP (or to a [fallback lane](docs/features/fallback-lane.md) if you set one).
 
