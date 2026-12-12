@@ -228,7 +228,7 @@ The scaffolded lanes are hello-world servers with no dependencies. Add the [Rust
 
 ## Status and limitations
 
-Early. There are no tagged releases, nothing is published to Packagist or crates.io, and there is no CI. Treat it as something to evaluate, not to put in front of production traffic without your own testing.
+Early. The only release is `v0.1.0`, nothing is published to Packagist or crates.io, and there is no CI. Treat it as something to evaluate, not to put in front of production traffic without your own testing.
 
 - **Laravel middleware does not run on lane routes.** Auth, throttling, policies and logging must be done in the lane. Helpers exist for some of these.
 - **Sessions:** `redis` and `database` stores with PHP serialization only. See [compatibility](docs/compatibility.md).
