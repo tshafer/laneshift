@@ -31,6 +31,10 @@ func watchConfig(ctx context.Context, p *Proxy, path, php string, every time.Dur
 			p.logf("config reload rejected, keeping previous: %v", err)
 			return
 		}
+		if err := p.checkFallback(c, 0); err != nil {
+			p.logf("config reload rejected, keeping previous: %v", err)
+			return
+		}
 		p.SetConfig(c)
 		p.logf("config reloaded: %d routes", len(c.Routes))
 	}
@@ -61,6 +65,7 @@ func main() {
 	flag.DurationVar(&to.ResponseHeader, "header-timeout", to.ResponseHeader, "max wait for a lane's response headers (0 = none)")
 	flag.DurationVar(&to.Handshake, "ws-handshake-timeout", to.Handshake, "max wait for a lane to answer a WebSocket/Upgrade (0 = none)")
 	flag.DurationVar(&to.StreamIdle, "stream-idle-timeout", to.StreamIdle, "close SSE streams and WebSockets silent for this long (0 = never)")
+	force := flag.Bool("force", false, "start (and accept reloads) even when the fallback lane is not healthy")
 	flag.Parse()
 
 	cfg, err := LoadConfig(*cfgPath, *php)
@@ -74,6 +79,10 @@ func main() {
 		p.CachePrefix = prefix
 	} else if v, ok := os.LookupEnv("CACHE_PREFIX"); ok {
 		p.CachePrefix = &v
+	}
+	p.Force = *force
+	if err := p.checkFallback(cfg, fallbackStartupWait); err != nil {
+		log.Fatalf("%v", err)
 	}
 	al, err := OpenAccessLog(*accessLog)
 	if err != nil {

@@ -31,6 +31,7 @@ type AccessEntry struct {
 	RateLimited bool    `json:"rate_limited,omitempty"`
 	Shadow      bool    `json:"shadow,omitempty"`
 	Error       string  `json:"error,omitempty"`
+	Failover    string  `json:"failover,omitempty"` // lane that failed before PHP answered (§29)
 }
 
 // AccessLog writes one JSON object per line. Safe for concurrent use.
