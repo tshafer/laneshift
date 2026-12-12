@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Feature 3. Real Illuminate\Encryption\Encrypter + CookieValuePrefix (Laravel 11/12) via WebCrypto; decrypt mirrors go/crypt.go + crates/laneshift/src/crypt.rs.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useLive, stackBase } from './kit/live'
+import { csrf as csrfTok, post, type Lane } from './kit/lanes'
 import { aes, b64, hex, hmacHex, rand, randStr, reducedMotion, unb64, unhex, utf8, unutf8 } from './kit/util'
 
 type Step = { ok: boolean; t: string }
@@ -16,6 +18,32 @@ const csrfSrc = ref<'X-CSRF-TOKEN' | 'X-XSRF-TOKEN' | '_token'>('X-CSRF-TOKEN')
 const csrfBad = ref(false)
 const sessionId = ref(randStr(40)), csrf = ref(randStr(40)), wrong = ref(randStr(40))
 const preset = ref('')
+
+// ---- live: the real shared session, read by all three lanes through the proxy
+const lv = useLive()
+const isLive = computed(() => lv.st.value.mode !== 'simulated')
+type Row = { lane: string; sess: any; sMs: number; csrf: { status: number; ok: boolean; ms: number; lane: string } | null }
+const rows = ref<Record<string, Row>>({}), liveMsg = ref(''), badCsrf = ref(false), busy = ref(false)
+const LANES3: Lane[] = ['php', 'rust', 'go']
+async function refresh() {
+  busy.value = true
+  try {
+    for (const l of LANES3) {
+      const h = await lv.call(`/lane/${l}/session`); if (!h) return
+      const c = await post(lv.call, l, '/csrf', {}, badCsrf.value ? { 'X-CSRF-TOKEN': 'not-the-token' } : {})
+      rows.value[l] = { lane: h.lane, sess: h.json, sMs: h.ms, csrf: c && { status: c.status, ok: c.status === 200, ms: c.ms, lane: c.lane } }
+    }
+    liveMsg.value ||= 'one Laravel session cookie, read by php, rust and go'
+  } finally { busy.value = false }
+}
+async function liveAuth(kind: 'login' | 'logout') {
+  const t = await csrfTok(lv.call, true)
+  const h = await lv.call(kind === 'login' ? '/login' : '/logout', { method: 'POST', redirect: 'follow', form: kind === 'login' ? { _token: t, email: 'demo@example.com', password: 'password' } : { _token: t }, headers: { 'X-CSRF-TOKEN': t } })
+  if (h) liveMsg.value = `POST /${kind} → ${h.status}, final response from ${h.lane}`
+  await csrfTok(lv.call, true); await refresh()
+}
+onMounted(() => { lv.call('/lane/php/session').then((h) => h && refresh()) })
+const liveCurl = computed(() => `# the same cookie jar works against every lane\ncurl -c jar -b jar ${stackBase()}/lane/php/session\ncurl -b jar ${stackBase()}/lane/rust/session   # same session_id, user_id, csrf_token\ncurl -b jar ${stackBase()}/lane/go/session\ncurl -b jar -X POST -H "X-CSRF-TOKEN: <csrf_token>" ${stackBase()}/lane/rust/csrf`)
 
 const parseKey = (k: string) => unb64(k.replace(/^base64:/, ''))
 async function hmacSha1(key: Uint8Array, data: string) {
@@ -183,7 +211,29 @@ const tabs = computed(() => {
 </script>
 
 <template>
-  <WidgetFrame title="storage/sessions · laravel_session" :announce="ann" @reset="reset()">
+  <WidgetFrame title="storage/sessions · laravel_session" :announce="ann" :live="lv.st.value" @reset="reset()">
+    <template v-if="isLive">
+      <div class="wg-row">
+        <button type="button" class="wg-btn primary" :disabled="busy" @click="liveAuth('login')">log in as demo@example.com (php)</button>
+        <button type="button" class="wg-btn" :disabled="busy" @click="liveAuth('logout')">log out</button>
+        <button type="button" class="wg-btn" :disabled="busy" @click="refresh">re-read session</button>
+        <label class="wg-check"><input v-model="badCsrf" type="checkbox" @change="refresh" /> send a wrong CSRF token</label>
+      </div>
+      <p class="wg-hint">{{ liveMsg || 'reading the session…' }}</p>
+      <div class="wg-two">
+        <div v-for="l in LANES3" :key="l" class="wg-box on" :data-lane="l" style="display:block">
+          <LanePill :lane="(rows[l]?.lane || l) as any" /> <span class="wg-dim">GET /lane/{{ l }}/session {{ rows[l] ? rows[l].sMs + 'ms' : '' }}</span>
+          <dl v-if="rows[l]" class="wg-kv">
+            <dt>session_id</dt><dd>{{ rows[l].sess?.session_id ? String(rows[l].sess.session_id).slice(0, 12) + '…' : '(none)' }}</dd>
+            <dt>user_id</dt><dd :class="rows[l].sess?.user_id ? 'wg-ok' : 'wg-dim'">{{ rows[l].sess?.user_id ?? 'guest' }}</dd>
+            <dt>csrf_token</dt><dd>{{ rows[l].sess?.csrf_token ? String(rows[l].sess.csrf_token).slice(0, 12) + '…' : '(none)' }}</dd>
+            <dt>POST /csrf</dt><dd v-if="rows[l].csrf"><b :class="rows[l].csrf.ok ? 'wg-ok' : 'wg-bad'">{{ rows[l].csrf.status }} {{ rows[l].csrf.ok ? 'valid' : 'mismatch' }}</b> <LanePill :lane="rows[l].csrf.lane as any" /></dd>
+          </dl>
+        </div>
+      </div>
+      <CodeOut :code="liveCurl" file="terminal" lang="shell" copy-label="copy" />
+    </template>
+    <template v-else>
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">cipher</span>
@@ -224,5 +274,6 @@ const tabs = computed(() => {
     </div>
     <p class="wg-hint">Both lanes run the same routine (<code>Encrypter::decrypt</code> + <code>CookieValuePrefix</code>, ported from Laravel). Result: <b :class="result?.status === 200 ? 'wg-ok' : 'wg-bad'">{{ statusText }}</b></p>
     <CodeOut :tabs="tabs" copy-label="copy" />
+    </template>
   </WidgetFrame>
 </template>

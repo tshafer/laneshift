@@ -5,6 +5,39 @@ import { evaluate, phpArr, type Flag } from './lib/flags.ts'
 import { lane as mlane, bypassCookie, type Decision, type Payload } from './lib/maintenance.ts'
 import { crc32 } from './lib/hash.ts'
 
+import { useLive } from './kit/live'
+import { csrf, post } from './kit/lanes'
+
+// ---- live: flags are written by the go lane into the shared Laravel cache and read back by the rust and go lanes;
+// the maintenance drill writes the real storage/framework/down file, probes every lane, and ALWAYS brings the stack back up.
+const lv = useLive()
+const isLive = computed(() => lv.st.value.mode !== 'simulated')
+type Rd = { lane: string; status: number; text: string }
+const rdFlag = ref<Rd[]>([]), drill = ref<(Rd & { retry: string; path: string })[]>([]), drillBusy = ref(false), liveNote = ref('')
+const short = (h: any): Rd => ({ lane: h.lane, status: h.status, text: JSON.stringify(h.json ?? h.text).slice(0, 360) })
+async function liveFlag() {
+  const body = { name: name.value, enabled: f.value.enabled, percentage: f.value.percentage, users: flag.value.users }
+  const w = await post(lv.call, 'go', '/features', body); if (!w) return
+  const out: Rd[] = [{ ...short(w), text: 'POST /lane/go/features ' + JSON.stringify(body) + ' → ' + short(w).text }]
+  if (w.status === 422) liveNote.value = 'the demo lanes only manage the flags new-checkout and dark-banner: ' + (w.json?.error ?? '')
+  else liveNote.value = ''
+  const r = await lv.call('/lane/rust/flags'); if (r) out.push({ ...short(r), text: 'GET /lane/rust/flags → ' + JSON.stringify((r.json?.flags ?? []).filter((x: any) => x.name === name.value)) })
+  const g = await lv.call('/lane/go/features'); if (g) out.push({ ...short(g), text: 'GET /lane/go/features → ' + JSON.stringify((g.json?.flags ?? []).filter((x: any) => x.name === name.value)) })
+  rdFlag.value = out
+}
+async function liveDrill() {
+  drillBusy.value = true; drill.value = []
+  try {
+    await csrf(lv.call)  // fetch the token while the app is still up
+    const d = await post(lv.call, 'go', '/maintenance/down', {}); if (!d) return
+    drill.value.push({ ...short(d), text: 'php artisan down equivalent: wrote storage/framework/down (retry 30)', retry: '', path: 'POST /lane/go/maintenance/down' })
+    for (const l of ['php', 'rust', 'go'] as const) { const h = await lv.call(`/lane/${l}/session`); if (h) drill.value.push({ ...short(h), text: h.status === 503 ? 'Service Unavailable' : 'passed', retry: h.headers['retry-after'] ?? '', path: `GET /lane/${l}/session` }) }
+  } finally {
+    const u = await post(lv.call, 'go', '/maintenance/up', {})
+    if (u) drill.value.push({ ...short(u), text: 'removed the down file, stack is up again', retry: '', path: 'POST /lane/go/maintenance/up' })
+    drillBusy.value = false
+  }
+}
 const tab = ref<'flags' | 'maint'>('flags')
 const name = ref('new-checkout')
 const f = ref<Flag>({ enabled: true, percentage: 25, users: [], lanes: [] })
@@ -83,7 +116,7 @@ const ann = computed(() => tab.value === 'flags' ? `${onCount.value} of ${N} use
 </script>
 
 <template>
-  <WidgetFrame title="storage/framework/down · laneshift:feature:*" :announce="ann" note="crc32 + HMAC via WebCrypto" @reset="reset">
+  <WidgetFrame title="storage/framework/down · laneshift:feature:*" :announce="ann" note="the dots and decision table below run the same algorithm in your browser" :live="lv.st.value" @reset="reset">
     <div class="wg-presets" role="tablist" aria-label="Section">
       <button v-for="t in [['flags', 'feature flags'], ['maint', 'maintenance mode']]" :key="t[0]" type="button" role="tab" class="wg-btn" :aria-selected="tab === t[0]" :aria-pressed="tab === t[0]" @click="tab = t[0] as any">{{ t[1] }}</button>
     </div>
@@ -122,6 +155,9 @@ const ann = computed(() => tab.value === 'flags' ? `${onCount.value} of ${N} use
         </dl>
         <div class="wg-row"><button type="button" class="wg-btn sm" :aria-pressed="sel === null" @click="sel = sel === null ? '1' : null">probe a guest (no user)</button></div>
       </div>
+      <div v-if="isLive" class="wg-row"><button type="button" class="wg-btn primary" @click="liveFlag">save flag via go → read back from rust and go</button><span class="wg-hint">real Redis entry <code>laneshift:feature:{{ name }}</code>, shared by every lane</span></div>
+      <div v-if="isLive && liveNote" class="wg-bad">{{ liveNote }}</div>
+      <div v-if="rdFlag.length" class="wg-log" style="max-height:none"><div v-for="(r, i) in rdFlag" :key="i"><LanePill :lane="r.lane as any" /> <b :class="r.status < 400 ? 'wg-ok' : 'wg-bad'">{{ r.status }}</b> <span style="overflow-wrap:anywhere">{{ r.text }}</span></div></div>
       <CodeOut :tabs="fcode" copy-label="copy as code" />
     </template>
 
@@ -161,6 +197,8 @@ const ann = computed(() => tab.value === 'flags' ? `${onCount.value} of ${N} use
         <template v-if="cookieShown"><dt>sent cookie</dt><dd>laravel_maintenance={{ cookieShown }}</dd></template>
         <dt>why</dt><dd>{{ dec.why }}</dd>
       </dl>
+      <div v-if="isLive" class="wg-row"><button type="button" class="wg-btn primary" :disabled="drillBusy" @click="liveDrill">{{ drillBusy ? 'drill running…' : 'real drill: down → probe php, rust, go → up' }}</button><span class="wg-hint">takes the demo stack down for about a second, then restores it automatically</span></div>
+      <div v-if="drill.length" class="wg-log" style="max-height:none"><div v-for="(r, i) in drill" :key="i"><LanePill :lane="r.lane as any" /> {{ r.path }} → <b :class="r.status === 503 ? 'wg-warn' : r.status < 400 ? 'wg-ok' : 'wg-bad'">{{ r.status }}</b> {{ r.text }}<span v-if="r.retry"> · Retry-After: {{ r.retry }}</span></div></div>
       <CodeOut :tabs="mcode" copy-label="copy as artisan" />
     </template>
   </WidgetFrame>

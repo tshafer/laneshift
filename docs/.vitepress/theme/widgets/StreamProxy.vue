@@ -4,6 +4,49 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { b64, hex } from './lib/hash'
 import { describeFrame, encodeFrame, OPCODES, tunnelDecision, wsAccept, wsKey, type LaneAnswer, type Step } from './lib/stream'
 
+import { probe, stackBase, useLive } from './kit/live'
+
+// ---- live: real SSE (a fetch stream, so response headers are readable) and a real WebSocket, both through the proxy
+const lv = useLive()
+const isLive = computed(() => lv.st.value.mode !== 'simulated')
+type LEv = { dt: number; text: string }
+const lsse = reactive({ open: false, status: 0, headers: [] as [string, string][], lane: '', ev: [] as LEv[], err: '', total: 0 })
+const lws = reactive({ open: false, err: '', lane: '', msgs: [] as { dir: string; text: string }[], hs: '' })
+const lmsg = ref('hello lane')
+let ctl: AbortController | undefined, sock: WebSocket | undefined
+async function liveSse() {
+  if (lsse.open) { ctl?.abort(); return }
+  if (!(await probe())) { lv.st.value = { ...lv.st.value, mode: 'simulated', why: 'stack offline' }; return }
+  ctl = new AbortController(); Object.assign(lsse, { open: true, status: 0, headers: [], lane: '', ev: [], err: '', total: 0 })
+  const path = `/lane/${lane.value}/sse?count=8&interval=600`, t0 = performance.now()
+  try {
+    const r = await fetch(stackBase() + path, { headers: { Accept: 'text/event-stream' }, signal: ctl.signal })
+    const hs = ['content-type', 'cache-control', 'x-accel-buffering', 'transfer-encoding', 'x-laneshift-lane', 'x-laneshift-request-id']
+    lsse.status = r.status; lsse.lane = r.headers.get('x-laneshift-lane') || '?'
+    lsse.headers = hs.filter((h) => r.headers.has(h)).map((h) => [h, r.headers.get(h)!])
+    lv.st.value = { mode: 'live', lane: lsse.lane, status: r.status, ms: Math.round(performance.now() - t0), url: 'GET ' + path, base: stackBase(), why: '' }
+    const rd = r.body!.getReader(), dec = new TextDecoder(); let buf = '', last = performance.now()
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break
+      const now = performance.now(); buf += dec.decode(value, { stream: true })
+      let i: number
+      while ((i = buf.indexOf('\n\n')) >= 0) { const chunk = buf.slice(0, i); buf = buf.slice(i + 2); lsse.ev.push({ dt: Math.round(now - last), text: chunk.replace(/\n/g, '  ') }); last = now; lsse.total = Math.round(now - t0) }
+    }
+  } catch (e: any) { if (e?.name !== 'AbortError') lsse.err = String(e?.message || e) }
+  lsse.open = false
+}
+function liveWs() {
+  if (sock && sock.readyState <= 1) { sock.close(); return }
+  const base = (stackBase() || location.origin).replace(/^http/, 'ws'), path = `/lane/${lane.value}/ws`
+  Object.assign(lws, { open: false, err: '', lane: '', msgs: [], hs: `GET ${path}  Upgrade: websocket` })
+  sock = new WebSocket(base + path)
+  sock.onopen = () => { lws.open = true; lws.hs += ' → 101 Switching Protocols (tunnelled by the proxy)' }
+  sock.onmessage = (m) => { let t = String(m.data); try { const j = JSON.parse(t); if (j.lane) lws.lane = j.lane } catch { /* text */ } lws.msgs.push({ dir: '←', text: t }); lv.st.value = { ...lv.st.value, mode: 'live', lane: lws.lane || lane.value, status: 101, url: 'WS ' + path, base: stackBase() } }
+  sock.onerror = () => { lws.err = `handshake failed: ${lane.value} has no WebSocket endpoint behind ${path} (the browser hides the HTTP status)` }
+  sock.onclose = () => { lws.open = false }
+}
+function liveSend() { if (sock?.readyState === 1) { sock.send(lmsg.value); lws.msgs.push({ dir: '→', text: lmsg.value }) } }
+onBeforeUnmount(() => { ctl?.abort(); sock?.close() })
 const mode = ref<'sse' | 'ws'>('sse')
 const lane = ref<'rust' | 'go' | 'php'>('rust')
 const modes = [{ id: 'sse', label: 'SSE stream' }, { id: 'ws', label: 'WebSocket upgrade' }]
@@ -128,11 +171,29 @@ const ann = computed(() => announce.value)
 </script>
 
 <template>
-  <WidgetFrame title="proxy/stream.go · SSE and WebSocket" :announce="ann" note="timers scaled: idle timeout 5m shown as seconds" @reset="reset">
+  <WidgetFrame title="proxy/stream.go · SSE and WebSocket" :announce="ann" note="offline sim: timers scaled, idle timeout 5m shown as seconds" :live="lv.st.value" @reset="reset">
     <div class="wg-row">
       <Presets v-model="mode" :items="modes" label="mode" />
       <Presets v-model="lane" :items="lanesOpt" label="lane" />
     </div>
+
+    <template v-if="isLive">
+      <template v-if="mode === 'sse'">
+        <div class="wg-row"><button type="button" class="wg-btn primary" @click="liveSse">{{ lsse.open ? '■ close stream' : '▶ GET /lane/' + lane + '/sse (8 events, 600ms apart)' }}</button><span v-if="lsse.status" class="wg-hint">HTTP {{ lsse.status }} answered by <LanePill :lane="lsse.lane as any" /></span></div>
+        <dl v-if="lsse.headers.length" class="wg-kv"><template v-for="[k, v] in lsse.headers" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></dl>
+        <div class="wg-log" role="log" aria-label="SSE events as they arrived" style="max-height:220px">
+          <div v-for="(e, i) in lsse.ev" :key="i"><span class="wg-dim">+{{ e.dt }}ms</span> {{ e.text }}</div>
+          <span v-if="!lsse.ev.length" class="wg-dim">open the stream: each event arrives ~600ms after the last, one flush per write (a buffering proxy would deliver them all at the end, after ~5s).</span>
+          <div v-if="lsse.err" class="wg-bad">{{ lsse.err }}</div>
+        </div>
+        <p v-if="lsse.total" class="wg-hint">{{ lsse.ev.length }} events over {{ lsse.total }}ms, <code>X-Accel-Buffering: no</code> added by the proxy.</p>
+      </template>
+      <template v-else>
+        <div class="wg-row"><button type="button" class="wg-btn primary" @click="liveWs">{{ lws.open ? '■ close' : '▶ new WebSocket(/lane/' + lane + '/ws)' }}</button><input v-model="lmsg" class="wg-input grow" aria-label="message" :disabled="!lws.open" @keyup.enter="liveSend" /><button type="button" class="wg-btn" :disabled="!lws.open" @click="liveSend">send</button><span v-if="lws.lane" class="wg-hint">messages come from <LanePill :lane="lws.lane as any" /></span></div>
+        <div class="wg-log" role="log" aria-label="WebSocket messages" style="max-height:220px"><div class="wg-dim">{{ lws.hs }}</div><div v-for="(m, i) in lws.msgs" :key="i"><span class="wg-dim">{{ m.dir }}</span> {{ m.text }}</div><div v-if="lws.err" class="wg-bad">{{ lws.err }}</div></div>
+      </template>
+    </template>
+    <template v-else>
 
     <div class="wg-flow stack">
       <LaneBox lane="none" title="browser" :sub="mode === 'sse' ? 'EventSource' : 'new WebSocket()'" on />
@@ -214,6 +275,7 @@ const ann = computed(() => announce.value)
     </template>
 
     <CodeOut v-model="codeTab" :tabs="tabs" copy-label="copy" />
+    </template>
   </WidgetFrame>
 </template>
 
