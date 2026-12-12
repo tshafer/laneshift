@@ -4,7 +4,7 @@ A lane reads and writes the same files Laravel does, and it can push realtime ev
 
 ## Try it
 
-<ClientOnly><StorageBroadcast/></ClientOnly>
+<StorageBroadcast/>
 
 Step through an S3 presigned URL and a Pusher auth signature and watch the real HMACs being built.
 

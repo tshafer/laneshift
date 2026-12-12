@@ -54,7 +54,7 @@ function toggleTheme() {
   const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   const next = cur === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('ls-theme', next); } catch (_) {}
+  try { localStorage.setItem('vitepress-theme-appearance', next); } catch (_) {}
 }
 document.getElementById('theme').onclick = toggleTheme;
 addEventListener('keydown', (e) => {
@@ -62,12 +62,9 @@ addEventListener('keydown', (e) => {
   toggleTheme();
 });
 
-// scroll reveals
-const rv = document.querySelectorAll('.rv');
-if ('IntersectionObserver' in window) {
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .1 });
-  rv.forEach((el) => io.observe(el));
-} else rv.forEach((el) => el.classList.add('in'));
+// scroll reveals: only what starts below the fold is hidden, so nothing already painted blinks out and back
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.remove('pre'); io.unobserve(e.target); } }), { threshold: .1 });
+document.querySelectorAll('.rv').forEach((el) => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); io.observe(el); } });
 
 // ---- render-lane switcher: timing history and the Compare panel (switchable pages only; see demo/render-pages.md) ----
 (function () {

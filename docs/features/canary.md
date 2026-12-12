@@ -2,7 +2,7 @@
 
 Send a share of one route to another lane, and take it back automatically if that lane starts failing.
 
-<ClientOnly><CanaryRollout/></ClientOnly>
+<CanaryRollout/>
 
 ```php
 // config/laneshift.php

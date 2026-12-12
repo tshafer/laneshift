@@ -134,9 +134,9 @@ tr:last-child td{border-bottom:0}
 @media(max-width:560px){.statusbar .hide-s{display:none}}
 
 /* scroll reveal */
-.js .rv{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
-.js .rv.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}.badge.live::before{animation:none}.pkt{display:none}}
+.rv{transition:opacity .5s,transform .5s}
+.rv.pre{opacity:0;transform:translateY(8px)}
+@media(prefers-reduced-motion:reduce){.rv.pre{opacity:1;transform:none}.rv{transition:none}.badge.live::before{animation:none}.pkt{display:none}}
 
 /* render-lane switcher (footer pills, timing history, compare panel) */
 .pills{gap:4px!important}

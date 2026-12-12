@@ -4,7 +4,7 @@ A lane can validate JSON input with Laravel's own rule strings and answer with L
 
 ## Try it
 
-<ClientOnly><ValidationPlayground/></ClientOnly>
+<ValidationPlayground/>
 
 Type some input and rules and see the messages and the 422 body.
 

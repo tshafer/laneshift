@@ -2,7 +2,7 @@
 
 The proxy serves `GET /__laneshift/console` (HTML), `GET /__laneshift/stats` (JSON: per lane `rps, p50, p95, p99, errors, inflight`; per route `lane, hits, canary, cache hit rate, shadow diff rate`; uptime) and `GET /__laneshift/stream` (SSE, one snapshot a second). Access is loopback only, or `Authorization: Bearer <token>` when `console.token` is set.
 
-<ClientOnly><LiveConsole/></ClientOnly>
+<LiveConsole/>
 
 ```php
 // config/laneshift.php

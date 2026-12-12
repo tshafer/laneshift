@@ -78,7 +78,7 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
                 meta name="csrf-token" content=(c.token);
                 meta name="color-scheme" content="dark light";
                 title { (e(title)) " · laneshift" }
-                (PreEscaped("<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>"))
+                (PreEscaped("<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('vitepress-theme-appearance');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>"))
                 link rel="stylesheet" href="/demo/demo.css";
                 link rel="stylesheet" href="/shared/header.css";
                 link rel="stylesheet" href="/shared/highlight.css";

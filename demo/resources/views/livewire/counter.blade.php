@@ -8,9 +8,9 @@
       to: document.getElementById('sb-lane').textContent,
       async go() { const r = await lane((this.to === 'rust' ? '/search' : '/lane/' + this.to + '/search') + '?q=' + encodeURIComponent(this.q)); this.lane = r.lane; this.ms = r.ms.toFixed(1); this.rows = r.data ? r.data.results : []; },
       async check() { const r = await lane('/lane/' + this.to + '/csrf', { method: 'POST', json: {} }); this.csrf = r.status + ' ' + (r.data ? r.data.csrf : ''); } }" x-init="go()">
-    <h2>Product list <span class="badge" :class="lane || to" x-text="lane || '…'"></span> <span class="ms" x-text="ms + ' ms'"></span></h2>
+    <h2>Product list <span class="badge" :class="lane || to" x-text="lane || '…'"></span> <span class="ms" x-text="ms + ' ms'">– ms</span></h2>
     <div class="row"><input x-model="q" @keyup.enter="go()" aria-label="Search"> <button type="button" @click="go()" x-text="'Search (' + { php: 'PHP', rust: 'Rust', go: 'Go' }[to] + ')'">Search</button>
       <button type="button" @click="check()" id="lw-csrf" x-text="'POST with CSRF (' + { php: 'PHP', rust: 'Rust', go: 'Go' }[to] + ')'">POST with CSRF</button> <span id="lw-csrf-out" x-text="csrf"></span></div>
-    <ul id="lw-list"><template x-for="p in rows" :key="p.id"><li><span x-text="p.name"></span> <span class="mut" x-text="'$' + p.price"></span></li></template></ul>
+    <ul id="lw-list" style="min-height:8rem"><template x-for="p in rows" :key="p.id"><li><span x-text="p.name"></span> <span class="mut" x-text="'$' + p.price"></span></li></template></ul>
   </div>
 </div>

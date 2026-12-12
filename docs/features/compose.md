@@ -1,6 +1,6 @@
 # Docker compose
 
-<ClientOnly><ComposeGenerator/></ClientOnly>
+<ComposeGenerator/>
 
 ```bash
 php artisan laneshift:compose            # write the files

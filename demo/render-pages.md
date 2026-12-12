@@ -62,7 +62,7 @@ Whitespace between tags is not significant (the test collapses it); everything e
 <meta name="csrf-token" content="T">
 <meta name="color-scheme" content="dark light">
 <title>{title} · laneshift</title>
-<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('vitepress-theme-appearance');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/demo/demo.css">
 </head>
 <body>

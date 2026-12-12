@@ -13,7 +13,7 @@ function toggleTheme() {
   const el = document.documentElement
   const dark = (el.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark'
   el.dataset.theme = dark ? 'light' : 'dark'
-  try { localStorage.setItem('theme', el.dataset.theme) } catch {}
+  try { localStorage.setItem('vitepress-theme-appearance', el.dataset.theme) } catch {}
 }
 $$('#theme,#theme2').forEach(b => b.addEventListener('click', toggleTheme))
 
@@ -72,7 +72,6 @@ const LOGO = { 1: 'routes', 2: 'session', 3: 'f-auth', 4: 'f-csrf', 5: 'cache', 
 const logo = n => LOGO[n] ? `<svg class="dm-ico iso fl" viewBox="0 0 64 54" data-dmi="${LOGO[n]}" aria-hidden="true"><g class="ic"></g></svg>` : ''
 const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no">${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${logo(n)}<h3>${esc(t)}</h3><p>${esc(d)}</p>${featLinks(n)}</div>`
 const loadLogos = async () => {
-  if (!document.querySelector('link[data-fl]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'shared/demo-iso.css'; l.dataset.fl = 1; document.head.append(l) }
   try {
     const t = await (await fetch('art/demo-iso.svg')).text(), sym = {}
     for (const m of t.matchAll(/<symbol id="dmi-([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)) sym[m[1]] = m[2]
@@ -242,5 +241,5 @@ pl.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { e.
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close() })
 
 /* ---------- scroll reveals ---------- */
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }), { threshold: .12 })
-$$('.reveal').forEach(el => io.observe(el))
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.remove('pre'); io.unobserve(e.target) } }), { threshold: .12 })
+$$('.reveal').forEach(el => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); io.observe(el) } })
