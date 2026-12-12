@@ -1,7 +1,7 @@
 // Package helpers is the Laravel-flavoured layer over the raw laneshift package:
 // boot once, then cache / lock / session / queue / throttle / flags / sanctum in one to three lines.
 //
-// Every helper is a thin wrapper. The raw API (github.com/tshafer/laneshift/go) is untouched and
+// Every helper is a thin wrapper. The raw API (github.com/dply-io/laneshift/go) is untouched and
 // stays reachable through App.Raw*, and each helper's doc comment names the raw call it expands to
 // on a "raw:" line. Nothing here uses reflection on a hot path.
 //
@@ -24,7 +24,7 @@ import (
 	"strings"
 
 	"github.com/redis/go-redis/v9"
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 // App is the booted lane: one value holding every collaborator the raw API needs, built from the

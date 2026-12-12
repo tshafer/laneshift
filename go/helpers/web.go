@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 // Middleware is the standard net/http decorator.

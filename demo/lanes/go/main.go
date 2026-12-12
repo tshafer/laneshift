@@ -18,8 +18,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	laneshift "github.com/tshafer/laneshift/go"
-	"github.com/tshafer/laneshift/go/helpers"
+	laneshift "github.com/dply-io/laneshift/go"
+	"github.com/dply-io/laneshift/go/helpers"
 	"laneshift-demo-go/models"
 )
 

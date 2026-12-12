@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
-	"github.com/tshafer/laneshift/go/helpers"
+	laneshift "github.com/dply-io/laneshift/go"
+	"github.com/dply-io/laneshift/go/helpers"
 )
 
 // Each benchmark pair runs the same work through the raw API and through the helper. The helper

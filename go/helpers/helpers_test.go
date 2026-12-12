@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
-	"github.com/tshafer/laneshift/go/helpers"
+	laneshift "github.com/dply-io/laneshift/go"
+	"github.com/dply-io/laneshift/go/helpers"
 )
 
 var bg = context.Background()

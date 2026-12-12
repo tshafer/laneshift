@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 // FlagRef is one shared feature flag: `flag('beta')`.

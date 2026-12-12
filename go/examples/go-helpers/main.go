@@ -16,7 +16,7 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/tshafer/laneshift/go/helpers"
+	"github.com/dply-io/laneshift/go/helpers"
 )
 
 type Receipt struct {

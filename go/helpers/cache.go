@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 // Cache is Laravel's Cache facade over the shared Redis store: seconds are plain ints, values are

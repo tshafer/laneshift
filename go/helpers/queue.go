@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 // Queue is Laravel's Queue facade for lane jobs: Push to dispatch, Handle/On to register a handler
