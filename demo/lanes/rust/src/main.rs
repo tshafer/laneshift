@@ -1,6 +1,7 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
 mod lab;
 mod models;
+mod pages;
 
 use axum::{
     extract::{ws::{Message, WebSocket, WebSocketUpgrade}, FromRef, Query, State},
@@ -103,6 +104,7 @@ async fn main() {
         .route("/lane/rust/ping", get(ping))
         .route("/lane/rust/sse", get(sse))
         .route("/lane/rust/ws", get(ws))
+        .fallback(pages::serve) // fallback lane: exported pages + static pass-through (pages.rs)
         .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer));
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())
