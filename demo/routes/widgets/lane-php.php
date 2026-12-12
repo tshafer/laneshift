@@ -2,7 +2,6 @@
 // The PHP lane's side of every /lane/<lane>/... endpoint the Rust and Go lanes serve (demo/lanes/PARITY.md). Where the two lanes name
 // one thing differently, both names are served. POSTs need X-Laneshift-Demo: 1 or X-CSRF-TOKEN (checked in the controller).
 use App\Http\Controllers\LaneParityController as P;
-use App\Http\Controllers\Round3GoController;
 use Illuminate\Support\Facades\Route;
 
 $noCsrf = [\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class];
@@ -17,11 +16,6 @@ Route::prefix('lane/php')->group(function () use ($noCsrf) {
     Route::get('/resources', [P::class, 'resources']);
     Route::get('/export/products.csv', [P::class, 'exportCsv']);
     Route::get('/export/products.json', [P::class, 'exportJson']);
-
-    // Go names for what /lane/php already serves in Rust's shape (see PARITY.md)
-    Route::get('/signed/make', [Round3GoController::class, 'signedMake']);
-    Route::post('/crypt', [Round3GoController::class, 'crypt']);
-    Route::post('/hash', [Round3GoController::class, 'hash']);
 
     // sanctum
     Route::get('/whoami', [P::class, 'whoami']);
