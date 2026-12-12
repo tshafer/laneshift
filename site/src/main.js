@@ -1,9 +1,12 @@
 import './style.css'
+import { initNav } from './nav.js'
 
 const $ = (s, r = document) => r.querySelector(s)
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+initNav(Object.values(import.meta.glob('../../docs/bench/results.json', { eager: true, import: 'default' }))[0])
 
 /* ---------- theme ---------- */
 function toggleTheme() {
