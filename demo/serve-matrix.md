@@ -60,5 +60,7 @@ whatever the fallback is; their pages say `pinned to PHP: needs artisan` where a
 | `/checkout` | POST | yes | no | no | dispatches a Laravel job |
 | `/login` | any | yes | no | no | validation, flash and auth guard |
 | `/logout` | POST | yes | no | no | auth guard |
+| `/shared/*` | GET | yes | no | no | the shared header, menu and art-token assets every page loads; PHP serves them from site/public so a fallback lane can never unstyle the site |
+| `/art/*` | GET | yes | no | no | the isometric art sprite the menu inlines; same reason |
 | `/up` | GET | yes | no | no | Laravel health route |
 | `/*` | POST, PUT, PATCH, DELETE | yes | no | no | no lane implements writes outside /lane/*; one catch-all pin keeps them on PHP |
