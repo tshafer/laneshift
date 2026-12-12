@@ -76,6 +76,13 @@ its own copy after a lane writes, because lanes do not publish on bentocache's b
 `laneshift-proxy` names its origin app `php` whatever it is. The export writes AdonisJS as
 both `lanes.php` and `lanes.node` with `fallback_lane: node`, so no proxy change is needed.
 
+Two proxy features recognise sessions by Laravel's cookie naming (`*_session`):
+
+- **Response cache** (`cache:`): the proxy would not see `adonis-session` and would serve one
+  user's response to another, so the export refuses `cache` without `vary: ['Cookie']`.
+  With it, entries are per cookie header (safe, and rarely a hit for logged-in users).
+- **Canary**: `sticky: "session"` (the proxy's default) does not find the cookie. Use `sticky: "ip"`.
+
 ## Not supported in the lanes
 
 - Encryption drivers other than `aes256gcm`: `legacy` (AdonisJS 6 upgrades), `aes256cbc`,
@@ -86,5 +93,6 @@ both `lanes.php` and `lanes.node` with `fallback_lane: node`, so no proxy change
   lanes expires after `age`), no flash, no login or logout.
 - Lanes trust the user id in the session; they do not re-check that the user still exists.
 - `dynamodb`, `file` and `memory` session stores.
+- Echoing `X-Laneshift-Request-Id` / `traceparent`, and the lane logging of ARCHITECTURE.md §13.
 - A `_csrf` value in a JSON body or the query string (AdonisJS accepts both). Send the
   `x-csrf-token` header from JavaScript.

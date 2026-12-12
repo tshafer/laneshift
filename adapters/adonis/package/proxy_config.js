@@ -19,6 +19,11 @@ export function toProxyConfig({ app_url: appUrl, lanes = {}, routes = [], ...res
     if (!Object.hasOwn(all, route.lane)) {
       throw new Error(`route ${i} (${route.path}): unknown lane "${route.lane}"`)
     }
+    // The proxy skips its response cache for cookies named *_session, which
+    // `adonis-session` is not: without this, one user's page is served to the next.
+    if (route.cache && !route.cache.vary?.some((name) => name.toLowerCase() === 'cookie')) {
+      throw new Error(`route ${i} (${route.path}): cache needs vary: ['Cookie'] on AdonisJS`)
+    }
   }
   const fallback = rest.fallback_lane ?? 'node'
   if (!Object.hasOwn(all, fallback)) throw new Error(`fallback_lane: unknown lane "${fallback}"`)
