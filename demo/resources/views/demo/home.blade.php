@@ -46,6 +46,8 @@
  ['/demo/shadow','Shadow requests','Rust answers; PHP is replayed in the background and diffed.','rust'],
  ['/demo/ops','Ops: maintenance, flags, suggest, compose','php artisan down hits every lane; feature flags shared with the lanes; which routes to move next; Docker stack.','php'],
  ['/demo/edge','Edge: streams, tracing, rate limit','SSE and WebSocket through the proxy, request id + traceparent, JSON access log, edge rate limit on Laravel\'s Redis keys.','go'],
+ ['/lane/rust/lab','Sanctum tokens (Rust lab)','Mint a personal access token and call a protected route with abilities, served by the Rust lane.','rust'],
+ ['/lane/go/round2','Sanctum tokens (Go lab)','The same token flow in the Go lane, plus its rate limit, tracing and flags.','go'],
  ['/demo/bench','Benchmarks','The same endpoint in PHP, Rust and Go through the proxy, measured on this machine.','go'],
  ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.','php'],
  ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.','php'],

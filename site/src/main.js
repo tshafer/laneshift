@@ -33,12 +33,20 @@ const FEATURES = [
   ['Shadow requests', 'Replay sampled GETs against PHP and diff status, body and latency.'],
   ['Doctor and proxy', 'laneshift:doctor audits setup; proxy binary or Caddy, Nginx and Traefik rules.'],
 ]
-// Round-2 features 11-18 are listed in ARCHITECTURE.md as they land. Add [title, description] here
-// (in order) when one does; the rest render as reserved slots rather than invented claims.
-const ROUND2 = []
+// Round-2 features 11-18 (ARCHITECTURE.md §11-§20), in order.
+const ROUND2 = [
+  ['Sanctum tokens', 'Bearer id|secret checked against personal_access_tokens, with abilities, expiry and 401/403 like Laravel.'],
+  ['Shared rate limits', 'Same Redis keys as Illuminate RateLimiter, so PHP, Rust and Go count against one limit; optional at the proxy edge.'],
+  ['Tracing', 'Request id and W3C traceparent from the proxy through every lane, echoed back; optional OTLP export.'],
+  ['Maintenance mode', 'php artisan down also answers 503 in the lanes, with except paths and secret bypass as in Laravel.'],
+  ['Feature flags', 'One flag entry in the Laravel cache, evaluated by percentage, user and lane in PHP and the lanes.'],
+  ['Streaming', 'SSE flushed per write and WebSocket tunnelled through the proxy, no buffering.'],
+  ['Access log', 'One JSON line per request: trace ids, lane, route, status, duration, rate-limit and shadow flags.'],
+  ['Bench and tooling', 'laneshift-bench, plus make:lane, suggest and compose commands to add and pick lanes.'],
+]
 const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
 $('#feat').innerHTML = FEATURES.map((f, i) => cell(i + 1, ...f)).join('')
-$('#feat2').innerHTML = Array.from({ length: 8 }, (_, i) => ROUND2[i] ? cell(11 + i, ...ROUND2[i]) : cell(11 + i, 'Reserved', 'Lands with round 2. Listed here once it is in ARCHITECTURE.md.', true)).join('')
+$('#feat2').innerHTML = ROUND2.map((f, i) => cell(11 + i, ...f)).join('')
 
 /* ---------- route matching (shared by hero + playground) ---------- */
 const globRe = g => new RegExp('^' + g.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$')
