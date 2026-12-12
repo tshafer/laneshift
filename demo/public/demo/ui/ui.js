@@ -71,6 +71,7 @@
     })();
     return { end: (r) => fin(r) };
   }
+  LS.trip = trip; // exposed so pages that use raw fetch() can animate the diorama too
 
   /* ---- wrap lane(): animate every call, toast failures and writes ---- */
   const orig = window.lane; let inflight = 0, lastBtn = null;

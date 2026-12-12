@@ -7,8 +7,6 @@
     if (!on) { lab.textContent = 'no saved copy'; return; }
     void bar.offsetWidth; bar.style.transition = 'width 60s linear'; bar.style.width = '0%'; let n = 60; lab.textContent = 'saved copy: 60 s left';
     timer = setInterval(() => { n--; lab.textContent = n > 0 ? `saved copy: ${n} s left` : 'saved copy expired'; if (n <= 0) clearInterval(timer); }, 1000); };
-  PB.explain(/rcache\/catalog/, (d) => d.cache === 'BYPASS' ? 'BYPASS. The proxy looked at the answer and decided it must not be saved (for example the lane said Cache-Control: private, or it set a cookie). PHP answered every time.' : d.cache === 'HIT' ? 'HIT. The proxy had a saved copy and answered by itself: PHP was never asked. That is why it is so fast.' : d.cache ? 'MISS. The proxy had nothing saved, so PHP built the catalog. The proxy now keeps a copy for 60 seconds.' : 'No cache header came back, so the proxy cache is not active on this route.');
-  PB.explain(/rcache\/product/, () => 'PHP changed a price, then told the proxy to forget every copy tagged "products". The next catalog request will be a MISS.');
   document.addEventListener('ls:call', (e) => {
     const d = e.detail;
     if (d.path === '/demo/rcache/catalog') {

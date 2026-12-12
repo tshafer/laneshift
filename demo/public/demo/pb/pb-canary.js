@@ -26,5 +26,4 @@
     dot.animate([{ transform: `translate(${x0}px,${y0}px)` }, { transform: `translate(${x1}px,${y1}px)` }], { duration: 520 + Math.random() * 160, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }).finished.then(() => {
       bay.classList.add('on'); setTimeout(() => bay.classList.remove('on'), 160); if (!d.ok) PB.play(bay, 'pb-shake'); setTimeout(() => dot.remove(), 900); }).catch(() => dot.remove());
   });
-  PB.explain(/canary/, (d) => d.canary ? (d.canary === 'canary' ? 'This visitor was in the canary slice, so the proxy sent them to Go instead of PHP.' : 'This visitor was in the stable group, so PHP answered as usual.') : d.path.includes('failing') ? 'Told the Go lane to answer 500 on purpose, so we can see the rollback.' : d.path.includes('percent') ? 'PHP wrote the new slice size to Redis. The proxy reads it again within 2 seconds.' : '');
 })();
