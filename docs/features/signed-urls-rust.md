@@ -38,4 +38,4 @@ Build `request_url` from what the visitor used: `X-Forwarded-Proto` and `X-Forwa
 
 Both failures should answer `403`, which is what Laravel's `signed` middleware does. Distinguish them only if you want to tell the user their link expired.
 
-**Demo:** [/demo/signed-rust](/demo/signed-rust) signs in one lane, verifies in the other, and tampers with the link.
+**Demo:** <a href="/demo/signed-rust" target="_self">/demo/signed-rust</a> signs in one lane, verifies in the other, and tampers with the link.

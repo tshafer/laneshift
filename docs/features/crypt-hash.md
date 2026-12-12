@@ -31,6 +31,6 @@ ok := hash.Check("password", h)
 
 The demo's public endpoints encrypt with a key derived from `APP_KEY` (HMAC-SHA256 with a fixed label), never with `APP_KEY` itself: an open encrypt/decrypt endpoint on the real key would let anyone read or forge your encrypted cookies. Do the same if you expose one.
 
-Try it on the demo's [Crypt and Hash](/demo/crypt) page: encrypt in Go, decrypt in PHP, and the reverse.
+Try it on the demo's <a href="/demo/crypt" target="_self">Crypt and Hash</a> page: encrypt in Go, decrypt in PHP, and the reverse.
 
 The widget parses hashes rather than computing them: bcrypt and argon2id are intentionally expensive.

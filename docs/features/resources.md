@@ -28,4 +28,4 @@ laneshift.WriteJSON(w, 200, page)
 ```
 :::
 
-Try it on the demo's [Pagination](/demo/resources) page.
+Try it on the demo's <a href="/demo/resources" target="_self">Pagination</a> page.

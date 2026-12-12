@@ -24,6 +24,6 @@ mux.Handle("GET /dl/{id}", signed.Middleware()(handler)) // 403 {"message":"Inva
 
 Use `MakeRelative` / `make_relative` for links signed without the host (Laravel's `absolute: false`). Pass query keys to `ignore` when a client may add its own (Laravel's `hasValidSignatureWhileIgnoring`).
 
-Try it on the demo's [Signed URLs](/demo/signed) page.
+Try it on the demo's <a href="/demo/signed" target="_self">Signed URLs</a> page.
 
 The relative variant signs only path and query. Verification fails as `Invalid` (no key matches) or `Expired` (`expires` is in the past).

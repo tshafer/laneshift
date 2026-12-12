@@ -31,4 +31,4 @@ The output is key-for-key what Laravel 12 sends. One difference from older write
 
 For `previous` cursors, run the query in the opposite order (`WHERE id < ? ORDER BY id DESC LIMIT per+1`) and pass the rows as returned; `cursor_paginate` reverses them like `CursorPaginator` does.
 
-**Demo:** [/demo/resources-rust](/demo/resources-rust) pages through the products API from Rust and PHP side by side and checks the two bodies are identical.
+**Demo:** <a href="/demo/resources-rust" target="_self">/demo/resources-rust</a> pages through the products API from Rust and PHP side by side and checks the two bodies are identical.

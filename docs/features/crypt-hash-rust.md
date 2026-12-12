@@ -42,4 +42,4 @@ The demo's open encrypt/decrypt endpoints use a key *derived* from `APP_KEY` (HM
 
 If you verify a hash that came from a client rather than your database, cap the work factor first (a cost-31 bcrypt hash takes hours).
 
-**Demo:** [/demo/crypt-rust](/demo/crypt-rust): payloads, an encrypted cookie set in one lane and read in the other, and hashes checked across lanes.
+**Demo:** <a href="/demo/crypt-rust" target="_self">/demo/crypt-rust</a>: payloads, an encrypted cookie set in one lane and read in the other, and hashes checked across lanes.

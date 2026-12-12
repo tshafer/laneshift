@@ -36,4 +36,4 @@ Things that behave like Laravel on purpose:
 
 Known limits: `date` understands the ISO-like formats forms send, not everything `strtotime` does; `regex` uses the Rust `regex` crate (no look-around or backreferences); `email` is the RFC 5322 shape without DNS or spoof checks; `exists` counts *distinct* matching values (slightly stricter than Laravel when a column has duplicates). `exists`/`unique` take the table and column from the rule; the default column is the rule's own key, never a request-supplied key.
 
-**Demo:** [/demo/validation-rust](/demo/validation-rust) runs one form through Rust and PHP and compares the two 422 bodies.
+**Demo:** <a href="/demo/validation-rust" target="_self">/demo/validation-rust</a> runs one form through Rust and PHP and compares the two 422 bodies.
