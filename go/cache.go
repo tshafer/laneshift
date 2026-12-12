@@ -91,6 +91,26 @@ func (c *Cache) Put(ctx context.Context, key string, value any, ttl time.Duratio
 	return c.rdb.SetEx(ctx, c.Prefix+key, enc, time.Duration(secs)*time.Second).Err()
 }
 
+// Add stores a value only if the key does not exist (Cache::add) and reports
+// whether it was stored. ttl <= 0 stores it forever.
+func (c *Cache) Add(ctx context.Context, key string, value any, ttl time.Duration) (bool, error) {
+	enc, err := encodeCacheValue(value)
+	if err != nil {
+		return false, err
+	}
+	var d time.Duration
+	if ttl > 0 {
+		d = time.Duration(math.Max(1, math.Floor(ttl.Seconds()))) * time.Second
+	}
+	return c.rdb.SetNX(ctx, c.Prefix+key, enc, d).Result()
+}
+
+// Has reports whether a key exists (Cache::has; a stored null counts as missing, like Laravel).
+func (c *Cache) Has(ctx context.Context, key string) (bool, error) {
+	v, ok, err := c.Get(ctx, key)
+	return ok && v != nil, err
+}
+
 // Forget deletes a key and reports whether it existed.
 func (c *Cache) Forget(ctx context.Context, key string) (bool, error) {
 	n, err := c.rdb.Del(ctx, c.Prefix+key).Result()

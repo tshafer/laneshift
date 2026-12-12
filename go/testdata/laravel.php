@@ -117,6 +117,49 @@ case 'queue_inspect': // decode a payload the Go side pushed, as Laravel would
         'commandName' => $payload['data']['commandName'],
         'class' => get_class($obj), 'lane' => $obj->lane, 'handler' => $obj->handler, 'payload' => $obj->payload];
     break;
+// ---- round 2: rate limiting ----
+case 'rl_hit':
+case 'rl_state':
+case 'rl_clear':
+    $rl = new \Illuminate\Cache\RateLimiter(cacheRepo($cmd, $container));
+    if ($cmd['op'] === 'rl_hit') { $out['hits'] = $rl->hit($cmd['key'], $cmd['decay']); }
+    if ($cmd['op'] === 'rl_clear') { $rl->clear($cmd['key']); }
+    $out += [
+        'attempts' => (int) $rl->attempts($cmd['key']),
+        'available_in' => $rl->availableIn($cmd['key']),
+        'too_many' => $rl->tooManyAttempts($cmd['key'], $cmd['max'] ?? 3),
+        'remaining' => $rl->remaining($cmd['key'], $cmd['max'] ?? 3),
+    ];
+    break;
+case 'rl_clean':
+    $rl = new \Illuminate\Cache\RateLimiter(cacheRepo($cmd, $container));
+    $out = ['cleaned' => array_map(fn ($k) => $rl->cleanRateLimiterKey($k), $cmd['keys'])];
+    break;
+case 'rl_throttle': // the real ThrottleRequests middleware with a named limiter
+    $rl = new \Illuminate\Cache\RateLimiter(cacheRepo($cmd, $container));
+    $rl->for($cmd['name'], fn ($r) => \Illuminate\Cache\RateLimiting\Limit::perMinute($cmd['max'])->by($cmd['by']));
+    $mw = new \Illuminate\Routing\Middleware\ThrottleRequests($rl);
+    $req = \Illuminate\Http\Request::create('/x', 'GET');
+    try {
+        $res = $mw->handle($req, fn () => new \Illuminate\Http\Response('ok'), $cmd['name']);
+        $out = ['status' => $res->getStatusCode(), 'headers' => $res->headers->all()];
+    } catch (\Illuminate\Http\Exceptions\ThrottleRequestsException $e) {
+        $out = ['status' => $e->getStatusCode(), 'headers' => $e->getHeaders()];
+    }
+    break;
+case 'rl_signature': // ThrottleRequests::resolveRequestSignature for a user / a guest
+    $rl = new \Illuminate\Cache\RateLimiter(cacheRepo($cmd, $container));
+    $mw = new \Illuminate\Routing\Middleware\ThrottleRequests($rl);
+    $m = new ReflectionMethod($mw, 'resolveRequestSignature');
+    $req = \Illuminate\Http\Request::create('/x', 'GET', [], [], [], ['REMOTE_ADDR' => $cmd['ip']]);
+    if (isset($cmd['user_id'])) {
+        $req->setUserResolver(fn () => new class($cmd['user_id']) { function __construct(private $id) {} function getAuthIdentifier() { return $this->id; } });
+    } else {
+        $route = new \Illuminate\Routing\Route('GET', '/x', ['domain' => $cmd['domain'] ?? '']);
+        $req->setRouteResolver(fn () => $route);
+    }
+    $out = ['signature' => $m->invoke($mw, $req)];
+    break;
 }
 echo json_encode($out ?: new \stdClass, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
 }
