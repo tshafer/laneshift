@@ -1,0 +1,102 @@
+<?php
+
+namespace Laneshift\Commands;
+
+use Illuminate\Console\Command;
+use Laneshift\Models\Generator;
+use Laneshift\RouteMap;
+
+class MakeLaneCommand extends Command
+{
+    protected $signature = 'laneshift:make:lane {kind : rust|go} {name : project name, created at lanes/<name>}
+        {--route= : Route glob the lane serves, e.g. /reports/* (default /<name>/*)}
+        {--force : Overwrite existing files}';
+
+    protected $description = 'Scaffold a Rust or Go lane project wired to config, health route, maintenance mode, flags and models';
+
+    public function handle(): int
+    {
+        [$kind, $name] = [$this->argument('kind'), $this->argument('name')];
+        $route = $this->option('route') ?: "/$name/*";
+        if (! in_array($kind, RouteMap::LANES, true)) {
+            $this->error('kind must be rust or go');
+
+            return self::FAILURE;
+        }
+        if (! preg_match('/^[a-z][a-z0-9_-]*$/', $name)) {
+            $this->error('name must be lowercase letters, digits, - or _');
+
+            return self::FAILURE;
+        }
+        if (! preg_match('#^/[^*\s]*/\*$#', $route)) {
+            $this->error('--route must look like /reports/* (a path prefix ending in /*)');
+
+            return self::FAILURE;
+        }
+        // models whose table is not migrated yet are skipped (laneshift:models can add them later)
+        $classes = array_values(array_filter(ModelsCommand::discover(config('laneshift.models.paths', [])), function ($c) {
+            try {
+                $m = new $c;
+
+                return $m->getConnection()->getSchemaBuilder()->hasTable($m->getTable());
+            } catch (\Throwable) {
+                return false;
+            }
+        }));
+        $gen = new Generator($classes);
+        $vars = [
+            '__NAME__' => $name, '__SLUG__' => $name, '__ROUTE__' => $route, '__PREFIX__' => rtrim($route, '*'),
+            '__MODELS_MOD__' => $classes && $kind === 'rust' ? 'mod models;' : '',
+            '__MODELS_DEPS__' => $classes && $kind === 'rust'
+                ? "serde = { version = \"1\", features = [\"derive\"] }\nchrono = { version = \"0.4\", features = [\"serde\"] }\nsqlx = { version = \"0.8\", default-features = false, features = [\"derive\", \"chrono\", \"json\"] }"
+                : '',
+        ];
+        $stubs = dirname(__DIR__, 2).'/stubs/lane/'.$kind;
+        $files = $kind === 'rust'
+            ? ['Cargo.toml.stub' => 'Cargo.toml', 'src/main.rs.stub' => 'src/main.rs', 'src/laneshift.rs.stub' => 'src/laneshift.rs']
+            : ['go.mod.stub' => 'go.mod', 'main.go.stub' => 'main.go', 'laneshift.go.stub' => 'laneshift.go'];
+        $out = [];
+        foreach ($files as $stub => $to) {
+            $out[$to] = strtr(file_get_contents("$stubs/$stub"), $vars);
+        }
+        if ($kind === 'rust' && $classes) {
+            $out['src/models.rs'] = $gen->rust();
+        }
+        if ($kind === 'go') {
+            $out['models/models.go'] = $classes ? $gen->go('models') : "// Run `php artisan laneshift:models` to fill this in.\npackage models\n";
+        }
+        $dir = base_path("lanes/$name");
+        foreach ($out as $to => $src) {
+            if (file_exists("$dir/$to") && ! $this->option('force')) {
+                $this->line("skip  lanes/$name/$to (exists)");
+
+                continue;
+            }
+            @mkdir(dirname("$dir/$to"), 0775, true);
+            file_put_contents("$dir/$to", rtrim(preg_replace("/\n{3,}/", "\n\n", $src))."\n");
+            $this->info("wrote lanes/$name/$to");
+        }
+        $this->wireConfig($kind, $name, $route);
+        $this->line('Models: '.($classes ? count($classes).' model(s) written' : 'none found; run `php artisan laneshift:models` later (it writes config laneshift.models.'.$kind.')'));
+        $this->line("Next: `php artisan laneshift:export-config && php artisan laneshift:dev`, then GET ".rtrim($route, '*').'x and /__laneshift/health');
+
+        return self::SUCCESS;
+    }
+
+    /** Adds the route and points dev.lanes.<kind>.cwd at the new project, when config/laneshift.php is the published default shape. */
+    private function wireConfig(string $kind, string $name, string $route): void
+    {
+        $file = config_path('laneshift.php');
+        $src = is_file($file) ? file_get_contents($file) : null;
+        $entry = "['path' => '$route', 'lane' => '$kind']";
+        if ($src === null || str_contains($src, "'path' => '$route'") || ! preg_match('/^\s*\'routes\' => \[\s*\n/m', $src)) {
+            $this->warn("Wire it by hand in config/laneshift.php: routes[] = $entry; dev.lanes.$kind.cwd = base_path('lanes/$name')");
+
+            return;
+        }
+        $src = preg_replace('/^(\s*\'routes\' => \[\s*\n)/m', "\$1        $entry,\n", $src, 1);
+        $src = str_replace("base_path('lanes/$kind')", "base_path('lanes/$name')", $src);
+        file_put_contents($file, $src);
+        $this->info("wired config/laneshift.php: $entry, dev.lanes.$kind.cwd -> lanes/$name");
+    }
+}

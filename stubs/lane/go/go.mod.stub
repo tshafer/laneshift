@@ -1,0 +1,3 @@
+module __SLUG__
+
+go 1.21

@@ -7,15 +7,23 @@ use Laneshift\Commands\DevCommand;
 use Laneshift\Commands\DoctorCommand;
 use Laneshift\Commands\ExportConfigCommand;
 use Laneshift\Commands\InstallCommand;
+use Laneshift\Commands\ComposeCommand;
+use Laneshift\Commands\FlagsCommand;
+use Laneshift\Commands\MakeLaneCommand;
 use Laneshift\Commands\ModelsCommand;
 use Laneshift\Commands\ProxyCommand;
 use Laneshift\Commands\ShadowReportCommand;
+use Laneshift\Commands\SuggestCommand;
 
 class LaneshiftServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/laneshift.php', 'laneshift');
+        $this->app->singleton(Flags::class, fn ($app) => new Flags(
+            $app['redis']->connection($app['config']->get('laneshift.flags.connection')),
+            $app['config']->get('laneshift.flags.key', Flags::KEY),
+        ));
         $this->app->singleton(RouteMap::class, fn ($app) => RouteMap::fromConfig($app['config']->get('laneshift')));
     }
 
@@ -28,6 +36,7 @@ class LaneshiftServiceProvider extends ServiceProvider
         $this->commands([
             InstallCommand::class, ExportConfigCommand::class, DevCommand::class, ModelsCommand::class,
             DoctorCommand::class, ProxyCommand::class, ShadowReportCommand::class,
+            MakeLaneCommand::class, SuggestCommand::class, FlagsCommand::class, ComposeCommand::class,
         ]);
     }
 }

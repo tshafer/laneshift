@@ -15,7 +15,7 @@ class ModelsCommand extends Command
 
     public function handle(): int
     {
-        $classes = $this->option('model') ?: $this->discover(config('laneshift.models.paths', []));
+        $classes = $this->option('model') ?: self::discover(config('laneshift.models.paths', []));
         if (! $classes) {
             $this->error('No Eloquent models found (set laneshift.models.paths or pass --model).');
 
@@ -40,7 +40,7 @@ class ModelsCommand extends Command
     }
 
     /** @return class-string<Model>[] */
-    private function discover(array $paths): array
+    public static function discover(array $paths): array
     {
         $found = [];
         foreach ($paths as $dir) {

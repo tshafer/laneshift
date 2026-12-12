@@ -35,6 +35,12 @@ return [
         'proxy' => ['command' => 'laneshift-proxy -config {config} -listen {listen} -php {php}', 'cwd' => base_path()],
     ],
 
+    // Feature flags shared with the lanes (Redis HASH; see ARCHITECTURE.md section 11).
+    'flags' => [
+        'connection' => env('LANESHIFT_FLAGS_CONNECTION', 'default'),
+        'key' => 'laneshift:flags',
+    ],
+
     'models' => [
         'paths' => [app_path('Models')],
         'rust' => base_path('lanes/rust/src/models.rs'),
