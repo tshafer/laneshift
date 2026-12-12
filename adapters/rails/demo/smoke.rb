@@ -62,11 +62,11 @@ home = browser.get("/")
 check "rails: home", home.code == "200", home.code
 meta = CGI.unescapeHTML(home.body[/name="csrf-token" content="([^"]+)"/, 1].to_s)
 
-{ "rails" => "php", "rust" => "rust", "go" => "go" }.each do |lane, header|
+%w[rails rust go].each do |lane|
   res = browser.get("/#{lane}/whoami")
   body = json(res)
   check "#{lane}: same signed-in user, served by #{lane}",
-        body.dig("user", "email") == "ada@example.com" && res["x-laneshift-lane"] == header, "#{res.code} #{res.body[0, 200]}"
+        body.dig("user", "email") == "ada@example.com" && res["x-laneshift-lane"] == lane, "#{res.code} #{res.body[0, 200]}"
   check "#{lane}: reads the hash Rails cached", body.dig("greeting", "to") == "ada@example.com", body["greeting"] unless lane == "rails"
 end
 

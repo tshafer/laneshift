@@ -109,3 +109,12 @@ fn marshal_round_trip_and_garbage() {
         assert!(marshal::load(bad).is_err(), "{bad:?}");
     }
 }
+
+/// Read by `../../test/writes.rb`, which hands each entry to Rails' cache coder.
+#[test]
+fn emit_entries() {
+    let values: Vec<Value> = serde_json::from_str(include_str!("../../test/writes.json")).unwrap();
+    for v in values {
+        println!("ENTRY {}", B64.encode(encode_entry(&v, Some(std::time::Duration::from_secs(3600))).unwrap()));
+    }
+}

@@ -240,3 +240,25 @@ func TestMarshalRoundTripAndGarbage(t *testing.T) {
 		}
 	}
 }
+
+// Read by ../test/writes.rb, which hands each entry to Rails' cache coder.
+func TestEmitEntries(t *testing.T) {
+	a, _ := vectors(t, "cookie")
+	data, err := os.ReadFile("../test/writes.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values any
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	dec.UseNumber()
+	if err := dec.Decode(&values); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range numbers(values).([]any) {
+		b, err := a.encodeEntry(v, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("ENTRY " + base64.StdEncoding.EncodeToString(b))
+	}
+}

@@ -7,7 +7,9 @@ module Laneshift
   Error = Class.new(StandardError)
 
   class Config
-    ROUTE_OPTIONS = %i[methods shadow rate_limit canary cache].freeze
+    ROUTE_OPTIONS = %i[methods shadow shadow_lane rate_limit canary cache].freeze
+    # Only Rails can serve these, whatever a wider rule says.
+    PINS = %w[/cable /rails/active_storage/*].freeze
 
     attr_accessor :rails_url, :shadow, :rate_limit
     attr_reader :lanes, :routes
@@ -29,26 +31,20 @@ module Laneshift
       @routes << { "path" => path, "lane" => lane.to_s, **options.transform_keys(&:to_s) }
     end
 
-    # The route-map half of config.json. The proxy calls its default lane "php".
+    # The route-map half of config.json. Rails is the proxy's "origin".
     def proxy_config
       known = @lanes.keys + [ "rails" ]
       routes = @routes.map do |r|
         raise Error, "route #{r['path']}: unknown lane #{r['lane']}" unless known.include?(r["lane"])
         raise Error, "route #{r['path']}: paths start with / or *" unless r["path"].start_with?("/", "*")
-        if r.dig("canary", :sticky).to_s == "session" || r.dig("canary", "sticky").to_s == "session"
-          raise Error, "route #{r['path']}: canary sticky: session only works with Laravel's cookie name"
-        end
-        r = r.merge("lane" => proxy_lane(r["lane"]))
-        r["methods"] = r["methods"].map { |m| m.to_s.upcase } if r["methods"]
-        r["canary"] = r["canary"].to_h.transform_keys(&:to_s).then { |c| c.merge("lane" => proxy_lane(c["lane"].to_s)) } if r["canary"]
-        r
+        r["methods"] ? r.merge("methods" => r["methods"].map { |m| m.to_s.upcase }) : r
       end
-      lanes = @lanes.merge("php" => @rails_url).transform_values { |url| { "url" => url } }
-      { "lanes" => lanes, "routes" => routes, "shadow" => shadow, "rate_limit" => rate_limit }.compact
+      { "origin" => "rails",
+        "lanes" => @lanes.merge("rails" => @rails_url).transform_values { |url| { "url" => url } },
+        "routes" => routes,
+        "pins" => PINS.map { |path| { "path" => path, "reason" => "rails" } },
+        "shadow" => shadow, "rate_limit" => rate_limit }.compact
     end
-
-    private
-      def proxy_lane(name) = name == "rails" ? "php" : name
   end
 
   class << self

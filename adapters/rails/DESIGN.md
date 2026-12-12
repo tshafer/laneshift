@@ -16,18 +16,22 @@ tests decode it. Other Rails versions are untested.
 | `rust/` | crate `laneshift-rails` |
 | `demo/` | small Rails app with one route on each of rails, rust and go |
 
-The proxy (`proxy/`) is used unchanged. It calls its default lane `php`, so the export writes the Rails URL
-under `lanes.php` and turns `lane: rails` into `php`. Rails responses therefore carry
-`X-Laneshift-Lane: php`. That is only a label.
+The proxy (`proxy/`) is used unchanged. The export names Rails as its `origin` (docs/ANY-TO-ANY.md), so
+unmatched requests go to Rails and its responses carry `X-Laneshift-Lane: rails`. `/cable` and
+`/rails/active_storage/*` are pinned to it.
+
+Claimed capabilities: `session-read`, `csrf-verify`, `cache`. Not claimed: session writes, CSRF minting,
+locks, queues, API tokens. Database queries are the lane's own.
 
 ## Exported config
 
-`rake laneshift:export` writes `storage/laneshift/config.json`, mode 0600. The proxy reads `lanes`, `routes`
-and `shadow` and ignores the `rails` key, which is for the lanes:
+`rake laneshift:export` writes `storage/laneshift/config.json`, mode 0600. The proxy reads `origin`, `lanes`,
+`routes`, `pins` and `shadow` and ignores the `rails` key, which is for the lanes:
 
 ```json
 {
-  "lanes": {"php": {"url": "http://127.0.0.1:3000"}, "go": {"url": "http://127.0.0.1:7002"}},
+  "origin": "rails",
+  "lanes": {"rails": {"url": "http://127.0.0.1:3000"}, "go": {"url": "http://127.0.0.1:7002"}},
   "routes": [{"path": "/go/*", "lane": "go"}],
   "rails": {
     "session": {"store": "cookie", "cookie": "_app_session", "key": "<base64, 32 bytes>"},
@@ -142,4 +146,5 @@ a guess. Lanes write Hash keys as Strings, so Ruby reads `{"a" => 1}`, never `{a
 - cache options given as `redis:`, `host:`, `db:` or `password:`; use one `url:`
 - binary (non-UTF-8) cache values in Rust (Go returns `[]byte`)
 - cache keys over Rails' length limit (Rails truncates and hashes them; lanes do not)
-- canary with `sticky: session` (the proxy looks for a cookie named `laravel_session`)
+- strict `sticky: session` canaries: the proxy buckets on the value of the first `*_session` cookie, which
+  changes when the cookie store rewrites it. Use `sticky: "ip"` if a user must not switch sides

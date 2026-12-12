@@ -70,6 +70,7 @@ On macOS with rvm, put a newer Ruby first on `PATH` (`/opt/homebrew/opt/ruby/bin
 ruby test/config_test.rb
 (cd go && go test ./...)
 (cd rust && cargo test)
+ruby test/writes.rb       # Rails' cache coder reads what the Go and Rust lanes write
 REDIS_URL=redis://127.0.0.1:6379/0 ruby test/vectors.rb   # regenerate vectors.json from your Rails
 ```
 

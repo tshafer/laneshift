@@ -395,3 +395,20 @@ fn origin_ok(headers: &HeaderMap) -> bool {
     let port = if scheme == "https" { ":443" } else { ":80" };
     origin == format!("{scheme}://{}", host.strip_suffix(port).unwrap_or(host))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn envelope_enforces_purpose_and_expiry() {
+        let open = |exp: &str, pur: &str| {
+            let e = format!(r#"{{"_rails":{{"message":"NDI=","exp":{exp},"pur":"{pur}"}}}}"#);
+            Rails::open_envelope(e.as_bytes(), "session_id")
+        };
+        assert_eq!(open("null", "cookie.session_id"), Some(b"42".to_vec()));
+        assert_eq!(open(r#""2999-01-01T00:00:00.000Z""#, "cookie.session_id"), Some(b"42".to_vec()));
+        assert_eq!(open(r#""2001-01-01T00:00:00.000Z""#, "cookie.session_id"), None);
+        assert_eq!(open("null", "cookie.other"), None);
+    }
+}
