@@ -1,6 +1,7 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
 mod lab;
 mod models;
+mod r3;
 
 use axum::{
     extract::{ws::{Message, WebSocket, WebSocketUpgrade}, FromRef, Query, State},
@@ -100,6 +101,16 @@ async fn main() {
         .route("/lane/rust/limited", get(lab::limited).delete(lab::limited_reset))
         .route("/lane/rust/trace", get(lab::trace_info))
         .route("/lane/rust/flags", get(lab::flags))
+        .route("/lane/rust/signed/link", get(r3::signed_link))
+        .route("/lane/rust/signed/download/{id}", get(r3::signed_download))
+        .route("/lane/rust/signed/verify", post(r3::signed_verify))
+        .route("/lane/rust/crypt/encrypt", post(r3::crypt_encrypt))
+        .route("/lane/rust/crypt/decrypt", post(r3::crypt_decrypt))
+        .route("/lane/rust/crypt/cookie", get(r3::cookie_get).post(r3::cookie_set))
+        .route("/lane/rust/hash/make", post(r3::hash_make))
+        .route("/lane/rust/hash/check", post(r3::hash_check))
+        .route("/lane/rust/validate", post(r3::validate))
+        .route("/lane/rust/products/page", get(r3::products_page))
         .route("/lane/rust/ping", get(ping))
         .route("/lane/rust/sse", get(sse))
         .route("/lane/rust/ws", get(ws))
