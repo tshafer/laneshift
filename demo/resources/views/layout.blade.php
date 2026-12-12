@@ -10,11 +10,7 @@
 </head>
 <body>
 @php
-<<<<<<< HEAD
-  $links = [['/shop','Shop'],['/cart','Cart'],['/demo/routes','Route map'],['/demo/search','Search'],['/demo/export','Export'],['/demo/session','Session'],['/demo/cache','Cache'],['/demo/queue','Queues'],['/demo/models','Models'],['/demo/shadow','Shadow'],['/demo/ops','Ops'],['/demo/edge','Edge'],['/demo/canary','Canary'],['/demo/rcache','Resp. cache'],['/demo/console','Console'],['/demo/bench','Bench'],['/demo/doctor','Doctor'],['/site/','Site'],['/docs/','Docs']];
-=======
-  $links = [['/shop','Shop'],['/cart','Cart'],['/demo/routes','Route map'],['/demo/search','Search'],['/demo/export','Export'],['/demo/session','Session'],['/demo/cache','Cache'],['/demo/queue','Queues'],['/demo/models','Models'],['/demo/shadow','Shadow'],['/demo/ops','Ops'],['/demo/edge','Edge'],['/demo/storage','Storage'],['/demo/bench','Bench'],['/demo/doctor','Doctor'],['/site/','Site'],['/docs/','Docs']];
->>>>>>> origin/tshafer/ws4-go-b
+  $links = [['/shop','Shop'],['/cart','Cart'],['/demo/routes','Route map'],['/demo/search','Search'],['/demo/export','Export'],['/demo/session','Session'],['/demo/cache','Cache'],['/demo/queue','Queues'],['/demo/models','Models'],['/demo/shadow','Shadow'],['/demo/ops','Ops'],['/demo/edge','Edge'],['/demo/canary','Canary'],['/demo/rcache','Resp. cache'],['/demo/console','Console'],['/demo/bench','Bench'],['/demo/storage','Storage'],['/demo/doctor','Doctor'],['/site/','Site'],['/docs/','Docs']];
 @endphp
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="topbar-in">

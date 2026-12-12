@@ -46,13 +46,10 @@
  ['/demo/shadow','Shadow requests','Rust answers; PHP is replayed in the background and diffed.','rust'],
  ['/demo/ops','Ops: maintenance, flags, suggest, compose','php artisan down hits every lane; feature flags shared with the lanes; which routes to move next; Docker stack.','php'],
  ['/demo/edge','Edge: streams, tracing, rate limit','SSE and WebSocket through the proxy, request id + traceparent, JSON access log, edge rate limit on Laravel\'s Redis keys.','go'],
-<<<<<<< HEAD
  ['/demo/canary','Canary rollout','Send a share of one route to another lane, watch it split, roll it back by hand or automatically.','go'],
  ['/demo/rcache','Response cache','The proxy caches a route; one PHP action invalidates it by tag.','php'],
  ['/demo/console','Live console','Lane latency, route hits, canary and cache state, in the browser and as laneshift:top.','php'],
-=======
  ['/demo/storage','Storage, broadcasting, cache tags','Local and S3 disks with signed URLs, multipart uploads, Pusher/Reverb events and auth, response-cache tags, from the Go lane.','go'],
->>>>>>> origin/tshafer/ws4-go-b
  ['/demo/bench','Benchmarks','The same endpoint in PHP, Rust and Go through the proxy, measured on this machine.','go'],
  ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.','php'],
  ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.','php'],

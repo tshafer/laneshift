@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 type round3 struct {

@@ -44,14 +44,11 @@ export default defineConfig({
         { text: '18. Flags and maintenance', link: '/features/flags-maintenance' },
         { text: '19. Docker compose', link: '/features/compose' },
 <<<<<<< HEAD
-<<<<<<< HEAD
         { text: '21. Canary rollout', link: '/features/canary' },
         { text: '22. Response cache', link: '/features/response-cache' },
         { text: '23. Live console', link: '/features/console' },
-=======
         { text: 'laneshift:dev', link: '/features/dev' },
         { text: 'Helper libraries', link: '/features/helpers' },
->>>>>>> origin/tshafer/ws5-widgets-a
 =======
         { text: '22. Response-cache tags', link: '/features/response-cache-tags' },
         { text: '28. Storage and uploads', link: '/features/storage' },
