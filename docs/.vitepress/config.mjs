@@ -51,6 +51,10 @@ export default defineConfig({
         { text: '22. Response-cache tags', link: '/features/response-cache-tags' },
         { text: '28. Storage and uploads', link: '/features/storage' },
         { text: '28. Broadcasting', link: '/features/broadcasting' },
+        { text: '24. Signed URLs', link: '/features/signed-urls' },
+        { text: '25. Crypt and Hash', link: '/features/crypt-hash' },
+        { text: '26. Validation', link: '/features/validation' },
+        { text: '27. Resources and pagination', link: '/features/resources' },
       ]},
       { text: 'Guides', items: [
         { text: 'Migration guide', link: '/migration' },
