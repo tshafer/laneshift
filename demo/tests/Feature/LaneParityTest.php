@@ -71,8 +71,8 @@ class LaneParityTest extends TestCase
         }
 
         // a filled cart, same session
-        Http::withOptions(['cookies' => $jar])->asForm()->withoutRedirecting()->post($this->base.'/cart/add', ['_token' => $t[1], 'product_id' => 1]);
-        Http::withOptions(['cookies' => $jar])->asForm()->withoutRedirecting()->post($this->base.'/cart/add', ['_token' => $t[1], 'product_id' => 2]);
+        Http::withOptions(['cookies' => $jar])->withHeaders(['Referer' => $this->base.'/lane/php/shop'])->asForm()->withoutRedirecting()->post($this->base.'/cart/add', ['_token' => $t[1], 'product_id' => 1]);
+        Http::withOptions(['cookies' => $jar])->withHeaders(['Referer' => $this->base.'/lane/php/shop'])->asForm()->withoutRedirecting()->post($this->base.'/cart/add', ['_token' => $t[1], 'product_id' => 2]);
         $check('/cart');
         $check('/shop');
     }
