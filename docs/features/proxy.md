@@ -21,7 +21,7 @@ php artisan laneshift:proxy --target=caddy   # or nginx, traefik
 ```
 
 ::: code-group
-```text [Caddy]
+```caddy [Caddy]
 @search path /search*
 reverse_proxy @search 127.0.0.1:7001
 reverse_proxy 127.0.0.1:8000

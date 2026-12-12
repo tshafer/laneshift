@@ -191,7 +191,7 @@ curl -si localhost:8080/demo/canary-live/hit | grep -iE 'x-laneshift-(lane|canar
       <button type="button" class="wg-btn" @click="rollback">rollback</button>
       <button type="button" class="wg-btn ghost" @click="clearStats">clear counters</button>
     </div>
-    <div class="wg-log" aria-label="Recent requests" style="min-height:112px"><div v-for="(l, i) in log" :key="l + i" :class="l.includes(' 502') ? 'wg-bad' : i ? 'wg-dim' : ''">{{ l }}</div><div v-if="!log.length" class="wg-dim">waiting for traffic…</div></div>
+    <div class="wg-log" aria-label="Recent requests" style="min-height:112px"><div v-for="(l, i) in log" :key="l + i" :class="l.includes(' 502') ? 'wg-bad' : i ? 'wg-dim' : ''"><Hl lang="log" :text="l" /></div><div v-if="!log.length" class="wg-dim">waiting for traffic…</div></div>
     <CodeOut :tabs="code" copy-label="copy as config" />
     </template>
   </WidgetFrame>

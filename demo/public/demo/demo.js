@@ -19,7 +19,7 @@ window.badge = (lane) => `<span class="badge ${esc(lane)}">answered by ${esc(lan
 window.show = function (el, r, extra = '') {
   if (typeof el === 'string') el = document.querySelector(el);
   let pretty = r.body; try { pretty = JSON.stringify(JSON.parse(r.body), null, 2); } catch (_) {}
-  el.innerHTML = `<div class="who">${badge(r.lane)} <span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${r.ms.toFixed(1)} ms</span><span class="mut">round trip</span> ${extra}</div><pre></pre>`;
+  el.innerHTML = `<div class="who">${badge(r.lane)} <span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${r.ms.toFixed(1)} ms</span><span class="mut">round trip</span> ${extra}</div><pre data-hl></pre>`;
   el.querySelector('pre').textContent = pretty.length > 6000 ? pretty.slice(0, 6000) + '\n…' : pretty;
 };
 window.esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
