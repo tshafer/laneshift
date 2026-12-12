@@ -20,10 +20,7 @@ class LaneshiftServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/laneshift.php', 'laneshift');
-        $this->app->singleton(Flags::class, fn ($app) => new Flags(
-            $app['redis']->connection($app['config']->get('laneshift.flags.connection')),
-            $app['config']->get('laneshift.flags.key', Flags::KEY),
-        ));
+        $this->app->singleton(Flags::class, fn ($app) => new Flags($app['cache']->store($app['config']->get('laneshift.flags.store'))));
         $this->app->singleton(RouteMap::class, fn ($app) => RouteMap::fromConfig($app['config']->get('laneshift')));
     }
 

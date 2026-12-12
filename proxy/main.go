@@ -53,6 +53,14 @@ func main() {
 	cfgPath := flag.String("config", "storage/laneshift/config.json", "path to exported route map")
 	php := flag.String("php", "http://127.0.0.1:8000", "PHP lane URL (used if config has no lanes.php)")
 	every := flag.Duration("reload-interval", time.Second, "config change poll interval")
+	redisURL := flag.String("redis", os.Getenv("REDIS_URL"), "Redis URL for the edge rate limit (default $REDIS_URL, else rate_limit.redis in the config)")
+	prefix := flag.String("cache-prefix", "", "Laravel CACHE_PREFIX used for rate limit keys (default $CACHE_PREFIX, else rate_limit.prefix)")
+	accessLog := flag.String("access-log", "-", `JSON access log: "-" stdout, "off", or a file path`)
+	to := DefaultTimeouts()
+	flag.DurationVar(&to.Dial, "dial-timeout", to.Dial, "connect timeout to a lane")
+	flag.DurationVar(&to.ResponseHeader, "header-timeout", to.ResponseHeader, "max wait for a lane's response headers (0 = none)")
+	flag.DurationVar(&to.Handshake, "ws-handshake-timeout", to.Handshake, "max wait for a lane to answer a WebSocket/Upgrade (0 = none)")
+	flag.DurationVar(&to.StreamIdle, "stream-idle-timeout", to.StreamIdle, "close SSE streams and WebSockets silent for this long (0 = never)")
 	flag.Parse()
 
 	cfg, err := LoadConfig(*cfgPath, *php)
@@ -60,13 +68,27 @@ func main() {
 		log.Fatalf("load config: %v", err)
 	}
 	p := NewProxy(cfg)
+	p.SetTimeouts(to)
+	p.RedisURL = *redisURL
+	if *prefix != "" {
+		p.CachePrefix = prefix
+	} else if v, ok := os.LookupEnv("CACHE_PREFIX"); ok {
+		p.CachePrefix = &v
+	}
+	al, err := OpenAccessLog(*accessLog)
+	if err != nil {
+		log.Fatalf("access log: %v", err)
+	}
+	defer al.Close()
+	p.AccessLog = al
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	p.SetBaseContext(ctx)
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	go watchConfig(ctx, p, *cfgPath, *php, *every, hup)
 
-	srv := &http.Server{Addr: *listen, Handler: p, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: *listen, Handler: p, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sh, c := context.WithTimeout(context.Background(), 10*time.Second)

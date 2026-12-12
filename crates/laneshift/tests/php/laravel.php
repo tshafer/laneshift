@@ -16,6 +16,7 @@ use Illuminate\Queue\RedisQueue;
 use Illuminate\Database\Capsule\Manager as DB;
 
 require __DIR__.'/RunLaneJob.php';
+require __DIR__.'/Fixture.php';
 
 function key_bytes(string $k): string { return str_starts_with($k, 'base64:') ? base64_decode(substr($k, 7)) : $k; }
 function redis_mgr(array $a): RedisManager {
@@ -85,5 +86,45 @@ case 'queue_pop': // real RedisQueue::pop on something Rust pushed
     break;
 case 'queue_size':
     out((new RedisQueue(redis_mgr($a), 'default', 'default', 60))->size($a['queue'])); break;
+
+// ---- round 2 -------------------------------------------------------------------------------------
+case 'rl': // real Illuminate RateLimiter on the Redis store: ops = [[op, key, ...], ...]
+    $rl = new Illuminate\Cache\RateLimiter(cache_repo($a)); $res = [];
+    foreach ($a['ops'] as $op) {
+        $res[] = match ($op[0]) {
+            'hit' => $rl->hit($op[1], $op[2] ?? 60), 'attempts' => (int) $rl->attempts($op[1]),
+            'too_many' => $rl->tooManyAttempts($op[1], $op[2]), 'remaining' => $rl->remaining($op[1], $op[2]),
+            'clear' => $rl->clear($op[1]), 'available_in' => $rl->availableIn($op[1]),
+            'forget' => cache_repo($a)->forget($op[1]),
+            'clean' => $rl->cleanRateLimiterKey($op[1]),
+        };
+    }
+    out($res); break;
+case 'sanctum_seed': // real Sanctum createToken(): returns plain text tokens + ids
+    $env = Fixture\boot($a['db']); $res = [];
+    foreach ($a['users'] as $u) { Fixture\User::create(['id' => $u, 'name' => "u$u"]); }
+    foreach ($a['tokens'] as $t) {
+        $user = Fixture\User::find($t['user']);
+        $n = $user->createToken($t['name'], $t['abilities'] ?? ['*'], isset($t['expires']) ? Carbon\Carbon::now()->addSeconds($t['expires']) : null);
+        if (isset($t['created_ago'])) { $n->accessToken->forceFill(['created_at' => Carbon\Carbon::now()->subMinutes($t['created_ago'])])->save(); }
+        $res[] = ['plain' => $n->plainTextToken, 'id' => $n->accessToken->id];
+    }
+    out($res); break;
+case 'sanctum_check': // what PHP's Sanctum thinks of a bearer string
+    Fixture\boot($a['db']);
+    $t = Laravel\Sanctum\PersonalAccessToken::findToken($a['token']);
+    out($t ? ['id' => $t->id, 'tokenable_id' => $t->tokenable_id, 'abilities' => $t->abilities, 'last_used_at' => $t->last_used_at?->toDateTimeString()] : null); break;
+case 'down_cookie':
+    Fixture\boot($a['db'] ?? ':memory:');
+    out(['cookie' => Illuminate\Foundation\Http\MaintenanceModeBypassCookie::create($a['secret'])->getValue(),
+         'valid' => isset($a['check']) ? Illuminate\Foundation\Http\MaintenanceModeBypassCookie::isValid(rawurldecode($a['check']), $a['secret']) : null]); break;
+case 'down_cache': // CacheBasedMaintenanceMode payload as `artisan down` stores it with the cache driver
+    cache_repo($a)->put($a['down_key'], $a['payload']); out(true); break;
+case 'down_cache_clear':
+    out(cache_repo($a)->forget($a['down_key'])); break;
+case 'flags_set': // what Laneshift\Flags::set() stores (ARCHITECTURE.md section 11): HSET <prefix>laneshift:flags name json
+    $r = redis_mgr($a)->connection();
+    foreach ($a['flags'] as $n => $v) { $r->hset('laneshift:flags', $n, json_encode($v)); }
+    out(true); break;
 default: fwrite(STDERR, "unknown cmd\n"); exit(2);
 }

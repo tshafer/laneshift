@@ -15,12 +15,25 @@ class Maintenance
         return storage_path('framework/down');
     }
 
-    /** Decoded down-file payload, or null when the app is up. */
+    /**
+     * Payload when the app is down, null when up: the down file first, then (APP_MAINTENANCE_DRIVER=cache)
+     * the cache entry `illuminate:foundation:down`. Unreadable or undecodable = down with defaults (fails closed, like the lanes).
+     */
     public static function payload(?string $file = null): ?array
     {
-        $raw = @file_get_contents($file ?? self::file());
+        $file ??= self::file();
+        if (is_file($file)) {
+            $raw = @file_get_contents($file);
 
-        return $raw === false ? null : (json_decode($raw, true) ?: []);
+            return $raw === false ? [] : (json_decode($raw, true) ?: []);
+        }
+        if ($file === self::file() && config('app.maintenance.driver') === 'cache') {
+            $v = cache()->store(config('app.maintenance.store'))->get('illuminate:foundation:down');
+
+            return $v === null ? null : (is_array($v) ? $v : []);
+        }
+
+        return null;
     }
 
     /** @return array{status:int, headers:array<string,string>}|null null = let the request through */

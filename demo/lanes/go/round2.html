@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go lane · round 2</title>
+<style>
+  :root { --bg:#fafaf7; --fg:#1b1b18; --muted:#6b6b63; --card:#fff; --line:#dedcd3; --accent:#00758d; --ok:#1a7f37; --bad:#b42318; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161614; --fg:#ecebe5; --muted:#a3a299; --card:#1f1f1c; --line:#33332e; --accent:#4cc3dd; --ok:#56d364; --bad:#ff7b72; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin:0 0 4px; font-size: 1.6rem; } p.lede { margin:0 0 24px; color:var(--muted); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:0 0 16px; }
+  h2 { margin:0 0 4px; font-size:1.1rem; } h2 small { color:var(--muted); font-weight:400; }
+  p { margin:4px 0 12px; } .row { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; align-items:center; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); cursor:pointer; }
+  button:hover { border-color:var(--accent); } button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  input[type=text], input[type=number] { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); width: 9rem; }
+  pre { margin:8px 0 0; padding:10px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:auto; max-height:260px; font-size:.82rem; }
+  .pill { display:inline-block; padding:0 8px; border-radius:99px; border:1px solid var(--line); font-size:.8rem; }
+  .pill.up { color:var(--ok); } .pill.down { color:var(--bad); }
+  code { font-size:.88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Go lane — round 2</h1>
+<p class="lede">Every card below calls the Go lane (<code>X-Served-By: go</code>) and shows its raw JSON answer. State is shared with Laravel through Redis, the database and storage — nothing here is faked.
+  Sanctum tokens need the shop login (<a href="/login">demo@example.com / password</a>).</p>
+
+<section>
+  <h2>Rate limiting <small>— Laravel's RateLimiter keys</small></h2>
+  <p>5 hits per minute per client under the limiter name <code>demo</code>. The Redis key is the one <code>throttle:demo</code> would use, so Laravel and Go drain the same bucket.</p>
+  <div class="row"><button data-call="GET /lane/go/rate-limit" data-out="rl">Hit it</button><button data-call="POST /lane/go/rate-limit/reset" data-out="rl">Reset counter</button></div>
+  <pre id="rl" aria-live="polite">press “Hit it” six times</pre>
+</section>
+
+<section>
+  <h2>Sanctum tokens</h2>
+  <p>Mint a token for the logged-in user (stored in <code>personal_access_tokens</code>, readable by Laravel), then call a protected route with it as a Bearer token.</p>
+  <div class="row">
+    <label>Abilities <input type="text" id="abil" value="read"></label>
+    <button id="mint">Create token</button>
+    <button id="callme">GET /me</button>
+    <button id="callexp">GET /me/export (needs “export”)</button>
+  </div>
+  <pre id="tok" aria-live="polite">log in first, then create a token</pre>
+</section>
+
+<section>
+  <h2>Tracing <small>— request id, traceparent, JSON logs</small></h2>
+  <p>Each request gets <code>X-Laneshift-Request-Id</code> and a W3C <code>traceparent</code> (a child span when you send one). Send your own below.</p>
+  <div class="row"><button id="trace">GET /trace</button><button id="tracein">GET /trace with a traceparent</button><button id="logs">Show last log lines</button></div>
+  <pre id="tr" aria-live="polite"></pre>
+</section>
+
+<section>
+  <h2>Feature flags <small>— shared in the Laravel cache</small></h2>
+  <p>Flags are the cache entries <code>laneshift:feature:&lt;name&gt;</code>. Percentage rollouts use <code>crc32(name:user) % 100</code>, identical in PHP.</p>
+  <div class="row">
+    <label>Flag <input type="text" id="fname" value="new-checkout"></label>
+    <label>Percent <input type="number" id="fpct" min="0" max="100" value="50"></label>
+    <button id="fon">Enable</button><button id="foff">Disable</button><button id="flist">Refresh</button>
+  </div>
+  <pre id="ft" aria-live="polite"></pre>
+</section>
+
+<section>
+  <h2>Maintenance mode <span class="pill" id="mpill">…</span></h2>
+  <p>Writes (or removes) Laravel's <code>storage/framework/down</code> with secret <code>letmein</code>. While down, the <em>PHP shop</em> and Go routes like <code>/lane/go/products</code> answer 503; this page stays reachable. Visit <code>/letmein</code> to get the bypass cookie.</p>
+  <div class="row"><button id="mdown">Go down</button><button id="mup">Bring back up</button><button id="mprobe">Probe /lane/go/products</button></div>
+  <pre id="mt" aria-live="polite"></pre>
+</section>
+</main>
+<script>
+const H = {'X-Laneshift-Demo':'1','Content-Type':'application/json'};
+const show = (id, r, body) => { document.getElementById(id).textContent = r.status + ' ' + r.statusText + '\n' + [...r.headers].filter(([k])=>/^(x-ratelimit|retry-after|x-laneshift|traceparent|x-served|refresh)/i.test(k)).map(([k,v])=>k+': '+v).join('\n') + '\n\n' + body; };
+async function call(method, url, id, body, headers) {
+  const r = await fetch(url, {method, headers: {...(method==='POST'?H:{}), ...headers}, body: body ? JSON.stringify(body) : undefined});
+  const t = await r.text(); let pretty = t; try { pretty = JSON.stringify(JSON.parse(t), null, 2); } catch {}
+  show(id, r, pretty); return r;
+}
+document.querySelectorAll('[data-call]').forEach(b => b.onclick = () => { const [m,u] = b.dataset.call.split(' '); call(m,u,b.dataset.out); });
+let token = '';
+document.getElementById('mint').onclick = async () => {
+  const r = await call('POST','/lane/go/tokens','tok',{abilities: document.getElementById('abil').value.split(',').map(s=>s.trim()).filter(Boolean)});
+  if (r.ok) token = JSON.parse(document.getElementById('tok').textContent.split('\n\n').slice(1).join('\n\n')).token;
+};
+const withTok = (u) => call('GET', u, 'tok', null, token ? {Authorization: 'Bearer ' + token} : {});
+document.getElementById('callme').onclick = () => withTok('/lane/go/me');
+document.getElementById('callexp').onclick = () => withTok('/lane/go/me/export');
+document.getElementById('trace').onclick = () => call('GET','/lane/go/trace','tr');
+document.getElementById('tracein').onclick = () => { const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join(''); call('GET','/lane/go/trace','tr',null,{traceparent:`00-${hex(16)}-${hex(8)}-01`}); };
+document.getElementById('logs').onclick = () => call('GET','/lane/go/logs','tr');
+const flag = (en) => call('POST','/lane/go/features','ft',{name: fname.value, enabled: en, percentage: +fpct.value});
+document.getElementById('fon').onclick = () => flag(true); document.getElementById('foff').onclick = () => flag(false);
+const flist = () => call('GET','/lane/go/features','ft'); document.getElementById('flist').onclick = flist;
+const mstate = async (method, url) => { const r = await call(method, url, 'mt'); const j = await r.clone().json().catch(()=>null);
+  const p = document.getElementById('mpill'); if (j) { p.textContent = j.down ? 'down' : 'up'; p.className = 'pill ' + (j.down ? 'down':'up'); } };
+document.getElementById('mdown').onclick = () => mstate('POST','/lane/go/maintenance/down');
+document.getElementById('mup').onclick = () => mstate('POST','/lane/go/maintenance/up');
+document.getElementById('mprobe').onclick = () => call('GET','/lane/go/products?limit=1','mt');
+mstate('GET','/lane/go/maintenance'); flist();
+</script>
+</body>
+</html>

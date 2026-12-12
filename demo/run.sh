@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 DEMO=$PWD; ROOT=$(cd .. && pwd); RUN=$DEMO/.run; mkdir -p "$RUN"
 PORT=${PORT:-8080}; PHP_PORT=${PHP_PORT:-8000}; RUST_PORT=${RUST_PORT:-7001}; GO_PORT=${GO_PORT:-7002}; REDIS_PORT=${REDIS_PORT:-6390}
-export REDIS_PORT
+export REDIS_PORT APP_URL="${APP_URL:-http://localhost:$PORT}"
+export LANE_RUST_URL="http://127.0.0.1:$RUST_PORT" LANE_GO_URL="http://127.0.0.1:$GO_PORT"  # so the exported route map follows custom ports
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 need() { command -v "$1" >/dev/null || { echo "missing: $1 ($2)"; exit 1; }; }
@@ -31,13 +32,18 @@ touch database/database.sqlite
 php artisan migrate --force --quiet
 php artisan db:seed --force --quiet
 php artisan config:clear --quiet
-php artisan laneshift:export-config
+php artisan demo:export-config
 php artisan laneshift:models
 
 say "Docs site"
 if [ -f "$ROOT/docs/package.json" ] && command -v npm >/dev/null; then
   (cd "$ROOT/docs" && { [ -d node_modules ] || npm ci --silent; } && npm run build --silent >"$RUN/docs-build.log" 2>&1) && echo "  built docs" || echo "  docs build failed, see demo/.run/docs-build.log"
 else echo "  docs/ not present on this branch, /docs will say so"; fi
+
+say "Marketing site"
+if [ -f "$ROOT/site/package.json" ] && command -v npm >/dev/null; then
+  (cd "$ROOT/site" && { [ -d node_modules ] || npm ci --silent; } && npm run build --silent >"$RUN/site-build.log" 2>&1) && echo "  built site (/site/)" || echo "  site build failed, see demo/.run/site-build.log"
+fi
 
 say "Building lanes"
 (cd lanes/rust && cargo build --release --quiet) && echo "  rust lane built"
@@ -47,13 +53,14 @@ say "Building lanes"
 say "Starting"
 export PHP_CLI_SERVER_WORKERS=4
 export DEMO_DB="$DEMO/database/database.sqlite" DATABASE_URL="sqlite://$DEMO/database/database.sqlite" REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0"
-set -a; . ./.env; set +a   # lanes read the same env as Laravel (APP_KEY, SESSION_*, CACHE_PREFIX, REDIS_*)
+_rp=$REDIS_PORT; _au=$APP_URL; set -a; . ./.env; set +a; REDIS_PORT=$_rp; APP_URL=$_au   # lanes read the same env as Laravel (APP_KEY, SESSION_*, CACHE_PREFIX, REDIS_*)
 export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json"
 start php php artisan serve --host=127.0.0.1 --port="$PHP_PORT"
 start queue php artisan queue:work redis --queue=default --sleep=1 --tries=3
 start rust env PORT="$RUST_PORT" lanes/rust/target/release/laneshift-demo-rust
 start go env PORT="$GO_PORT" lanes/go/bin/lane-go
-start proxy lanes/bin-laneshift-proxy --listen "127.0.0.1:$PORT" --config "$LANESHIFT_CONFIG" --php "http://127.0.0.1:$PHP_PORT"
+mkdir -p storage/laneshift; : > storage/laneshift/access.jsonl
+start proxy lanes/bin-laneshift-proxy --listen "127.0.0.1:$PORT" --config "$LANESHIFT_CONFIG" --php "http://127.0.0.1:$PHP_PORT" --access-log "$DEMO/storage/laneshift/access.jsonl"
 
 for i in $(seq 1 40); do curl -fs "http://127.0.0.1:$PORT/__laneshift/health" >/dev/null 2>&1 && break; sleep 0.5; done
 curl -fs "http://127.0.0.1:$PORT/__laneshift/health" >/dev/null || { echo "The stack did not come up. Look at demo/.run/*.log"; exit 1; }
@@ -63,7 +70,8 @@ cat <<EOF
 
   Laneshift demo is up (log in with demo@example.com / password)
 
-  Home            $B/
+  Site            $B/
+  Demo home       $B/demo/home
   Shop (php)      $B/shop
   Route map       $B/demo/routes
   Search (rust)   $B/demo/search
@@ -73,6 +81,8 @@ cat <<EOF
   Queues          $B/demo/queue
   Models          $B/demo/models
   Shadow diffs    $B/demo/shadow
+  Edge (SSE, WS) $B/demo/edge
+  Benchmarks      $B/demo/bench
   Doctor          $B/demo/doctor
   Docs            $B/docs/
 

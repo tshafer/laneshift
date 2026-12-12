@@ -4,14 +4,22 @@ pub mod config;
 pub mod crypt;
 mod error;
 pub mod php;
+mod entities;
+pub mod flags;
+pub mod maintenance;
 pub mod queue;
+pub mod ratelimit;
+pub mod sanctum;
 pub mod session;
+pub mod trace;
 
 pub use cache::{Cache, Guard, Lock};
 pub use config::Config;
 pub use error::{Error, Result};
 pub use php::Value;
 pub use queue::{Job, Queue};
+pub use ratelimit::RateLimiter;
+pub use sanctum::{Auth, AccessToken};
 pub use session::{verify_csrf, Session};
 
 use sqlx::AnyPool;
@@ -62,11 +70,24 @@ impl Laneshift {
         self.0.redis.clone().ok_or_else(|| Error::Config("redis.url (or REDIS_URL) not set".into()))
     }
     /// SQL placeholder for the nth bind parameter (1-based).
+    pub(crate) fn is_postgres(&self) -> bool {
+        self.0.postgres
+    }
     pub(crate) fn ph(&self, n: usize) -> String {
         if self.0.postgres { format!("${n}") } else { "?".into() }
     }
     pub fn cache(&self) -> Result<Cache> {
         Cache::new(self)
+    }
+    pub fn rate_limiter(&self) -> Result<RateLimiter> {
+        RateLimiter::new(self)
+    }
+    /// Sanctum guard: session cookie, else bearer token.
+    pub async fn authenticate(&self, headers: &http::HeaderMap) -> Result<Auth> {
+        sanctum::authenticate(self, headers).await
+    }
+    pub fn flags(&self) -> Result<flags::Flags> {
+        flags::Flags::new(self)
     }
     pub fn queue(&self) -> Result<Queue> {
         Queue::new(self, LANE)
@@ -75,14 +96,22 @@ impl Laneshift {
 
 /// Body for `GET /__laneshift/health`.
 pub fn health_json() -> serde_json::Value {
-    serde_json::json!({"ok": true, "lane": LANE})
+    serde_json::json!({"ok": true, "lane": LANE, "maintenance": maintenance::down_file_exists()})
 }
 
 #[cfg(feature = "axum")]
 pub mod axum_support {
     //! `health_router()` and a `Session` extractor (needs `Laneshift: FromRef<State>`).
     use super::*;
-    use axum::{extract::{FromRef, FromRequestParts}, http::{request::Parts, StatusCode}, routing::get, Json, Router};
+    use axum::{
+        extract::{FromRef, FromRequestParts, Request, State},
+        http::{request::Parts, HeaderName, HeaderValue, StatusCode},
+        middleware::Next,
+        response::{IntoResponse, Response},
+        routing::get,
+        Json, Router,
+    };
+    use crate::{maintenance::{self, Decision}, trace::{self, Span, TraceContext}};
 
     pub fn health_router<S: Clone + Send + Sync + 'static>() -> Router<S> {
         Router::new().route("/__laneshift/health", get(|| async { Json(health_json()) }))
@@ -98,6 +127,70 @@ pub mod axum_support {
             Session::load(&Laneshift::from_ref(state), &parts.headers)
                 .await
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+        }
+    }
+
+    /// Tracing middleware: `axum::middleware::from_fn(laneshift::axum_support::trace_layer)`.
+    /// Adopts/creates the request id + traceparent (handlers read `Extension<TraceContext>`), echoes both on the
+    /// response, writes one JSON log line, and exports a span when OTLP is configured.
+    pub async fn trace_layer(mut req: Request, next: Next) -> Response {
+        let ctx = TraceContext::from_headers(req.headers());
+        let (method, path) = (req.method().to_string(), req.uri().path().to_string());
+        req.extensions_mut().insert(ctx.clone());
+        let (start, t0) = (trace::now_ns(), std::time::Instant::now());
+        let mut res = next.run(req).await;
+        let status = res.status().as_u16();
+        ctx.inject(res.headers_mut());
+        trace::log("info", &ctx, "request", serde_json::json!({
+            "method": method, "path": path, "status": status, "ms": t0.elapsed().as_secs_f64() * 1000.0,
+            "parent_span_id": ctx.parent_span_id,
+        }));
+        if let Some(o) = trace::exporter() {
+            let span = Span {
+                name: format!("{method} {path}"), start_ns: start, end_ns: trace::now_ns(), error: status >= 500, ctx,
+                attrs: vec![("http.request.method".into(), method), ("url.path".into(), path), ("http.response.status_code".into(), status.to_string())],
+            };
+            tokio::spawn(async move {
+                if let Err(e) = o.export(&[span]).await {
+                    eprintln!("{}", serde_json::json!({"level": "error", "lane": LANE, "msg": format!("otlp export failed: {e}")}));
+                }
+            });
+        }
+        res
+    }
+
+    /// Laravel's `redirect()` is a 302.
+    fn found(to: &str) -> Response {
+        (StatusCode::FOUND, [(axum::http::header::LOCATION, to)]).into_response()
+    }
+
+    /// Maintenance middleware: `from_fn_with_state(ls, laneshift::axum_support::maintenance_layer)`.
+    pub async fn maintenance_layer(State(ls): State<Laneshift>, req: Request, next: Next) -> Response {
+        let path = req.uri().path().to_string();
+        let accept = req.headers().get("accept").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+        match maintenance::check(&ls, &path, req.headers()).await {
+            Ok(Decision::Pass) => next.run(req).await,
+            Ok(Decision::Bypass { set_cookie }) => {
+                let mut r = found("/");
+                r.headers_mut().insert("set-cookie", HeaderValue::from_str(&set_cookie).unwrap());
+                r
+            }
+            Ok(Decision::Redirect(to)) => found(&to),
+            Ok(Decision::Down { status, headers, body }) => {
+                let code = StatusCode::from_u16(status).unwrap_or(StatusCode::SERVICE_UNAVAILABLE);
+                let wants_json = accept.contains("json");
+                let mut r = match (wants_json, body == maintenance::DEFAULT_BODY) {
+                    (true, true) => (code, Json(serde_json::json!({"message": body}))).into_response(),
+                    _ => (code, axum::response::Html(body)).into_response(),
+                };
+                for (k, v) in headers {
+                    if let Ok(v) = HeaderValue::from_str(&v) {
+                        r.headers_mut().insert(HeaderName::from_bytes(k.as_bytes()).unwrap(), v);
+                    }
+                }
+                r
+            }
+            Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
         }
     }
 }

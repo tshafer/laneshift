@@ -7,7 +7,12 @@ use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
 
 // Shop (PHP lane)
-Route::get('/', [DemoController::class, 'home'])->name('home');
+// / is the marketing site (site/dist); the demo's own home lives at /demo/home.
+Route::get('/', [DemoController::class, 'site']);
+Route::get('/assets/{path}', fn (string $path) => app(DemoController::class)->site('assets/'.$path))->where('path', '[A-Za-z0-9._\-/]+');
+Route::get('/favicon.svg', fn () => app(DemoController::class)->site('favicon.svg'));
+// /demo itself is public/demo/ (static assets): php -S answers 404 for a bare directory, so home is /demo/home.
+Route::get('/demo/home', [DemoController::class, 'home'])->name('home');
 Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('product');
 Route::get('/cart', [ShopController::class, 'cart'])->name('cart');
@@ -33,6 +38,12 @@ Route::prefix('demo')->group(function () {
     Route::post('/ops/maintenance', [DemoController::class, 'maintenance']);
     Route::post('/ops/flags', [DemoController::class, 'flags']);
     Route::get('/events', [DemoController::class, 'events'])->name('demo.events');
+    Route::get('/edge', [DemoController::class, 'edge'])->name('demo.edge');
+    Route::get('/edge/log', [DemoController::class, 'edgeLog']);
+    Route::get('/edge/limiter', [DemoController::class, 'edgeLimiter']);
+    Route::post('/edge/limiter/hit', [DemoController::class, 'edgeLimiterHit']);
+    Route::post('/edge/limiter/clear', [DemoController::class, 'edgeLimiterClear']);
+    Route::get('/bench', [DemoController::class, 'bench'])->name('demo.bench');
 });
 
 // The PHP lane's side of the shared lane API (the Rust and Go lanes serve the same shapes)
@@ -47,10 +58,15 @@ Route::prefix('lane/php')->group(function () {
     Route::post('/queue', [LaneController::class, 'queue']);
     Route::get('/products', [LaneController::class, 'products']);
     Route::get('/search', [LaneController::class, 'search']);
+    Route::get('/ping', [LaneController::class, 'ping']);
+    Route::get('/sse', [LaneController::class, 'sse']);
 });
 
 // Shadow-diffed endpoint: the proxy sends it to Rust and replays it to this action.
 Route::get('/api/v2/products', [LaneController::class, 'apiProducts']);
+
+// The redesigned marketing site (site/dist), same origin.
+Route::get('/site/{path?}', [DemoController::class, 'site'])->where('path', '.*');
 
 // The built documentation site (docs/.vitepress/dist), served from the same origin.
 Route::get('/docs/{path?}', [DemoController::class, 'docs'])->where('path', '.*');

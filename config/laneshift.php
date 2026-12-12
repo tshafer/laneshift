@@ -35,11 +35,8 @@ return [
         'proxy' => ['command' => 'laneshift-proxy -config {config} -listen {listen} -php {php}', 'cwd' => base_path()],
     ],
 
-    // Feature flags shared with the lanes (Redis HASH; see ARCHITECTURE.md section 11).
-    'flags' => [
-        'connection' => env('LANESHIFT_FLAGS_CONNECTION', 'default'),
-        'key' => 'laneshift:flags',
-    ],
+    // Feature flags shared with the lanes live in this Laravel cache store (null = default); must be Redis for lanes to see them.
+    'flags' => ['store' => env('LANESHIFT_FLAGS_STORE')],
 
     // laneshift:suggest skips routes whose path (no leading /) matches any of these regexes.
     'suggest' => ['ignore' => []],

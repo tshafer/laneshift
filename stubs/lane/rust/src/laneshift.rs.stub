@@ -16,6 +16,7 @@ pub struct Config {
     port: String,
     redis_url: String,
     redis_prefix: String,
+    cache_prefix: String,
 }
 
 impl Config {
@@ -29,6 +30,12 @@ impl Config {
             port: env("PORT").or(Some(file_port).filter(|p| p.parse::<u16>().is_ok())).unwrap_or("7001".into()),
             redis_url: env("REDIS_URL").or(env("LANESHIFT_REDIS_URL")).unwrap_or(j["redis"]["url"].as_str().unwrap_or("").into()),
             redis_prefix: env("REDIS_PREFIX").unwrap_or(j["redis"]["prefix"].as_str().unwrap_or("").into()),
+            // Laravel default when unset: slug(APP_NAME)-cache-
+            cache_prefix: env("CACHE_PREFIX").or(j["cache"]["prefix"].as_str().filter(|p| !p.is_empty()).map(String::from)).unwrap_or_else(|| {
+                let slug: String = env("APP_NAME").unwrap_or("Laravel".into()).to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+                let slug = slug.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+                format!("{slug}-cache-")
+            }),
         }
     }
 
@@ -37,40 +44,66 @@ impl Config {
     }
 }
 
-// ---- maintenance mode: storage/framework/down written by `php artisan down` ----
+// ---- maintenance mode: Laravel's down file, or the cache driver's illuminate:foundation:down (ARCHITECTURE.md section 18) ----
 
-fn read_down() -> Option<Value> {
-    let raw = std::fs::read_to_string(env("LANESHIFT_DOWN_FILE").unwrap_or("storage/framework/down".into())).ok()?;
-    Some(serde_json::from_str(&raw).unwrap_or(Value::Null))
+/// The payload when the app is down. An unreadable payload fails closed (503).
+/// ponytail: no `secret` bypass cookie (the contract's default); add it if you need admins through.
+fn read_down(cfg: &Config) -> Option<Value> {
+    match std::fs::read_to_string(env("LANESHIFT_DOWN_FILE").unwrap_or("storage/framework/down".into())) {
+        Ok(raw) => return Some(serde_json::from_str(&raw).unwrap_or(Value::Null)),
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Some(Value::Null),
+        Err(_) => {}
+    }
+    if env("APP_MAINTENANCE_DRIVER").as_deref() == Some("cache") {
+        let key = format!("{}{}illuminate:foundation:down", cfg.redis_prefix, cfg.cache_prefix);
+        match redis_get(&cfg.redis_url, &key) {
+            Err(_) => return Some(Value::Null),
+            Ok(Some(raw)) => return Some(unserialize(&raw).unwrap_or(Value::Null)),
+            Ok(None) => {}
+        }
+    }
+    None
 }
 
-pub fn is_down() -> bool {
-    read_down().is_some()
+pub fn is_down(cfg: &Config) -> bool {
+    read_down(cfg).is_some()
+}
+
+/// A JSON array or a PHP-serialized array (an object keyed 0..n) as strings.
+fn list(v: &Value) -> Vec<String> {
+    let s = |x: &Value| x.as_str().map(String::from).unwrap_or_else(|| x.to_string());
+    match v {
+        Value::Array(a) => a.iter().map(s).collect(),
+        Value::Object(o) => (0..o.len()).filter_map(|i| o.get(&i.to_string())).map(s).collect(),
+        _ => vec![],
+    }
+}
+
+fn num(v: &Value) -> u64 {
+    v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())).unwrap_or(0)
 }
 
 /// Some((status, content-type, extra headers, body)) when the request must be answered by maintenance mode.
-pub fn maintenance(path: &str, accept_json: bool) -> Option<(u16, String, Vec<(String, String)>, String)> {
-    let d = read_down()?;
+pub fn maintenance(cfg: &Config, path: &str, accept_json: bool) -> Option<(u16, String, Vec<(String, String)>, String)> {
+    let d = read_down(cfg)?;
     if path == "/__laneshift/health" {
         return None;
     }
     let trim = |s: &str| if s.trim_matches('/').is_empty() { "/".to_string() } else { s.trim_matches('/').to_string() };
     let p = trim(path);
-    for e in d["except"].as_array().into_iter().flatten().filter_map(|e| e.as_str()) {
-        if glob(&trim(e), &p) {
-            return None;
-        }
+    if list(&d["except"]).iter().any(|e| glob(&trim(e), &p)) {
+        return None;
     }
     if let Some(r) = d["redirect"].as_str().filter(|r| !r.is_empty() && r.trim_matches('/') != path.trim_matches('/')) {
         return Some((302, "text/plain".into(), vec![("Location".into(), r.into())], String::new()));
     }
     let mut h = vec![];
     for (k, name) in [("retry", "Retry-After"), ("refresh", "Refresh")] {
-        if let Some(n) = d[k].as_u64().filter(|n| *n > 0) {
-            h.push((name.to_string(), n.to_string()));
+        if num(&d[k]) > 0 {
+            h.push((name.to_string(), num(&d[k]).to_string()));
         }
     }
-    let status = d["status"].as_u64().filter(|s| *s > 0).unwrap_or(503) as u16;
+    let status = Some(num(&d["status"])).filter(|s| *s > 0).unwrap_or(503) as u16;
     Some(match d["template"].as_str().filter(|t| !t.is_empty()) {
         Some(t) => (status, "text/html; charset=utf-8".into(), h, t.into()),
         None if accept_json => (status, "application/json".into(), h, r#"{"message":"Service Unavailable"}"#.into()),
@@ -98,25 +131,86 @@ fn glob(pat: &str, s: &str) -> bool {
     true
 }
 
-// ---- feature flags: Redis HASH <prefix>laneshift:flags, field = name, value = JSON ----
+// ---- feature flags: cache entry <redis_prefix><cache_prefix>laneshift:feature:<name>, PHP-serialized (section 18) ----
 
-/// True for any truthy JSON value; a missing flag is off.
-pub fn flag_enabled(cfg: &Config, name: &str) -> Result<bool, String> {
-    Ok(match hget(&cfg.redis_url, &format!("{}laneshift:flags", cfg.redis_prefix), name)? {
-        None => false,
-        Some(raw) => match serde_json::from_str::<Value>(&raw).unwrap_or(Value::Null) {
-            Value::Null => false,
-            Value::Bool(b) => b,
-            Value::Number(n) => n.as_f64().unwrap_or(0.0) != 0.0,
-            Value::String(s) => !s.is_empty(),
-            _ => true,
-        },
+/// Evaluates a flag for `user` ("" = guest) in this lane. A missing flag is off.
+pub fn flag_enabled(cfg: &Config, name: &str, user: &str) -> Result<bool, String> {
+    let key = format!("{}{}laneshift:feature:{name}", cfg.redis_prefix, cfg.cache_prefix);
+    let Some(raw) = redis_get(&cfg.redis_url, &key)? else { return Ok(false) };
+    let f = unserialize(&raw)?;
+    if !f.is_object() { // a bare bool is shorthand for enabled at 100%
+        return Ok(f.as_bool().unwrap_or(false));
+    }
+    if f["enabled"].as_bool() != Some(true) {
+        return Ok(false);
+    }
+    if !user.is_empty() && list(&f["users"]).iter().any(|u| u == user) {
+        return Ok(true);
+    }
+    let lanes = list(&f["lanes"]);
+    if !lanes.is_empty() && !lanes.iter().any(|l| l == KIND) {
+        return Ok(false);
+    }
+    let pct = f.get("percentage").map(|p| p.as_i64().unwrap_or(0)).unwrap_or(100);
+    Ok(match pct {
+        p if p >= 100 => true,
+        p if p <= 0 || user.is_empty() => false,
+        p => ((crc32(format!("{name}:{user}").as_bytes()) % 100) as i64) < p,
     })
 }
 
-// A tiny RESP client (AUTH + SELECT + HGET) so the scaffold needs no redis crate.
+/// CRC-32 (IEEE), the same as PHP's crc32().
+fn crc32(data: &[u8]) -> u32 {
+    let mut c = !0u32;
+    for b in data {
+        c ^= *b as u32;
+        for _ in 0..8 {
+            c = if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+        }
+    }
+    !c
+}
+
+/// Decodes the PHP serialize() subset Laravel's cache uses (N b i d s a). Arrays become JSON objects keyed by the PHP key.
+fn unserialize(s: &str) -> Result<Value, String> {
+    php_val(s).map(|(v, _)| v)
+}
+
+fn php_val(s: &str) -> Result<(Value, &str), String> {
+    let bad = || "bad serialized value".to_string();
+    let t = s.as_bytes().first().copied().ok_or_else(bad)?;
+    if t == b'N' {
+        return Ok((Value::Null, s.get(2..).ok_or_else(bad)?));
+    }
+    let (head, rest) = s.get(2..).ok_or_else(bad)?.split_once([';', ':']).ok_or_else(bad)?;
+    match t {
+        b'b' => Ok((Value::Bool(head == "1"), rest)),
+        b'i' => Ok((Value::from(head.parse::<i64>().map_err(|_| bad())?), rest)),
+        b'd' => Ok((Value::from(head.parse::<f64>().map_err(|_| bad())?), rest)),
+        b's' => {
+            let n: usize = head.parse().map_err(|_| bad())?;
+            let body = rest.get(1..1 + n).ok_or_else(bad)?;
+            Ok((Value::String(body.into()), rest.get(1 + n + 2..).ok_or_else(bad)?))
+        }
+        b'a' => {
+            let n: usize = head.parse().map_err(|_| bad())?;
+            let mut rest = rest.strip_prefix('{').ok_or_else(bad)?;
+            let mut m = serde_json::Map::new();
+            for _ in 0..n {
+                let (k, r) = php_val(rest)?;
+                let (v, r) = php_val(r)?;
+                m.insert(k.as_str().map(String::from).unwrap_or_else(|| k.to_string()), v);
+                rest = r;
+            }
+            Ok((Value::Object(m), rest.strip_prefix('}').ok_or_else(bad)?))
+        }
+        _ => Err(bad()),
+    }
+}
+
+// A tiny RESP client (AUTH + SELECT + GET) so the scaffold needs no redis crate.
 // ponytail: no TLS (rediss://) and one connection per call; swap in the `redis` crate or `laneshift`.
-fn hget(url: &str, key: &str, field: &str) -> Result<Option<String>, String> {
+fn redis_get(url: &str, key: &str) -> Result<Option<String>, String> {
     let rest = url.strip_prefix("redis://").ok_or("no redis url (REDIS_URL or redis.url in the exported config)")?;
     let (auth, rest) = rest.rsplit_once('@').unwrap_or(("", rest));
     let (host, db) = rest.split_once('/').unwrap_or((rest, ""));
@@ -153,5 +247,5 @@ fn hget(url: &str, key: &str, field: &str) -> Result<Option<String>, String> {
     if !db.is_empty() {
         cmd(&["SELECT", db])?;
     }
-    cmd(&["HGET", key, field])
+    cmd(&["GET", key])
 }

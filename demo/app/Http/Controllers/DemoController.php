@@ -7,9 +7,27 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 
 class DemoController extends Controller
 {
+    /** The built marketing site (site/dist), same origin, at /site/. */
+    public function site(?string $path = '')
+    {
+        $root = realpath(base_path('../site/dist'));
+        if (! $root) {
+            return response('The site is not built yet. Run demo/run.sh (it builds it), or: cd site && npm ci && npm run build', 404);
+        }
+        $path = trim((string) $path, '/') ?: 'index.html';
+        $full = realpath($root.'/'.$path);
+        if (! $full || ! is_file($full) || ! str_starts_with($full, $root.DIRECTORY_SEPARATOR)) {
+            abort(404);
+        }
+        $types = ['css' => 'text/css', 'js' => 'text/javascript', 'svg' => 'image/svg+xml', 'html' => 'text/html', 'json' => 'application/json', 'woff2' => 'font/woff2'];
+
+        return response()->file($full, ['Content-Type' => $types[pathinfo($full, PATHINFO_EXTENSION)] ?? 'application/octet-stream']);
+    }
+
     public function docs(?string $path = '')
     {
         $root = realpath(base_path('../docs/.vitepress/dist'));
@@ -133,7 +151,12 @@ class DemoController extends Controller
     public function flags(Request $request, \Laneshift\Flags $flags)
     {
         $name = $request->validate(['name' => 'required|regex:/^[a-z0-9._-]{1,40}$/'])['name'];
-        $request->has('value') ? $flags->set($name, $request->input('value')) : $flags->forget($name);
+        $v = $request->input('value');
+        if (! $request->has('value')) {
+            $flags->forget($name);
+        } else {
+            $flags->set($name, is_numeric($v) ? ['percentage' => (int) $v] : filter_var($v, FILTER_VALIDATE_BOOL));
+        }
 
         return response()->json($flags->all());
     }
@@ -167,5 +190,84 @@ class DemoController extends Controller
             'code' => $missing ? null : $result->exitCode(),
             'output' => $missing ? "`php artisan $command` is not registered. Is the tomshafer/laneshift package installed?" : $output,
         ];
+    }
+
+    // ---- Edge: streaming, tracing, rate limit -------------------------------------------------
+
+    public function edge()
+    {
+        $route = collect(config('laneshift.routes'))->first(fn ($r) => isset($r['rate_limit']));
+
+        return view('demo.edge', [
+            'limit' => $route['rate_limit'] ?? null,
+            'limitPath' => $route['path'] ?? null,
+            'accessLog' => $this->accessLogPath(),
+        ]);
+    }
+
+    private function accessLogPath(): string
+    {
+        return storage_path('laneshift/access.jsonl');
+    }
+
+    /** Last access-log lines written by laneshift-proxy, newest first; ?trace=<id> filters. */
+    public function edgeLog(Request $request)
+    {
+        $path = $this->accessLogPath();
+        if (! File::exists($path)) {
+            return response()->json(['available' => false, 'path' => $path, 'rows' => []]);
+        }
+        $lines = array_slice(file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), -400);
+        $rows = array_values(array_filter(array_map(fn ($l) => json_decode($l, true), $lines)));
+        if ($t = $request->query('trace')) {
+            $rows = array_values(array_filter($rows, fn ($r) => ($r['trace_id'] ?? null) === $t));
+        }
+        // the page's own polling is noise
+        $rows = array_values(array_filter($rows, fn ($r) => ! str_starts_with($r['path'] ?? '', '/demo/edge')));
+
+        return response()->json(['available' => true, 'path' => $path, 'rows' => array_slice(array_reverse($rows), 0, 25)]);
+    }
+
+    /** Laravel's throttle key for a guest: sha1(domain|ip). The proxy computes the same key. */
+    private function limiterKey(Request $request): array
+    {
+        $ip = trim(explode(',', (string) $request->header('X-Forwarded-For'))[0]) ?: $request->server('REMOTE_ADDR');
+
+        return [sha1('|'.$ip), $ip];
+    }
+
+    /** What PHP's own RateLimiter sees in the counter the proxy increments. */
+    public function edgeLimiter(Request $request)
+    {
+        [$key, $ip] = $this->limiterKey($request);
+
+        return response()->json(['ip' => $ip, 'key' => config('cache.prefix').$key, 'attempts' => RateLimiter::attempts($key),
+            'available_in' => RateLimiter::attempts($key) > 0 ? RateLimiter::availableIn($key) : 0]);
+    }
+
+    public function edgeLimiterHit(Request $request)
+    {
+        [$key] = $this->limiterKey($request);
+        RateLimiter::hit($key, (int) (collect(config('laneshift.routes'))->first(fn ($r) => isset($r['rate_limit']))['rate_limit']['window'] ?? 20));
+
+        return $this->edgeLimiter($request);
+    }
+
+    public function edgeLimiterClear(Request $request)
+    {
+        [$key] = $this->limiterKey($request);
+        RateLimiter::clear($key);
+
+        return $this->edgeLimiter($request);
+    }
+
+    // ---- Bench ---------------------------------------------------------------------------------
+
+    public function bench()
+    {
+        $path = realpath(base_path('../docs/bench/results.json')) ?: base_path('../docs/bench/results.json');
+        $data = File::exists($path) ? json_decode(File::get($path), true) : null;
+
+        return view('demo.bench', ['data' => is_array($data) ? $data : null, 'path' => $path, 'error' => File::exists($path) && ! is_array($data) ? json_last_error_msg() : null]);
     }
 }

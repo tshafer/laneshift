@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"net"
 	"net/http"
 	"net/url"
@@ -27,6 +28,9 @@ type config struct {
 		URL    string `json:"url"`
 		Prefix string `json:"prefix"`
 	} `json:"redis"`
+	Cache struct {
+		Prefix string `json:"prefix"`
+	} `json:"cache"`
 }
 
 func env(name, def string) string {
@@ -44,6 +48,9 @@ func loadConfig() config {
 	}
 	c.Redis.URL = env("REDIS_URL", env("LANESHIFT_REDIS_URL", c.Redis.URL))
 	c.Redis.Prefix = env("REDIS_PREFIX", c.Redis.Prefix)
+	if c.Cache.Prefix = env("CACHE_PREFIX", c.Cache.Prefix); c.Cache.Prefix == "" { // Laravel default: slug(APP_NAME)-cache-
+		c.Cache.Prefix = strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(env("APP_NAME", "Laravel")), "-"), "-") + "-cache-"
+	}
 	return c
 }
 
@@ -56,33 +63,70 @@ func listenAddr(c config) string {
 	return env("HOST", "127.0.0.1") + ":" + map[bool]string{true: port, false: "7002"}[port != ""]
 }
 
-// ---- maintenance mode: storage/framework/down written by `php artisan down` ----
+// ---- maintenance mode: Laravel's down file, or the cache driver's illuminate:foundation:down (ARCHITECTURE.md section 18) ----
 
-type downFile struct {
-	Except   []string `json:"except"`
-	Redirect string   `json:"redirect"`
-	Retry    int      `json:"retry"`
-	Refresh  int      `json:"refresh"`
-	Status   int      `json:"status"`
-	Template string   `json:"template"`
-}
-
-func readDown() *downFile {
+// readDown returns the payload when the app is down. An unreadable payload fails closed (503).
+// ponytail: no `secret` bypass cookie (the contract's default); add it if you need admins through.
+func readDown(c config) (map[string]any, bool) {
 	raw, err := os.ReadFile(env("LANESHIFT_DOWN_FILE", "storage/framework/down"))
-	if err != nil {
-		return nil
+	if err == nil {
+		d := map[string]any{}
+		json.Unmarshal(raw, &d)
+		return d, true
 	}
-	d := &downFile{}
-	json.Unmarshal(raw, d)
-	return d
+	if !os.IsNotExist(err) {
+		return map[string]any{}, true
+	}
+	if os.Getenv("APP_MAINTENANCE_DRIVER") == "cache" {
+		v, found, err := redisGet(c.Redis.URL, c.Redis.Prefix+c.Cache.Prefix+"illuminate:foundation:down")
+		if err != nil {
+			return map[string]any{}, true
+		}
+		if found {
+			d, _ := unserialize(v)
+			m, _ := d.(map[string]any)
+			return m, true
+		}
+	}
+	return nil, false
 }
 
-func isDown() bool { return readDown() != nil }
+func isDown(c config) bool { _, down := readDown(c); return down }
 
-func maintenance(next http.Handler) http.Handler {
+// list reads a JSON array or a PHP-serialized array as strings.
+func list(v any) (out []string) {
+	switch t := v.(type) {
+	case []any:
+		for _, x := range t {
+			out = append(out, fmt.Sprint(x))
+		}
+	case map[string]any:
+		for i := 0; i < len(t); i++ {
+			if x, ok := t[strconv.Itoa(i)]; ok {
+				out = append(out, fmt.Sprint(x))
+			}
+		}
+	}
+	return
+}
+
+func num(v any) int {
+	switch t := v.(type) {
+	case float64:
+		return int(t)
+	case int64:
+		return int(t)
+	case string:
+		n, _ := strconv.Atoi(t)
+		return n
+	}
+	return 0
+}
+
+func maintenance(c config, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		d := readDown()
-		if d == nil || r.URL.Path == "/__laneshift/health" {
+		d, down := readDown(c)
+		if !down || r.URL.Path == "/__laneshift/health" {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -90,7 +134,7 @@ func maintenance(next http.Handler) http.Handler {
 		if p == "" {
 			p = "/"
 		}
-		for _, e := range d.Except {
+		for _, e := range list(d["except"]) {
 			e = strings.Trim(e, "/")
 			if e == "" {
 				e = "/"
@@ -100,25 +144,25 @@ func maintenance(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if d.Redirect != "" && strings.Trim(d.Redirect, "/") != strings.Trim(r.URL.Path, "/") {
-			http.Redirect(w, r, d.Redirect, http.StatusFound)
+		if rd, _ := d["redirect"].(string); rd != "" && strings.Trim(rd, "/") != strings.Trim(r.URL.Path, "/") {
+			http.Redirect(w, r, rd, http.StatusFound)
 			return
 		}
-		if d.Retry > 0 {
-			w.Header().Set("Retry-After", strconv.Itoa(d.Retry))
+		if n := num(d["retry"]); n > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(n))
 		}
-		if d.Refresh > 0 {
-			w.Header().Set("Refresh", strconv.Itoa(d.Refresh))
+		if n := num(d["refresh"]); n > 0 {
+			w.Header().Set("Refresh", strconv.Itoa(n))
 		}
-		status := d.Status
+		status := num(d["status"])
 		if status == 0 {
 			status = 503
 		}
 		w.Header().Set("X-Served-By", laneKind)
-		if d.Template != "" {
+		if t, _ := d["template"].(string); t != "" {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(status)
-			fmt.Fprint(w, d.Template)
+			fmt.Fprint(w, t)
 		} else if strings.Contains(r.Header.Get("Accept"), "json") {
 			writeJSON(w, status, map[string]string{"message": "Service Unavailable"})
 		} else {
@@ -128,34 +172,119 @@ func maintenance(next http.Handler) http.Handler {
 	})
 }
 
-// ---- feature flags: Redis HASH <prefix>laneshift:flags, field = name, value = JSON ----
+// ---- feature flags: cache entry <redis_prefix><cache_prefix>laneshift:feature:<name>, PHP-serialized (section 18) ----
 
-// flagEnabled is true for any truthy JSON value; a missing flag is off.
-func flagEnabled(c config, name string) (bool, error) {
-	raw, found, err := hget(c.Redis.URL, c.Redis.Prefix+"laneshift:flags", name)
+// flagEnabled evaluates a flag for userID ("" = guest) in this lane. A missing flag is off.
+func flagEnabled(c config, name, userID string) (bool, error) {
+	raw, found, err := redisGet(c.Redis.URL, c.Redis.Prefix+c.Cache.Prefix+"laneshift:feature:"+name)
 	if err != nil || !found {
 		return false, err
 	}
-	var v any
-	if json.Unmarshal([]byte(raw), &v) != nil {
+	v, err := unserialize(raw)
+	if err != nil {
+		return false, err
+	}
+	f, ok := v.(map[string]any)
+	if !ok { // a bare bool is shorthand for enabled at 100%
+		b, _ := v.(bool)
+		return b, nil
+	}
+	if on, _ := f["enabled"].(bool); !on {
 		return false, nil
 	}
-	switch t := v.(type) {
-	case nil:
-		return false, nil
-	case bool:
-		return t, nil
-	case float64:
-		return t != 0, nil
-	case string:
-		return t != "", nil
+	for _, u := range list(f["users"]) {
+		if userID != "" && u == userID {
+			return true, nil
+		}
 	}
-	return true, nil
+	if lanes := list(f["lanes"]); len(lanes) > 0 {
+		in := false
+		for _, l := range lanes {
+			in = in || l == laneKind
+		}
+		if !in {
+			return false, nil
+		}
+	}
+	pct := 100
+	if p, set := f["percentage"]; set {
+		pct = num(p)
+	}
+	switch {
+	case pct >= 100:
+		return true, nil
+	case pct <= 0 || userID == "":
+		return false, nil
+	}
+	return int(crc32.ChecksumIEEE([]byte(name+":"+userID))%100) < pct, nil
 }
 
-// hget is a tiny RESP client (AUTH + SELECT + HGET) so the scaffold needs no dependencies.
+// unserialize decodes the PHP serialize() subset Laravel's cache and flags use: N b i d s a.
+// Arrays become map[string]any keyed by the (stringified) PHP key.
+func unserialize(s string) (any, error) {
+	v, _, err := phpval(s)
+	return v, err
+}
+
+func phpval(s string) (any, string, error) {
+	bad := fmt.Errorf("bad serialized value")
+	if len(s) < 2 {
+		return nil, "", bad
+	}
+	switch s[0] {
+	case 'N':
+		return nil, s[2:], nil
+	case 'b', 'i', 'd':
+		end := strings.IndexByte(s, ';')
+		if end < 0 {
+			return nil, "", bad
+		}
+		body := s[2:end]
+		switch s[0] {
+		case 'b':
+			return body == "1", s[end+1:], nil
+		case 'i':
+			n, err := strconv.ParseInt(body, 10, 64)
+			return n, s[end+1:], err
+		}
+		f, err := strconv.ParseFloat(body, 64)
+		return f, s[end+1:], err
+	case 's':
+		colon := strings.IndexByte(s[2:], ':') + 2
+		n, err := strconv.Atoi(s[2:colon])
+		if colon < 2 || err != nil || len(s) < colon+2+n+2 {
+			return nil, "", bad
+		}
+		return s[colon+2 : colon+2+n], s[colon+2+n+2:], nil
+	case 'a':
+		colon := strings.IndexByte(s[2:], ':') + 2
+		n, err := strconv.Atoi(s[2:colon])
+		if colon < 2 || err != nil {
+			return nil, "", bad
+		}
+		rest := s[colon+2:]
+		m := map[string]any{}
+		for i := 0; i < n; i++ {
+			var k, v any
+			if k, rest, err = phpval(rest); err != nil {
+				return nil, "", err
+			}
+			if v, rest, err = phpval(rest); err != nil {
+				return nil, "", err
+			}
+			m[fmt.Sprint(k)] = v
+		}
+		if !strings.HasPrefix(rest, "}") {
+			return nil, "", bad
+		}
+		return m, rest[1:], nil
+	}
+	return nil, "", bad
+}
+
+// redisGet is a tiny RESP client (AUTH + SELECT + GET) so the scaffold needs no dependencies.
 // ponytail: no TLS (rediss://) and one connection per call; swap in go-redis or github.com/tshafer/laneshift/go.
-func hget(redisURL, key, field string) (string, bool, error) {
+func redisGet(redisURL, key string) (string, bool, error) {
 	if redisURL == "" {
 		return "", false, fmt.Errorf("no redis url (REDIS_URL or redis.url in the exported config)")
 	}
@@ -209,7 +338,7 @@ func hget(redisURL, key, field string) (string, bool, error) {
 			return "", false, err
 		}
 	}
-	return do("HGET", key, field)
+	return do("GET", key)
 }
 
 func readFull(rd *bufio.Reader, buf []byte) (int, error) {

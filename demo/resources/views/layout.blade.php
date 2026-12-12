@@ -3,26 +3,43 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>@yield('title', 'Laneshift demo shop')</title>
+<meta name="color-scheme" content="dark light">
+<title>@yield('title', 'Laneshift demo shop') · laneshift</title>
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/demo/demo.css">
 </head>
 <body>
-<header><nav aria-label="Main">
-  <a class="brand" href="/">Laneshift Demo Shop</a>
-  <a href="/shop">Shop</a><a href="/cart">Cart</a>
-  <a href="/demo/routes">Route map</a><a href="/demo/search">Search</a><a href="/demo/export">Export</a>
-  <a href="/demo/session">Session</a><a href="/demo/cache">Cache + lock</a><a href="/demo/queue">Queues</a>
-  <a href="/demo/models">Models</a><a href="/demo/shadow">Shadow</a><a href="/demo/ops">Ops</a><a href="/demo/doctor">Doctor</a><a href="/docs/">Docs</a>
-  <span style="margin-left:auto">
-  @auth <span class="mut">{{ auth()->user()->email }}</span>
-    <form method="post" action="/logout" style="display:inline">@csrf <button class="alt">Log out</button></form>
-  @else <a href="/login">Log in</a> @endauth
-  </span>
+@php
+  $links = [['/shop','Shop'],['/cart','Cart'],['/demo/routes','Route map'],['/demo/search','Search'],['/demo/export','Export'],['/demo/session','Session'],['/demo/cache','Cache'],['/demo/queue','Queues'],['/demo/models','Models'],['/demo/shadow','Shadow'],['/demo/ops','Ops'],['/demo/edge','Edge'],['/demo/bench','Bench'],['/demo/doctor','Doctor'],['/site/','Site'],['/docs/','Docs']];
+@endphp
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="/demo/home" aria-label="laneshift demo home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg>laneshift<b>/demo</b></a>
+  <nav class="navbar" aria-label="Main">
+    @foreach ($links as [$href, $label])<a href="{{ $href }}" @if (trim($href,'/') !== '' && request()->is(trim($href,'/').'*')) aria-current="page" @endif>{{ $label }}</a>@endforeach
+  </nav>
+  <span class="spacer"></span>
+  @auth <span class="who-am-i">{{ auth()->user()->email }}</span>
+    <form method="post" action="/logout">@csrf <button class="logout" type="submit">log out</button></form>
+  @else <a class="logout" href="/login">log in</a> @endauth
+  <button class="iconbtn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)"><span aria-hidden="true">◐</span></button>
+</div>
+<nav class="mnav" aria-label="Main (compact)">
+  @foreach ($links as [$href, $label])<a href="{{ $href }}" @if (trim($href,'/') !== '' && request()->is(trim($href,'/').'*')) aria-current="page" @endif>{{ $label }}</a>@endforeach
 </nav></header>
-<main>
+<main id="main">
 @if (session('status'))<div class="flash" role="status">{{ session('status') }}</div>@endif
 @yield('content')
 </main>
+<footer class="statusbar" role="status" aria-label="Lane and timing">
+  <div class="statusbar-in">
+    <span title="Lane that rendered this page"><span class="badge php" id="sb-lane">php</span> <span class="hide-s">rendered this page</span></span>
+    <span>ttfb <b class="ms" id="sb-ttfb">…</b></span>
+    <span class="hide-s">load <b class="ms" id="sb-load">…</b></span>
+    <span id="sb-last" class="push" aria-live="polite"><span class="mut">no lane calls yet</span></span>
+    <span class="hide-s"><kbd>t</kbd> theme</span>
+  </div>
+</footer>
 <script src="/demo/demo.js"></script>
 @stack('scripts')
 </body></html>

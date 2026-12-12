@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laneshift\Flags;
 use Laneshift\Maintenance;
@@ -13,45 +14,43 @@ function redisAddr(): ?array
     return $s ? [$h, (int) $p] : null;
 }
 
-function memoryRedis(): object
-{
-    return new class
-    {
-        public array $h = [];
-
-        public function hget($k, $f) { return $this->h[$k][$f] ?? null; }
-
-        public function hset($k, $f, $v) { $this->h[$k][$f] = $v; }
-
-        public function hdel($k, $f) { unset($this->h[$k][$f]); }
-
-        public function hgetall($k) { return $this->h[$k] ?? []; }
-    };
-}
-
-it('stores flags as JSON fields of one hash', function () {
-    $r = memoryRedis();
-    $f = new Flags($r);
-    expect($f->enabled('x'))->toBeFalse()->and($f->get('x', 'd'))->toBe('d');
+it('stores flags like the lanes expect: forever cache entry, serialized array', function () {
+    $f = app(Flags::class);
+    expect($f->enabled('x'))->toBeFalse();
     $f->set('new-checkout');
-    $f->set('rollout', 25);
+    $f->set('rollout', ['percentage' => 40, 'users' => [7, 'ann'], 'lanes' => ['rust']]);
     $f->set('off', false);
-    expect($f->enabled('new-checkout'))->toBeTrue()->and($f->get('rollout'))->toBe(25)->and($f->enabled('off'))->toBeFalse()
-        ->and($r->h['laneshift:flags']['rollout'])->toBe('25')
+    expect(Cache::get('laneshift:feature:rollout'))->toBe(['enabled' => true, 'percentage' => 40, 'users' => ['7', 'ann'], 'lanes' => ['rust']])
+        ->and(serialize(Cache::get('laneshift:feature:new-checkout')))->toBe('a:4:{s:7:"enabled";b:1;s:10:"percentage";i:100;s:5:"users";a:0:{}s:5:"lanes";a:0:{}}')
+        ->and($f->enabled('new-checkout'))->toBeTrue()->and($f->enabled('off'))->toBeFalse()
         ->and(array_keys($f->all()))->toBe(['new-checkout', 'off', 'rollout']);
+    Cache::forever('laneshift:feature:bare', true); // lane-written shorthand
+    expect($f->enabled('bare'))->toBeTrue();
     $f->forget('rollout');
-    expect($f->all())->not->toHaveKey('rollout');
+    expect($f->all())->not->toHaveKey('rollout')->and(Cache::has('laneshift:feature:rollout'))->toBeFalse();
+});
+
+it('evaluates users, lanes and percentage like the lanes', function () {
+    $f = app(Flags::class);
+    $f->set('r', ['percentage' => 50, 'users' => ['vip'], 'lanes' => ['php', 'go']]);
+    expect($f->enabled('r', 'vip'))->toBeTrue()                      // listed user
+        ->and($f->enabled('r', null))->toBeFalse()                   // guest below 100%
+        ->and($f->enabled('r', 'u1', 'rust'))->toBeFalse()           // lane filter
+        ->and($f->enabled('r', 'u1'))->toBe(Flags::bucket('r', 'u1') < 50)
+        ->and(Flags::bucket('x', 'y'))->toBe(crc32('x:y') % 100);
+    $f->set('half', ['percentage' => 0]);
+    expect($f->enabled('half', 'u1'))->toBeFalse();
 });
 
 it('flags command lists, sets and forgets', function () {
-    $this->app->instance(Flags::class, new Flags(memoryRedis()));
     $this->artisan('laneshift:flags list')->expectsOutputToContain('No flags set')->assertSuccessful();
     $this->artisan('laneshift:flags set beta')->assertSuccessful();
-    $this->artisan('laneshift:flags set pct 40')->assertSuccessful();
+    $this->artisan('laneshift:flags set pct 40 --users=1,2 --lanes=rust')->assertSuccessful();
     $this->artisan('laneshift:flags set bad nope')->assertFailed();
     $this->artisan('laneshift:flags list')->expectsOutputToContain('beta')->assertSuccessful();
     $this->artisan('laneshift:flags forget beta')->assertSuccessful();
-    expect(app(Flags::class)->all())->toBe(['pct' => 40]);
+    expect(app(Flags::class)->get('pct'))->toBe(['enabled' => true, 'percentage' => 40, 'users' => ['1', '2'], 'lanes' => ['rust']])
+        ->and(array_keys(app(Flags::class)->all()))->toBe(['pct']);
 });
 
 it('decides maintenance like Laravel: except, redirect, status, retry', function () {
@@ -62,6 +61,18 @@ it('decides maintenance like Laravel: except, redirect, status, retry', function
         ->and(Maintenance::decide('/shop', ['except' => ['admin/*'], 'status' => 502, 'refresh' => 5]))->toBe(['status' => 502, 'headers' => ['Refresh' => '5']])
         ->and(Maintenance::decide('/a', ['redirect' => '/down']))->toBe(['status' => 302, 'headers' => ['Location' => '/down']])
         ->and(Maintenance::decide('/down', ['redirect' => '/down']))->toBe(['status' => 503, 'headers' => []]);
+});
+
+it('reads the cache maintenance driver and fails closed on a broken file', function () {
+    config(['app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'array', 'cache.default' => 'array']);
+    $this->artisan('up');
+    expect(Maintenance::payload())->toBeNull();
+    Cache::forever('illuminate:foundation:down', ['status' => 503, 'retry' => 5]);
+    expect(Maintenance::payload())->toMatchArray(['retry' => 5]);
+    Cache::forget('illuminate:foundation:down');
+    file_put_contents(Maintenance::file(), '{broken');
+    expect(Maintenance::payload())->toBe([])->and(Maintenance::decide('/x', Maintenance::payload()))->toBe(['status' => 503, 'headers' => []]);
+    @unlink(Maintenance::file());
 });
 
 it('reads the real down file written by artisan down', function () {
@@ -82,9 +93,13 @@ it('scaffolded lane honors artisan down and shared flags', function (string $kin
     if (! ($addr = redisAddr())) {
         $this->markTestSkipped('no redis (set LANESHIFT_TEST_REDIS)');
     }
-    config(['database.redis.default' => ['host' => $addr[0], 'port' => $addr[1], 'database' => 5], 'database.redis.options.prefix' => 'lstest_', 'database.redis.client' => 'phpredis']);
+    config(['database.redis.default' => ['host' => $addr[0], 'port' => $addr[1], 'database' => 5], 'database.redis.cache' => ['host' => $addr[0], 'port' => $addr[1], 'database' => 5],
+        'database.redis.options.prefix' => 'lstest_', 'database.redis.client' => 'phpredis',
+        'cache.default' => 'redis', 'cache.prefix' => 'lscache-', 'cache.stores.redis.connection' => 'cache']);
     $this->app->forgetInstance(Flags::class);
     $this->app->forgetInstance('redis');
+    $this->app->forgetInstance('cache');
+    $this->app->forgetInstance('cache.store');
     $flags = app(Flags::class);
     $flags->forget('example');
     $this->artisan('up');
@@ -99,8 +114,8 @@ it('scaffolded lane honors artisan down and shared flags', function (string $kin
     $port = (int) explode(':', stream_socket_get_name($sock, false))[1];
     fclose($sock);
     $proc = proc_open([$bin], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $dir, [
-        'PORT' => (string) $port, 'REDIS_URL' => "redis://$addr[0]:$addr[1]/5", 'REDIS_PREFIX' => 'lstest_',
-        'LANESHIFT_DOWN_FILE' => Maintenance::file(), 'LANESHIFT_CONFIG' => '/nonexistent',
+        'PORT' => (string) $port, 'REDIS_URL' => "redis://$addr[0]:$addr[1]/5", 'REDIS_PREFIX' => 'lstest_', 'CACHE_PREFIX' => 'lscache-',
+        'LANESHIFT_DOWN_FILE' => Maintenance::file(), 'APP_MAINTENANCE_DRIVER' => 'cache', 'LANESHIFT_CONFIG' => '/nonexistent',
     ]);
     try {
         $base = "http://127.0.0.1:$port";
@@ -115,6 +130,15 @@ it('scaffolded lane honors artisan down and shared flags', function (string $kin
         expect($get('/probe/x')->json('flag_example'))->toBeTrue();
         $flags->set('example', false);
         expect($get('/probe/x')->json('flag_example'))->toBeFalse();
+        // rollout + users + lanes: the lane must agree with PHP's evaluation for every user
+        $flags->set('example', ['percentage' => 50, 'users' => ['vip'], 'lanes' => [$kind]]);
+        foreach (['vip', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6'] as $u) {
+            expect($get("/probe/x?user=$u")->json('flag_example'))->toBe($flags->enabled('example', $u, $kind), $u);
+        }
+        expect($get('/probe/x')->json('flag_example'))->toBeFalse();   // guest below 100%
+        $flags->set('example', ['lanes' => ['elsewhere']]);
+        expect($get('/probe/x')->json('flag_example'))->toBeFalse();   // lane filter
+        $flags->set('example', true);
         // down: 503 + Retry-After, health still ok but reports it
         $this->artisan('down --retry=45');
         $r = $get('/probe/x');
@@ -125,6 +149,15 @@ it('scaffolded lane honors artisan down and shared flags', function (string $kin
         expect($get('/probe/open/1')->status())->toBe(200)->and($get('/probe/closed')->status())->toBe(503);
         $this->artisan('up');
         expect($get('/probe/x')->status())->toBe(200);
+        // cache driver: PHP-serialized payload under illuminate:foundation:down
+        Cache::forever('illuminate:foundation:down', ['except' => ['probe/open*'], 'redirect' => null, 'retry' => 9, 'refresh' => null, 'secret' => null, 'status' => 503, 'template' => null]);
+        $r = $get('/probe/x');
+        expect($r->status())->toBe(503)->and($r->header('Retry-After'))->toBe('9')->and($get('/probe/open/2')->status())->toBe(200);
+        Cache::forget('illuminate:foundation:down');
+        expect($get('/probe/x')->status())->toBe(200);
+        // unreadable down file fails closed
+        file_put_contents(Maintenance::file(), '{not json');
+        expect($get('/probe/x')->status())->toBe(503);
     } finally {
         proc_terminate($proc);
         proc_close($proc);

@@ -40,3 +40,17 @@ it('refuses to export invalid config', function () {
     app()->forgetInstance(RouteMap::class);
     $this->artisan('laneshift:export-config')->assertFailed();
 });
+
+it('exports route-level and top-level rate_limit', function () {
+    $map = new Laneshift\RouteMap([
+        'lanes' => ['rust' => ['url' => 'http://127.0.0.1:7001']],
+        'routes' => [['path' => '/a*', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]], ['path' => '/b*', 'lane' => 'rust']],
+        'rate_limit' => ['redis' => 'redis://x', 'prefix' => 'p-', 'default' => ['max' => 60, 'window' => 60]],
+    ]);
+    expect($map->validate())->toBe([]);
+    $e = $map->export();
+    expect($e['routes'][0]['rate_limit'])->toBe(['max' => 5, 'window' => 20])->and($e['routes'][1])->not->toHaveKey('rate_limit')
+        ->and($e['rate_limit']['default'])->toBe(['max' => 60, 'window' => 60]);
+    $bad = new Laneshift\RouteMap(['lanes' => ['rust' => ['url' => 'http://x']], 'routes' => [['path' => '/a', 'lane' => 'rust', 'rate_limit' => ['max' => 'x']]]]);
+    expect($bad->validate())->not->toBeEmpty();
+});

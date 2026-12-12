@@ -8,3 +8,15 @@ Route-map reverse proxy with shadow requests (see ARCHITECTURE.md §1, §9).
 - `lanes.php.url` in the config overrides `--php`. Unmatched routes fall back to PHP.
 - `GET /__laneshift/health` aggregates every lane's health (503 if any is down).
 - Shadow: routes with `shadow: true`, GET/HEAD, sampled by `shadow.sample` (default 0.1); the request is replayed to PHP and a JSON line (status, key-sorted body match, latency) is appended to `shadow.report`.
+
+## Round 2: streaming, tracing, rate limit, bench
+
+    ./laneshift-proxy --listen :8080 --config config.json --access-log access.jsonl --redis redis://127.0.0.1:6379/0 --cache-prefix laravel_cache_
+
+- **SSE** is flushed per event and passes through unbuffered. **WebSocket** upgrades are tunnelled (hijack, validated `101`, idle deadlines, closed on shutdown). Only `Upgrade: websocket` is accepted.
+- **Timeouts**: `--dial-timeout 5s`, `--header-timeout 60s`, `--ws-handshake-timeout 10s`, `--stream-idle-timeout 5m`. There is deliberately no whole-response timeout so streams can live.
+- **Trace**: `X-Laneshift-Request-Id` + W3C `traceparent` are generated or joined and sent to lanes and back to the client.
+- **Access log**: JSON lines, see ARCHITECTURE.md §11 for the fields. The Redis URL is never logged.
+- **Rate limit**: `rate_limit` on a route or a top-level default; same Redis keys as Laravel's `RateLimiter` (§11). Fails open if Redis is down.
+- **Bench**: `go run ./cmd/bench --base http://127.0.0.1:8080 --config ../demo/storage/laneshift/config.json --direct --out ../docs/bench/results.json`. Every proxied row is verified against `X-Laneshift-Lane`; a wrong lane or non-2xx aborts instead of publishing numbers.
+- Tests: `go test -race ./...` (Redis tests start a private `redis-server` and skip if it is not installed).

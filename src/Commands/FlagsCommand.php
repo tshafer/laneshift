@@ -7,42 +7,46 @@ use Laneshift\Flags;
 
 class FlagsCommand extends Command
 {
-    protected $signature = 'laneshift:flags {action=list : list|set|forget} {name?} {value=true : JSON value, e.g. true, false, 25, "beta"}';
+    protected $signature = 'laneshift:flags {action=list : list|set|forget} {name?} {value=on : on, off or a rollout percentage 0-100}
+        {--users= : Comma-separated user ids that are always on} {--lanes= : Comma-separated lanes (php,rust,go) the flag applies to}';
 
-    protected $description = 'List or change the feature flags shared with the Rust and Go lanes (Redis)';
+    protected $description = 'List or change the feature flags shared with the Rust and Go lanes (Laravel cache)';
 
     public function handle(Flags $flags): int
     {
         $name = $this->argument('name');
         switch ($this->argument('action')) {
             case 'list':
-                $rows = array_map(fn ($k, $v) => [$k, json_encode($v)], array_keys($all = $flags->all()), $all);
-                $rows ? $this->table(['flag', 'value'], $rows) : $this->line('No flags set.');
+                $rows = array_map(fn ($k, $f) => [$k, $f['enabled'] ? 'on' : 'off', $f['percentage'].'%', implode(',', $f['users']), implode(',', $f['lanes'])], array_keys($all = $flags->all()), $all);
+                $rows ? $this->table(['flag', 'state', 'rollout', 'users', 'lanes'], $rows) : $this->line('No flags set.');
+
+                return self::SUCCESS;
+            case 'forget':
+                if (! $name) {
+                    return $this->bad('Name required.');
+                }
+                $flags->forget($name);
+                $this->info("forget $name");
 
                 return self::SUCCESS;
             case 'set':
-            case 'forget':
-                if (! $name) {
-                    $this->error('Name required.');
-
-                    return self::FAILURE;
+                $v = strtolower($this->argument('value'));
+                if (! $name || ! ($v === 'on' || $v === 'off' || ctype_digit($v) && $v <= 100)) {
+                    return $this->bad('Usage: set <name> [on|off|0-100] [--users=1,2] [--lanes=rust,go]');
                 }
-                if ($this->argument('action') === 'forget') {
-                    $flags->forget($name);
-                } else {
-                    $value = json_decode($this->argument('value'), true, 512, JSON_INVALID_UTF8_SUBSTITUTE);
-                    if ($value === null && strtolower($this->argument('value')) !== 'null') {
-                        $this->error('Value must be JSON (true, false, 25, "text").');
-
-                        return self::FAILURE;
-                    }
-                    $flags->set($name, $value);
-                }
-                $this->info("{$this->argument('action')} $name");
+                $split = fn ($o) => array_values(array_filter(array_map('trim', explode(',', (string) $this->option($o)))));
+                $flags->set($name, ['enabled' => $v !== 'off', 'percentage' => ctype_digit($v) ? (int) $v : 100, 'users' => $split('users'), 'lanes' => $split('lanes')]);
+                $this->info("set $name $v");
 
                 return self::SUCCESS;
         }
-        $this->error('Action must be list, set or forget.');
+
+        return $this->bad('Action must be list, set or forget.');
+    }
+
+    private function bad(string $m): int
+    {
+        $this->error($m);
 
         return self::FAILURE;
     }

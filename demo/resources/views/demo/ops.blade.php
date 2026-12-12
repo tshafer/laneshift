@@ -12,12 +12,13 @@
 <div id="probe-{{ $l }}" class="card out" data-url="{{ $u }}"><span class="mut">{{ $l }}: <code>{{ $u }}</code></span></div>
 @endforeach</div>
 
-<h2>Feature flags (Redis hash <code>laneshift:flags</code>)</h2>
-<div class="row"><input id="fname" value="new-checkout" aria-label="Flag name"> <button id="fon">Set on</button><button id="foff" class="alt">Set off</button><button id="fdel" class="alt">Forget</button></div>
-<div class="card"><table><tr><th>flag</th><th>value (JSON)</th></tr><tbody id="ftable">
-@forelse ($flags as $k => $v)<tr><td><code>{{ $k }}</code></td><td>{{ json_encode($v) }}</td></tr>@empty<tr><td colspan="2" class="mut">No flags set.</td></tr>@endforelse
+<h2>Feature flags (Laravel cache entries <code>laneshift:feature:&lt;name&gt;</code>)</h2>
+<p class="mut">Written here by <code>Laneshift\Flags</code> (<code>php artisan laneshift:flags</code>); the lanes evaluate the same entries (see also the Edge page).</p>
+<div class="row"><input id="fname" value="new-checkout" aria-label="Flag name"> <button id="fon">Set on</button><button id="f50" class="alt">50% rollout</button><button id="foff" class="alt">Set off</button><button id="fdel" class="alt">Forget</button></div>
+<div class="card"><table><tr><th>flag</th><th>state</th><th>rollout</th></tr><tbody id="ftable">
+@forelse ($flags as $k => $v)<tr><td><code>{{ $k }}</code></td><td>{{ $v['enabled'] ? 'on' : 'off' }}</td><td>{{ $v['percentage'] }}%</td></tr>@empty<tr><td colspan="3" class="mut">No flags set.</td></tr>@endforelse
 </tbody></table></div>
-<div class="row"><button id="fprobe" class="alt">Ask each lane for this flag</button></div>
+<div class="row"><button id="fprobe" class="alt">Ask each lane to evaluate the demo flags</button></div>
 <div class="lanecols">@foreach (['rust','go'] as $l)<div id="flag-{{ $l }}" class="card out"><span class="mut">{{ $l }}: not asked yet</span></div>@endforeach</div>
 
 <h2><code>php artisan laneshift:suggest</code></h2>
@@ -42,8 +43,7 @@ const setDown=async d=>{const r=await post('/demo/ops/maintenance',{down:d});con
  s.textContent=r.data.down?'DOWN':'up';s.className='badge '+(r.data.down?'bad':'ok');await probe();};
 down.onclick=()=>setDown(true);up.onclick=()=>setDown(false);document.getElementById('probe').onclick=probe;
 const flagUI=async(body)=>{const r=await post('/demo/ops/flags',body);const rows=Object.entries(r.data||{});
- ftable.innerHTML=rows.length?rows.map(([k,v])=>`<tr><td><code>${esc(k)}</code></td><td>${esc(JSON.stringify(v))}</td></tr>`).join(''):'<tr><td colspan="2" class="mut">No flags set.</td></tr>';};
-fon.onclick=()=>flagUI({name:fname.value,value:true});foff.onclick=()=>flagUI({name:fname.value,value:false});fdel.onclick=()=>flagUI({name:fname.value});
-fprobe.onclick=async()=>{for(const l of ['rust','go']){const r=await lane(`/lane/${l}/flag?name=${encodeURIComponent(fname.value)}`);
- show('#flag-'+l,r,r.data&&`<span class="badge ${r.data.enabled?'ok':'bad'}">${r.data.enabled?'on':'off'}</span>`);}};
+ ftable.innerHTML=rows.length?rows.map(([k,v])=>`<tr><td><code>${esc(k)}</code></td><td>${v.enabled?'on':'off'}</td><td>${v.percentage}%</td></tr>`).join(''):'<tr><td colspan="3" class="mut">No flags set.</td></tr>';};
+f50.onclick=()=>flagUI({name:fname.value,value:50});fon.onclick=()=>flagUI({name:fname.value,value:true});foff.onclick=()=>flagUI({name:fname.value,value:false});fdel.onclick=()=>flagUI({name:fname.value});
+fprobe.onclick=async()=>{for(const [l,u] of [['rust','/lane/rust/flags'],['go','/lane/go/features']]){show('#flag-'+l,await lane(u));}};
 </script>@endpush

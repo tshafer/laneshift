@@ -41,6 +41,11 @@ class RouteMap
                 }
             }
         }
+        foreach (array_merge($this->config['routes'] ?? [], isset($this->config['rate_limit']['default']) ? [['rate_limit' => $this->config['rate_limit']['default']]] : []) as $i => $r) {
+            if (isset($r['rate_limit']) && (! is_int($r['rate_limit']['max'] ?? null) || ! is_int($r['rate_limit']['window'] ?? null))) {
+                $errors[] = "routes.$i.rate_limit: needs integer max and window (seconds)";
+            }
+        }
         $sample = $this->config['shadow']['sample'] ?? 0;
         if (! is_numeric($sample) || $sample < 0 || $sample > 1) {
             $errors[] = 'shadow.sample: must be between 0 and 1';
@@ -108,9 +113,12 @@ class RouteMap
             'path' => $r['path'], 'lane' => $r['lane'],
             'methods' => isset($r['methods']) ? array_values(array_map('strtoupper', $r['methods'])) : null,
             'shadow' => ! empty($r['shadow']) ? true : null,
+            'rate_limit' => $r['rate_limit'] ?? null,
         ], fn ($v) => $v !== null), $this->routes());
 
-        return [
+        $top = isset($this->config['rate_limit']) ? ['rate_limit' => $this->config['rate_limit']] : [];
+
+        return $top + [
             'lanes' => (object) array_map(fn ($l) => ['url' => $l['url']], $this->lanes()),
             'routes' => $routes,
             'shadow' => [
