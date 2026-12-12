@@ -140,9 +140,9 @@ const entryList = computed(() => Object.values(entries))
       <label class="wg-label" for="rc-lt">lane tags header</label><input id="rc-lt" v-model="laneTags" class="wg-input" size="14" />
     </div>
     <form class="wg-row" @submit.prevent="send">
-      <select v-model="method" class="wg-select" aria-label="Method"><option>GET</option><option>HEAD</option><option>POST</option></select>
+      <Select v-model="method" aria-label="Method"><option>GET</option><option>HEAD</option><option>POST</option></Select>
       <input v-model="path" class="wg-input grow" aria-label="Path and query" spellcheck="false" />
-      <select v-model="al" class="wg-select" aria-label="Accept-Language"><option value="en">en</option><option value="de">de</option><option value="">(none)</option></select>
+      <Select v-model="al" aria-label="Accept-Language"><option value="en">en</option><option value="de">de</option><option value="">(none)</option></Select>
       <label class="wg-check"><input v-model="auth" type="checkbox" /> Authorization</label>
       <label class="wg-check"><input v-model="setCookie" type="checkbox" /> lane sets cookie</label>
       <button class="wg-btn primary" type="submit" :disabled="busy">send</button>
@@ -158,7 +158,7 @@ const entryList = computed(() => Object.values(entries))
     </div>
     <div class="wg-row">
       <label class="wg-check"><input v-model="laneDown" type="checkbox" /> lane is failing</label>
-      <label class="wg-label" for="rc-ln">lane</label><select id="rc-ln" v-model="lane" class="wg-select"><option>rust</option><option>go</option></select>
+      <label class="wg-label" for="rc-ln">lane</label><Select id="rc-ln" v-model="lane"><option>rust</option><option>go</option></Select>
       <button type="button" class="wg-btn sm" @click="skip(10)">+10s</button><button type="button" class="wg-btn sm" @click="skip(ttl)">+ttl</button>
       <button type="button" class="wg-btn sm" :aria-pressed="!running" @click="running = !running">{{ running ? '❚❚ clock' : '▶ clock' }}</button>
     </div>

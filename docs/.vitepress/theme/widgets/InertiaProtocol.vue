@@ -118,15 +118,15 @@ function apply(id: string) {
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">method</span>
-        <select v-model="method" class="wg-select"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select></label>
+        <Select v-model="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></Select></label>
       <label class="wg-check"><span class="wg-label">uri</span><input v-model="uri" class="wg-input grow" spellcheck="false" aria-label="request uri" /></label>
       <label class="wg-check"><span class="wg-label">handler</span>
-        <select v-model="handler" class="wg-select"><option value="auto">auto (GET render, else redirect)</option><option value="render">render page</option><option value="redirect">redirect /users</option><option value="fragment">redirect /users#top</option><option value="location">Inertia::location</option><option value="empty">empty 200</option></select></label>
+        <Select v-model="handler"><option value="auto">auto (GET render, else redirect)</option><option value="render">render page</option><option value="redirect">redirect /users</option><option value="fragment">redirect /users#top</option><option value="location">Inertia::location</option><option value="empty">empty 200</option></Select></label>
     </div>
     <div class="wg-row">
       <label class="wg-check"><input v-model="xInertia" type="checkbox" /> X-Inertia</label>
       <label class="wg-check"><span class="wg-label">asset version</span>
-        <select v-model="ver" class="wg-select" :disabled="!xInertia"><option value="current">current</option><option value="stale">stale</option><option value="none">missing</option></select></label>
+        <Select v-model="ver" :disabled="!xInertia"><option value="current">current</option><option value="stale">stale</option><option value="none">missing</option></Select></label>
       <label class="wg-check"><input v-model="partial" type="checkbox" :disabled="!xInertia" /> partial reload</label>
       <label class="wg-check"><input v-model="onceLoaded" type="checkbox" :disabled="!xInertia" /> once loaded</label>
       <label class="wg-check"><input v-model="withReferer" type="checkbox" /> Referer</label>

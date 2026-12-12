@@ -146,8 +146,8 @@ const ann = computed(() => (dec.value ? (dec.value.ok ? 'Decrypted' : 'Decrypt f
   <WidgetFrame title="Crypt::encrypt · Hash::check" :announce="ann" :live="st" @reset="reset">
     <Presets v-model="preset" :items="presets" label="encrypt" @pick="pick" />
     <div v-if="liveOn" class="wg-row">
-      <label class="wg-check"><span class="wg-label">encrypt on</span><select v-model="eLane" class="wg-select" aria-label="encrypt lane"><option>php</option><option>rust</option><option>go</option></select></label>
-      <label class="wg-check"><span class="wg-label">decrypt on</span><select v-model="dLane" class="wg-select" aria-label="decrypt lane"><option>php</option><option>rust</option><option>go</option></select></label>
+      <label class="wg-check"><span class="wg-label">encrypt on</span><Select v-model="eLane" aria-label="encrypt lane"><option>php</option><option>rust</option><option>go</option></Select></label>
+      <label class="wg-check"><span class="wg-label">decrypt on</span><Select v-model="dLane" aria-label="decrypt lane"><option>php</option><option>rust</option><option>go</option></Select></label>
       <span v-if="eSeen" class="wg-dim">encrypt: <LanePill :lane="(eSeen.split(' ')[0] as any)" /> {{ eSeen.split(' · ').slice(1).join(' · ') }}</span>
       <span v-if="dSeen" class="wg-dim">decrypt: <LanePill :lane="(dSeen.split(' ')[0] as any)" /> {{ dSeen.split(' · ').slice(1).join(' · ') }}</span>
       <span v-if="mode === 'cookie'" class="wg-hint">cookie mode has no endpoint: it runs in the browser model</span>
@@ -160,7 +160,7 @@ const ann = computed(() => (dec.value ? (dec.value.ok ? 'Decrypted' : 'Decrypt f
         <input v-if="mode === 'cookie'" id="ch-cn" v-model="cookieName" class="wg-input" spellcheck="false" />
         <div class="wg-row">
           <label class="wg-sr" for="ch-ci">Cipher</label>
-          <select id="ch-ci" v-model="cipher" class="wg-select"><option>AES-256-CBC</option><option>AES-128-CBC</option><option>AES-256-GCM</option><option>AES-128-GCM</option></select>
+          <Select id="ch-ci" v-model="cipher"><option>AES-256-CBC</option><option>AES-128-CBC</option><option>AES-256-GCM</option><option>AES-128-GCM</option></Select>
           <label v-if="mode === 'value'" class="wg-check"><input v-model="serialize" type="checkbox" /> serialize (encrypt vs encryptString)</label>
           <label class="wg-check"><input v-model="mode" type="checkbox" true-value="cookie" false-value="value" /> Laravel cookie</label>
         </div>
@@ -206,9 +206,9 @@ const ann = computed(() => (dec.value ? (dec.value.ok ? 'Decrypted' : 'Decrypt f
     <hr style="border:0;border-top:1px solid var(--border);margin:6px 0" />
     <Presets v-model="hPreset" :items="[{ id: 'b12', label: 'bcrypt cost 12' }, { id: 'b10', label: 'bcrypt cost 10' }, { id: 'b2a', label: '$2a$ legacy' }, { id: 'argon', label: 'argon2id default' }, { id: 'argonOld', label: 'argon2id weaker' }]" label="hash" @pick="pickHash($event.id)" />
     <div v-if="liveOn" class="wg-row">
-      <label class="wg-check"><span class="wg-label">Hash::make on</span><select v-model="hLane" class="wg-select" aria-label="hash make lane"><option>php</option><option>rust</option><option>go</option></select></label>
+      <label class="wg-check"><span class="wg-label">Hash::make on</span><Select v-model="hLane" aria-label="hash make lane"><option>php</option><option>rust</option><option>go</option></Select></label>
       <button type="button" class="wg-btn sm" @click="liveMake">make (plaintext above)</button>
-      <label class="wg-check"><span class="wg-label">Hash::check on</span><select v-model="cLane" class="wg-select" aria-label="hash check lane"><option>php</option><option>rust</option><option>go</option></select></label>
+      <label class="wg-check"><span class="wg-label">Hash::check on</span><Select v-model="cLane" aria-label="hash check lane"><option>php</option><option>rust</option><option>go</option></Select></label>
       <button type="button" class="wg-btn sm" @click="liveCheck">check</button>
       <span class="wg-dim">{{ hSeen }}{{ hMs }}</span>
       <span v-if="hOut" class="wg-ok">{{ hOut }}</span>

@@ -237,17 +237,17 @@ const tabs = computed(() => {
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">cipher</span>
-        <select v-model="cipher" class="wg-select"><option value="cbc">AES-256-CBC + HMAC</option><option value="gcm">AES-256-GCM</option></select></label>
+        <Select v-model="cipher"><option value="cbc">AES-256-CBC + HMAC</option><option value="gcm">AES-256-GCM</option></Select></label>
       <label class="wg-check"><span class="wg-label">cookie made with</span>
-        <select v-model="encWith" class="wg-select"><option value="current">APP_KEY</option><option value="previous">previous key</option></select></label>
+        <Select v-model="encWith"><option value="current">APP_KEY</option><option value="previous">previous key</option></Select></label>
       <label class="wg-check"><span class="wg-label">lane knows</span>
-        <select v-model="laneKeys" class="wg-select"><option value="current">APP_KEY only</option><option value="both">APP_KEY + APP_PREVIOUS_KEYS</option><option value="other">a different key</option></select></label>
+        <Select v-model="laneKeys"><option value="current">APP_KEY only</option><option value="both">APP_KEY + APP_PREVIOUS_KEYS</option><option value="other">a different key</option></Select></label>
     </div>
     <div class="wg-row">
       <label class="wg-check"><input v-model="tamper" type="checkbox" /> tamper cookie</label>
       <label class="wg-check"><input v-model="loggedIn" type="checkbox" /> logged in (user {{ userId }})</label>
       <label class="wg-check"><span class="wg-label">csrf via</span>
-        <select v-model="csrfSrc" class="wg-select"><option>X-CSRF-TOKEN</option><option>X-XSRF-TOKEN</option><option>_token</option></select></label>
+        <Select v-model="csrfSrc"><option>X-CSRF-TOKEN</option><option>X-XSRF-TOKEN</option><option>_token</option></Select></label>
       <label class="wg-check"><input v-model="csrfBad" type="checkbox" /> CSRF mismatch</label>
       <button type="button" class="wg-btn sm" @click="sessionId = randStr(40); csrf = randStr(40); wrong = randStr(40)">new session</button>
       <button type="button" class="wg-btn sm" @click="keyCur = genKey()">new APP_KEY</button>

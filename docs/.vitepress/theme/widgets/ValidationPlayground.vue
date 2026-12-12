@@ -84,7 +84,7 @@ const snippets = computed(() => [
   <WidgetFrame title="Validator::make($input, $rules)" :announce="ann" :live="st" @reset="reset">
     <template v-if="liveOn">
       <div class="wg-row">
-        <label class="wg-check"><span class="wg-label">validate on</span><select v-model="lane" class="wg-select" aria-label="lane"><option>php</option><option>rust</option><option>go</option></select></label>
+        <label class="wg-check"><span class="wg-label">validate on</span><Select v-model="lane" aria-label="lane"><option>php</option><option>rust</option><option>go</option></Select></label>
         <button type="button" class="wg-btn sm" @click="lpick('invalid')">invalid form</button>
         <button type="button" class="wg-btn sm" @click="lpick('valid')">valid form</button>
         <button type="button" class="wg-btn sm" @click="lpick('empty')">empty body</button>
