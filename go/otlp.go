@@ -186,7 +186,7 @@ func (e *OTLPExporter) payload(spans []Span) kv {
 	return kv{"resourceSpans": []kv{{
 		"resource": kv{"attributes": otlpAttrs(map[string]any{"service.name": e.cfg.ServiceName, "laneshift.lane": e.cfg.Lane})},
 		"scopeSpans": []kv{{
-			"scope": kv{"name": "github.com/tshafer/laneshift/go"},
+			"scope": kv{"name": "github.com/dply-io/laneshift/go"},
 			"spans": out,
 		}},
 	}}}

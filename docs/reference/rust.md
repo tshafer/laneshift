@@ -1,23 +1,90 @@
 # Rust API
 
-Crate `laneshift` (`crates/laneshift`).
+Crate `laneshift` (`crates/laneshift`). Not on crates.io yet: depend on it by path. Turn on `axum` for the health router, the `Session` extractor and the tracing and maintenance layers.
 
 ```toml
 [dependencies]
-laneshift = { path = "../../crates/laneshift" }
+laneshift = { path = "../../crates/laneshift", features = ["axum"] }
 ```
 
-| Item | Signature (per contract) |
+Everything hangs off one cheap-to-clone handle:
+
+```rust
+let cfg = laneshift::Config::load_from_root("/var/www/app")?;   // storage/laneshift/config.json + env fallbacks
+let ls = laneshift::Laneshift::connect(cfg).await?;              // Redis and the database, if the config names them
+```
+
+`cargo doc --open -p laneshift` prints the full signatures; the tables below list what each feature page uses.
+
+## Laneshift
+
+| Item | Description |
 |---|---|
-| `Session::load` | `(request) -> Session { id, user_id: Option<_>, csrf_token, get(key) }` |
-| `verify_csrf` | `(request, &session) -> bool` |
-| `Cache::get / put / forget / remember` | Laravel-compatible keys and PHP-serialized values |
-| `Lock::acquire` | `(name, ttl) -> Option<Guard>` |
-| `Queue::push` | `(queue, display_name, handler, data, delay)` |
-| `Queue::work` | `(queue, handler_fn)` consumes jobs with `data.lane = "rust"` |
+| `Laneshift::connect(config)` | Async. Connects Redis (`redis.url`, `REDIS_URL`) and the database (`database.url`, `DATABASE_URL`) when set. |
+| `.config()`, `.encrypter()`, `.db()` | Config, the Laravel-compatible `Encrypter` (AES-256-CBC or GCM, `APP_PREVIOUS_KEYS`), the `sqlx::AnyPool`. |
+| `.cache()`, `.queue()`, `.rate_limiter()`, `.flags()` | Sub-handles, each `Result`. |
+| `.authenticate(&headers)` | Sanctum guard: session cookie first, then bearer token. Returns `Auth`. |
+| `health_json()` | The body for `GET /__laneshift/health` (`ok`, `lane`, `maintenance`). |
 
-Generated models live in `lanes/rust/src/models.rs`.
+## Sessions and CSRF
 
-::: warning
-This page follows the architecture contract. Exact types and async signatures depend on the crate as built; `cargo doc --open -p laneshift` is authoritative.
-:::
+| Item | Signature |
+|---|---|
+| `Session::load` | `async (&Laneshift, &HeaderMap) -> Result<Session>`; a missing or invalid cookie is a guest, not an error. |
+| `Session` | `id`, `exists`, `user_id: Option<i64>`, `csrf_token: Option<String>`, `get(key) -> Option<&Value>`. |
+| `verify_csrf` | `(&Laneshift, &HeaderMap, form_token: Option<&str>, &Session) -> bool`. |
+
+## Cache, locks, queue
+
+| Item | Signature |
+|---|---|
+| `Cache::get / put / add / increment / forget` | `get(key) -> Option<Value>`, `put(key, &Value, Duration)`, `add(...) -> bool`, `increment(key, by) -> i64`, `forget(key) -> bool`. |
+| `Cache::remember` | `(key, Duration, \|\| async { Value }) -> Value`. |
+| `Lock::acquire` | `async (&Cache, name, Duration) -> Result<Option<Guard>>`; `Guard::release()` compares the owner token. |
+| `Queue::push` / `push_to` | `(queue, display_name, handler, &serde_json::Value, Option<Duration>) -> job id`; `push_to` names the lane. |
+| `Queue::work` / `work_once` | `(queue, \|Job\| async { Result<(), String> })`. Needs `database.url` for `failed_jobs`. |
+
+`Value` is the PHP value type (`Null`, `Bool`, `Int`, `Float`, `Str`, `Array`, `Object`) from `laneshift::php`.
+
+## Sanctum ([page](/features/sanctum))
+
+| Item | Description |
+|---|---|
+| `Auth` | `Session(Session)`, `Token(AccessToken)`, `Guest`; `user_id()`, `can(ability)`. |
+| `AccessToken` | `id`, `tokenable_type`, `tokenable_id`, `user_id: Option<i64>`, `name`, `abilities`, `can(ability)`. |
+| `sanctum::{bearer_token, hash_token, find_token}` | Header parsing, `sha256` hex, row lookup with Sanctum's expiry rules. |
+
+Read-only: there is no `create_token` or `revoke`. Config section `sanctum`: `expiration` (minutes or `null`), `track_last_used_at`, `table`, `user_model`, `users_table`.
+
+## Rate limiting ([page](/features/rate-limit))
+
+`ls.rate_limiter()` returns a `RateLimiter` over the cache Redis store.
+
+| Item | Description |
+|---|---|
+| `hit(key, decay)`, `attempts(key)`, `too_many_attempts(key, max)`, `remaining(key, max)`, `available_in(key)`, `clear(key)`, `reset_attempts(key)`, `increment(...)` | Same sequence as Laravel's `RateLimiter`. |
+| `throttle(key, max, decay) -> Throttle` | One `ThrottleRequests` step. `Throttle { allowed, limit, remaining, retry_after }` and `headers()` for `X-RateLimit-*` / `Retry-After`. |
+| `ratelimit::{clean_key, named_key(limiter, key)}` | `htmlentities` cleaning; `md5(name . key)`. |
+
+## Tracing ([page](/features/tracing))
+
+| Item | Description |
+|---|---|
+| `trace::TraceContext` | `request_id`, `trace_id`, `span_id`, `parent_span_id`, `flags`. `from_headers`, `traceparent()`, `inject(&mut HeaderMap)`, `child()`. |
+| `trace::log(level, &ctx, msg, fields)` | Prints one JSON line and keeps it in a 200-line ring; `recent_logs(Option<&str>)` reads it. |
+| `trace::exporter()` | OTLP/HTTP JSON exporter from `OTEL_EXPORTER_OTLP_*` env, `http://` only. |
+| `axum_support::trace_layer` | `middleware::from_fn(trace_layer)`; handlers read `Extension<TraceContext>`. |
+
+## Maintenance and flags ([page](/features/flags-maintenance))
+
+| Item | Description |
+|---|---|
+| `axum_support::maintenance_layer` | `from_fn_with_state(ls, maintenance_layer)`. |
+| `maintenance::{load, decide, check, Decision}` | The rules without axum. Config `maintenance.driver` is `file` (default `storage/framework/down`) or `cache`; `maintenance.bypass` turns on the `secret` cookie. |
+| `Flags::{value, active, all}` | Reads the Redis **hash** `<redis.prefix>laneshift:flags`. This is not the store PHP writes; see the warning on the [flags page](/features/flags-maintenance#feature-flags). |
+
+## axum helpers
+
+`axum_support::health_router()` serves `/__laneshift/health`; `Session` implements `FromRequestParts` when your state is (or converts with `FromRef` to) `Laneshift`.
+
+Generated models live in `lanes/<name>/src/models.rs`.

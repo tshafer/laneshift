@@ -16,7 +16,7 @@ import (
 	"os/signal"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 func main() {

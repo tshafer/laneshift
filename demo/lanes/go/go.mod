@@ -3,7 +3,7 @@ module laneshift-demo-go
 go 1.26.2
 
 require (
-	github.com/tshafer/laneshift/go v0.0.0
+	github.com/dply-io/laneshift/go v0.0.0
 	modernc.org/sqlite v1.64.0
 )
 
@@ -22,4 +22,4 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-replace github.com/tshafer/laneshift/go => ../../../go
+replace github.com/dply-io/laneshift/go => ../../../go
