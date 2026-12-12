@@ -2,9 +2,6 @@
 package main
 
 import (
-	"runtime"
-	"path/filepath"
-	"os"
 	"bytes"
 	"embed"
 	"encoding/json"
@@ -14,6 +11,9 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
