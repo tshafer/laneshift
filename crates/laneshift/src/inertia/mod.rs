@@ -1,0 +1,841 @@
+//! Inertia protocol (ARCHITECTURE.md section 29), ported from inertiajs/inertia-laravel 3.8:
+//! `Response`, `PropsResolver`, `Middleware` and the session keys. Framework-agnostic: build an `InertiaRequest`,
+//! call `render`/`location`/`redirect`, pass the result through `finish`.
+pub mod session;
+
+use http::{HeaderMap, HeaderName, HeaderValue};
+use serde_json::{Map, Value as J};
+use std::sync::Arc;
+
+pub use session::{ErrorBags, SessionState};
+
+type Closure = Arc<dyn Fn() -> J + Send + Sync>;
+
+// ---------- props ----------
+
+#[derive(Clone, Default)]
+pub struct MergeOpts {
+    pub deep: bool,
+    /// false after `prepend()`: root merges prepend instead of append.
+    pub append_root: bool,
+    pub match_on: Vec<String>,
+    pub append_paths: Vec<String>,
+    pub prepend_paths: Vec<String>,
+}
+
+#[derive(Clone)]
+enum Kind {
+    Value(J),
+    Lazy(Closure),
+    Optional(Closure),
+    Defer(Closure, String),
+    Always(J),
+    Object(Props),
+}
+
+/// One page prop. Builders mirror `Inertia::{optional,defer,merge,deepMerge,always,once}`.
+#[derive(Clone)]
+pub struct Prop {
+    kind: Kind,
+    merge: Option<MergeOpts>,
+    once: Option<OnceOpts>,
+}
+
+#[derive(Clone, Default)]
+struct OnceOpts {
+    key: Option<String>,
+    refresh: bool,
+    /// unix milliseconds
+    expires_at: Option<i64>,
+}
+
+impl Prop {
+    fn of(kind: Kind) -> Self {
+        Self { kind, merge: None, once: None }
+    }
+    pub fn value(v: impl Into<J>) -> Self {
+        Self::of(Kind::Value(v.into()))
+    }
+    pub fn lazy(f: impl Fn() -> J + Send + Sync + 'static) -> Self {
+        Self::of(Kind::Lazy(Arc::new(f)))
+    }
+    pub fn optional(f: impl Fn() -> J + Send + Sync + 'static) -> Self {
+        Self::of(Kind::Optional(Arc::new(f)))
+    }
+    pub fn defer(f: impl Fn() -> J + Send + Sync + 'static, group: &str) -> Self {
+        Self::of(Kind::Defer(Arc::new(f), if group.is_empty() { "default".into() } else { group.into() }))
+    }
+    pub fn always(v: impl Into<J>) -> Self {
+        Self::of(Kind::Always(v.into()))
+    }
+    /// `Inertia::once`: resolved once per client, skipped while its key is in `X-Inertia-Except-Once-Props`.
+    pub fn once(f: impl Fn() -> J + Send + Sync + 'static) -> Self {
+        let mut p = Self::of(Kind::Lazy(Arc::new(f)));
+        p.once = Some(OnceOpts::default());
+        p
+    }
+    pub fn merge(v: impl Into<J>) -> Self {
+        Self::value(v).merged()
+    }
+    pub fn object(props: Props) -> Self {
+        Self::of(Kind::Object(props))
+    }
+    /// `->merge()` on any prop (e.g. a deferred one).
+    pub fn merged(mut self) -> Self {
+        self.merge.get_or_insert(MergeOpts { append_root: true, ..Default::default() });
+        self
+    }
+    fn opts(&mut self) -> &mut MergeOpts {
+        self.merge.get_or_insert(MergeOpts { append_root: true, ..Default::default() })
+    }
+    pub fn deep_merge(mut self) -> Self {
+        self.opts().deep = true;
+        self
+    }
+    pub fn prepend(mut self) -> Self {
+        self.opts().append_root = false;
+        self
+    }
+    pub fn match_on(mut self, keys: &[&str]) -> Self {
+        self.opts().match_on = keys.iter().map(|s| s.to_string()).collect();
+        self
+    }
+    pub fn append(mut self, path: &str, match_on: Option<&str>) -> Self {
+        let o = self.opts();
+        o.append_paths.push(path.into());
+        if let Some(m) = match_on {
+            o.match_on.push(format!("{path}.{m}"));
+        }
+        self
+    }
+    pub fn prepend_at(mut self, path: &str, match_on: Option<&str>) -> Self {
+        let o = self.opts();
+        o.prepend_paths.push(path.into());
+        if let Some(m) = match_on {
+            o.match_on.push(format!("{path}.{m}"));
+        }
+        self
+    }
+    /// `->once()->as(key)`.
+    pub fn as_key(mut self, key: &str) -> Self {
+        self.once.get_or_insert_with(Default::default).key = Some(key.into());
+        self
+    }
+    /// `->once()` on any prop.
+    pub fn once_flag(mut self) -> Self {
+        self.once.get_or_insert_with(Default::default);
+        self
+    }
+    pub fn fresh(mut self) -> Self {
+        self.once.get_or_insert_with(Default::default).refresh = true;
+        self
+    }
+    /// `->until($seconds)`: reported as `expiresAt` (unix ms).
+    pub fn until(mut self, seconds: i64) -> Self {
+        self.once.get_or_insert_with(Default::default).expires_at = Some((now_secs() + seconds) * 1000);
+        self
+    }
+}
+
+fn now_secs() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+/// Ordered prop list (PHP array semantics: setting an existing key keeps its position).
+#[derive(Clone, Default)]
+pub struct Props(Vec<(String, Prop)>);
+
+impl Props {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn set(mut self, key: &str, p: Prop) -> Self {
+        self.put(key, p);
+        self
+    }
+    fn put(&mut self, key: &str, p: Prop) {
+        match self.0.iter_mut().find(|(k, _)| k == key) {
+            Some(e) => e.1 = p,
+            None => self.0.push((key.into(), p)),
+        }
+    }
+    /// Plain value shortcut.
+    pub fn value(self, key: &str, v: impl Into<J>) -> Self {
+        self.set(key, Prop::value(v))
+    }
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+// ---------- config, request, response ----------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PageMode {
+    /// v3: `<script data-page="app" type="application/json">`.
+    #[default]
+    Script,
+    /// v1/v2: `<div id="app" data-page="...">`.
+    Attribute,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum VersionAlgo {
+    #[default]
+    Xxh128,
+    Md5,
+}
+
+/// What a root view receives.
+pub struct Page {
+    pub value: J,
+    pub root_id: String,
+    pub mode: PageMode,
+}
+
+impl Page {
+    /// The `@inertia` directive output.
+    pub fn tag(&self) -> String {
+        match self.mode {
+            PageMode::Script => format!(
+                r#"<script data-page="{id}" type="application/json">{}</script><div id="{id}"></div>"#,
+                php_json(&self.value, true),
+                id = self.root_id
+            ),
+            PageMode::Attribute => format!(
+                r#"<div id="{}" data-page="{}"></div>"#,
+                self.root_id,
+                html_escape(&php_json(&self.value, false))
+            ),
+        }
+    }
+}
+
+pub type RootView = Arc<dyn Fn(&Page) -> String + Send + Sync>;
+pub type ShareFn = Arc<dyn Fn(&InertiaRequest) -> Props + Send + Sync>;
+
+#[derive(Clone)]
+pub struct InertiaConfig {
+    pub root_id: String,
+    pub page_mode: PageMode,
+    /// Explicit asset version; `None` = derive from `public_dir` (and `asset_url`).
+    pub version: Option<String>,
+    pub version_algo: VersionAlgo,
+    pub public_dir: Option<String>,
+    pub asset_url: Option<String>,
+    pub encrypt_history: bool,
+    pub with_all_errors: bool,
+    /// Root view template function; default is a minimal HTML shell.
+    pub root_view: RootView,
+    /// Extra shared props (the `errors` always-prop is added for you).
+    pub share: Option<ShareFn>,
+}
+
+impl Default for InertiaConfig {
+    fn default() -> Self {
+        Self {
+            root_id: "app".into(),
+            page_mode: PageMode::Script,
+            version: None,
+            version_algo: VersionAlgo::Xxh128,
+            public_dir: None,
+            asset_url: None,
+            encrypt_history: false,
+            with_all_errors: false,
+            root_view: Arc::new(|p: &Page| {
+                format!("<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Inertia</title></head>\n<body>\n{}</body>\n</html>\n", p.tag())
+            }),
+            share: None,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct InertiaRequest {
+    pub method: String,
+    /// Path and query as the client sent it (becomes the page `url`).
+    pub url: String,
+    /// `scheme://host`, used to absolutize `X-Inertia-Location`.
+    pub origin: String,
+    pub headers: HeaderMap,
+    pub session: SessionState,
+}
+
+impl InertiaRequest {
+    pub fn new(method: &str, url: &str, headers: HeaderMap) -> Self {
+        Self { method: method.to_uppercase(), url: url.into(), origin: String::new(), headers, session: SessionState::default() }
+    }
+    pub fn with_origin(mut self, origin: &str) -> Self {
+        self.origin = origin.trim_end_matches('/').into();
+        self
+    }
+    pub fn with_session(mut self, s: SessionState) -> Self {
+        self.session = s;
+        self
+    }
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).and_then(|v| v.to_str().ok())
+    }
+    pub fn is_inertia(&self) -> bool {
+        self.header("x-inertia").is_some_and(|v| !v.is_empty() && v != "0")
+    }
+    fn full_url(&self) -> String {
+        format!("{}{}", self.origin, self.url)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct InertiaResponse {
+    pub status: u16,
+    pub headers: HeaderMap,
+    pub body: String,
+    /// The request consumed flash data (errors, old input, flash) that must be flashed again (redirect or 409).
+    pub reflash: bool,
+    /// Session keys rendering consumed (`inertia.clear_history`, `inertia.preserve_fragment`).
+    pub forget: Vec<&'static str>,
+}
+
+impl InertiaResponse {
+    pub fn new(status: u16, body: impl Into<String>) -> Self {
+        Self { status, headers: HeaderMap::new(), body: body.into(), reflash: false, forget: vec![] }
+    }
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).and_then(|v| v.to_str().ok())
+    }
+    pub fn with_header(mut self, name: &str, value: &str) -> Self {
+        self.set(name, value);
+        self
+    }
+    fn set(&mut self, name: &str, value: &str) {
+        if let (Ok(n), Ok(v)) = (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value)) {
+            self.headers.insert(n, v);
+        }
+    }
+    pub fn is_redirect(&self) -> bool {
+        matches!(self.status, 301 | 302 | 303 | 307 | 308)
+    }
+}
+
+#[derive(Clone)]
+pub struct Inertia {
+    cfg: InertiaConfig,
+    version: String,
+}
+
+impl Inertia {
+    pub fn new(cfg: InertiaConfig) -> Self {
+        let version = cfg.version.clone().unwrap_or_else(|| {
+            default_version(cfg.public_dir.as_deref(), cfg.asset_url.as_deref(), cfg.version_algo)
+        });
+        Self { cfg, version }
+    }
+
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+    pub fn config(&self) -> &InertiaConfig {
+        &self.cfg
+    }
+
+    /// `Inertia::render`.
+    pub fn render(&self, req: &InertiaRequest, component: &str, props: Props) -> InertiaResponse {
+        let mut shared = Props::new().set("errors", Prop::always(self.errors_json(req)));
+        if let Some(f) = &self.cfg.share {
+            for (k, p) in f(req).0 {
+                shared.put(&k, p);
+            }
+        }
+        let mut r = Resolver::new(req, component);
+        let resolved = r.resolve(&shared, &props);
+        let mut page = Map::new();
+        page.insert("component".into(), component.into());
+        page.insert("props".into(), J::Object(resolved));
+        page.insert("url".into(), req.url.clone().into());
+        page.insert("version".into(), self.version.clone().into());
+        for (k, v) in r.metadata() {
+            page.insert(k.into(), v);
+        }
+        let mut forget = vec![];
+        if req.session.clear_history {
+            page.insert("clearHistory".into(), true.into());
+            forget.push("inertia.clear_history");
+        }
+        if self.cfg.encrypt_history {
+            page.insert("encryptHistory".into(), true.into());
+        }
+        if !req.session.flash.is_empty() {
+            page.insert("flash".into(), J::Object(req.session.flash.clone()));
+        }
+        if req.session.preserve_fragment {
+            page.insert("preserveFragment".into(), true.into());
+            forget.push("inertia.preserve_fragment");
+        }
+        let mut res = if req.is_inertia() {
+            InertiaResponse::new(200, php_json(&J::Object(page), false))
+                .with_header("content-type", "application/json")
+                .with_header("x-inertia", "true")
+        } else {
+            let p = Page { value: J::Object(page), root_id: self.cfg.root_id.clone(), mode: self.cfg.page_mode };
+            InertiaResponse::new(200, (self.cfg.root_view)(&p)).with_header("content-type", "text/html; charset=utf-8")
+        };
+        res.forget = forget;
+        res
+    }
+
+    /// `Inertia::location`: a full-page visit to `url` (409 for Inertia requests, else a redirect).
+    pub fn location(&self, req: &InertiaRequest, url: &str) -> InertiaResponse {
+        if req.is_inertia() {
+            InertiaResponse::new(409, "").with_header("x-inertia-location", url)
+        } else {
+            self.redirect(req, url)
+        }
+    }
+
+    /// A 302 to `to` (`finish` turns it into a 303 where Inertia needs it).
+    pub fn redirect(&self, _req: &InertiaRequest, to: &str) -> InertiaResponse {
+        InertiaResponse::new(302, "").with_header("location", to)
+    }
+
+    /// `Middleware::handle` after the controller ran.
+    pub fn finish(&self, req: &InertiaRequest, mut res: InertiaResponse) -> InertiaResponse {
+        let vary = match res.header("vary") {
+            Some(v) if !v.split(',').any(|p| p.trim().eq_ignore_ascii_case("x-inertia")) => format!("{v}, X-Inertia"),
+            Some(v) => v.to_string(),
+            None => "X-Inertia".to_string(),
+        };
+        res.set("vary", &vary);
+        let is_redirect = res.is_redirect();
+        if is_redirect || (res.status == 409 && res.headers.contains_key("x-inertia-location")) {
+            res.reflash = true;
+        }
+        if !req.is_inertia() {
+            return res;
+        }
+        if req.method == "GET" && req.header("x-inertia-version").unwrap_or("") != self.version {
+            // onVersionChange: replace whatever the controller produced with a location response.
+            res = InertiaResponse::new(409, "")
+                .with_header("x-inertia-location", &req.full_url())
+                .with_header("x-inertia-version", &self.version)
+                .with_header("vary", &vary);
+            res.reflash = true;
+        }
+        if res.status == 200 && res.body.is_empty() {
+            // onEmptyResponse: Redirect::back()
+            let back = req.header("referer").filter(|r| !r.is_empty()).unwrap_or("/").to_string();
+            res = InertiaResponse::new(302, "").with_header("location", &back).with_header("vary", &vary);
+            res.reflash = true;
+        }
+        if res.status == 302 && matches!(req.method.as_str(), "PUT" | "PATCH" | "DELETE" | "QUERY") {
+            res.status = 303;
+        }
+        if is_redirect_status(res.status)
+            && res.header("location").is_some_and(|l| l.contains('#'))
+            && req.header("purpose") != Some("prefetch")
+        {
+            let loc = res.header("location").unwrap_or("").to_string();
+            let reflash = res.reflash;
+            res = InertiaResponse::new(409, "").with_header("x-inertia-redirect", &loc).with_header("vary", &vary);
+            res.reflash = reflash;
+        }
+        res
+    }
+
+    /// `Middleware::resolveValidationErrors`.
+    fn errors_json(&self, req: &InertiaRequest) -> J {
+        let bags: Map<String, J> = req
+            .session
+            .errors
+            .iter()
+            .map(|(bag, fields)| {
+                let m: Map<String, J> = fields
+                    .iter()
+                    .map(|(f, msgs)| {
+                        let v = if self.cfg.with_all_errors {
+                            J::Array(msgs.iter().map(|s| s.as_str().into()).collect())
+                        } else {
+                            msgs.first().map(|s| s.as_str().into()).unwrap_or(J::Null)
+                        };
+                        (f.clone(), v)
+                    })
+                    .collect();
+                (bag.clone(), J::Object(m))
+            })
+            .collect();
+        match (bags.get("default"), req.header("x-inertia-error-bag").filter(|h| !h.is_empty())) {
+            (Some(d), Some(name)) => J::Object(Map::from_iter([(name.to_string(), d.clone())])),
+            (Some(d), None) => d.clone(),
+            _ => J::Object(bags),
+        }
+    }
+}
+
+fn is_redirect_status(s: u16) -> bool {
+    matches!(s, 301 | 302 | 303 | 307 | 308)
+}
+
+/// `Middleware::version` defaults.
+pub fn default_version(public_dir: Option<&str>, asset_url: Option<&str>, algo: VersionAlgo) -> String {
+    if let Some(u) = asset_url.filter(|u| !u.is_empty()) {
+        return hash(u.as_bytes(), algo);
+    }
+    let Some(dir) = public_dir else { return String::new() };
+    for f in ["build/manifest.json", "mix-manifest.json"] {
+        if let Ok(b) = std::fs::read(std::path::Path::new(dir).join(f)) {
+            return hash(&b, algo);
+        }
+    }
+    String::new()
+}
+
+pub fn hash(b: &[u8], algo: VersionAlgo) -> String {
+    match algo {
+        VersionAlgo::Xxh128 => format!("{:032x}", xxhash_rust::xxh3::xxh3_128(b)),
+        VersionAlgo::Md5 => {
+            use md5::{Digest, Md5};
+            hex::encode(Md5::digest(b))
+        }
+    }
+}
+
+// ---------- props resolver ----------
+
+struct Resolver {
+    is_partial: bool,
+    is_inertia: bool,
+    only: Option<Vec<String>>,
+    except: Option<Vec<String>>,
+    reset: Vec<String>,
+    loaded_once: Vec<String>,
+    shared_keys: Vec<String>,
+    deferred: Vec<(String, Vec<String>)>,
+    merge: Vec<String>,
+    prepend: Vec<String>,
+    deep: Vec<String>,
+    match_on: Vec<String>,
+    once: Vec<(String, J)>,
+}
+
+fn header_list(req: &InertiaRequest, name: &str) -> Option<Vec<String>> {
+    let v: Vec<String> =
+        req.header(name).unwrap_or("").split(',').filter(|s| !s.is_empty() && *s != "0").map(String::from).collect();
+    (!v.is_empty()).then_some(v)
+}
+
+fn same_or_desc(path: &str, parent: &str) -> bool {
+    path == parent || path.strip_prefix(parent).is_some_and(|r| r.starts_with('.'))
+}
+
+impl Resolver {
+    fn new(req: &InertiaRequest, component: &str) -> Self {
+        Self {
+            is_partial: req.header("x-inertia-partial-component") == Some(component),
+            is_inertia: req.is_inertia(),
+            only: header_list(req, "x-inertia-partial-data"),
+            except: header_list(req, "x-inertia-partial-except"),
+            reset: header_list(req, "x-inertia-reset").unwrap_or_default(),
+            loaded_once: header_list(req, "x-inertia-except-once-props").unwrap_or_default(),
+            shared_keys: vec![],
+            deferred: vec![],
+            merge: vec![],
+            prepend: vec![],
+            deep: vec![],
+            match_on: vec![],
+            once: vec![],
+        }
+    }
+
+    fn resolve(&mut self, shared: &Props, props: &Props) -> Map<String, J> {
+        for (k, _) in &shared.0 {
+            let top = k.split('.').next().unwrap_or(k).to_string();
+            if !self.shared_keys.contains(&top) {
+                self.shared_keys.push(top);
+            }
+        }
+        let mut all = shared.clone();
+        for (k, p) in &props.0 {
+            all.put(k, p.clone());
+        }
+        let all = unpack_dots(all);
+        self.props(&all, "", false)
+    }
+
+    fn metadata(&self) -> Vec<(&'static str, J)> {
+        let strs = |v: &Vec<String>| J::Array(v.iter().map(|s| s.as_str().into()).collect());
+        let mut out = vec![];
+        let mut add = |k, v: J, empty: bool| {
+            if !empty {
+                out.push((k, v))
+            }
+        };
+        add("sharedProps", strs(&self.shared_keys), self.shared_keys.is_empty());
+        add("mergeProps", strs(&self.merge), self.merge.is_empty());
+        add("prependProps", strs(&self.prepend), self.prepend.is_empty());
+        add("deepMergeProps", strs(&self.deep), self.deep.is_empty());
+        add("matchPropsOn", strs(&self.match_on), self.match_on.is_empty());
+        let d: Map<String, J> = self.deferred.iter().map(|(g, v)| (g.clone(), strs(v))).collect();
+        add("deferredProps", J::Object(d), self.deferred.is_empty());
+        let o: Map<String, J> = self.once.iter().cloned().collect();
+        add("onceProps", J::Object(o), self.once.is_empty());
+        out
+    }
+
+    fn props(&mut self, props: &Props, prefix: &str, parent_resolved: bool) -> Map<String, J> {
+        let mut out = Map::new();
+        for (key, prop) in &props.0 {
+            let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
+            if !self.should_include(prop, &path, parent_resolved) {
+                continue;
+            }
+            if !self.is_partial && self.exclude_from_initial(prop, &path) {
+                continue;
+            }
+            self.collect(prop, &path);
+            let v = match &prop.kind {
+                Kind::Object(inner) => J::Object(self.props(inner, &path, parent_resolved)),
+                Kind::Value(v) | Kind::Always(v) => self.children(v, &path, parent_resolved),
+                Kind::Lazy(f) | Kind::Optional(f) | Kind::Defer(f, _) => self.children(&f(), &path, true),
+            };
+            out.insert(key.clone(), v);
+        }
+        out
+    }
+
+    /// Arrays and objects are walked so partial `only`/`except` paths can reach into them.
+    fn children(&self, v: &J, path: &str, parent_resolved: bool) -> J {
+        if !self.is_partial || parent_resolved {
+            return v.clone();
+        }
+        let keep = |p: &str| self.path_matches(p);
+        match v {
+            J::Object(m) => J::Object(
+                m.iter()
+                    .filter_map(|(k, c)| {
+                        let p = format!("{path}.{k}");
+                        keep(&p).then(|| (k.clone(), self.children(c, &p, false)))
+                    })
+                    .collect(),
+            ),
+            J::Array(a) => {
+                let kept: Vec<(usize, J)> = a
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, c)| {
+                        let p = format!("{path}.{i}");
+                        keep(&p).then(|| (i, self.children(c, &p, false)))
+                    })
+                    .collect();
+                if kept.len() == a.len() {
+                    J::Array(kept.into_iter().map(|(_, c)| c).collect())
+                } else {
+                    // PHP: a list with holes encodes as an object.
+                    J::Object(kept.into_iter().map(|(i, c)| (i.to_string(), c)).collect())
+                }
+            }
+            _ => v.clone(),
+        }
+    }
+
+    fn should_include(&self, prop: &Prop, path: &str, parent_resolved: bool) -> bool {
+        if !self.is_partial || matches!(prop.kind, Kind::Always(_)) || parent_resolved {
+            return true;
+        }
+        self.path_matches(path)
+    }
+
+    fn path_matches(&self, path: &str) -> bool {
+        if let Some(only) = &self.only {
+            let hit = only.iter().any(|o| same_or_desc(path, o) || o.starts_with(&format!("{path}.")));
+            if !hit {
+                return false;
+            }
+        }
+        !self.except.as_ref().is_some_and(|ex| ex.iter().any(|e| same_or_desc(path, e)))
+    }
+
+    fn included_in_partial_metadata(&self, path: &str) -> bool {
+        if self.only.as_ref().is_some_and(|o| !o.iter().any(|p| same_or_desc(path, p))) {
+            return false;
+        }
+        !self.except.as_ref().is_some_and(|ex| ex.iter().any(|e| same_or_desc(path, e)))
+    }
+
+    fn loaded_by_client(&self, prop: &Prop, path: &str) -> bool {
+        prop.once.as_ref().is_some_and(|o| {
+            !o.refresh && self.loaded_once.iter().any(|k| k == o.key.as_deref().unwrap_or(path))
+        })
+    }
+
+    fn exclude_from_initial(&mut self, prop: &Prop, path: &str) -> bool {
+        match &prop.kind {
+            Kind::Optional(_) | Kind::Defer(..) => {
+                if let Kind::Defer(_, group) = &prop.kind {
+                    if !self.loaded_by_client(prop, path) {
+                        match self.deferred.iter_mut().find(|(g, _)| g == group) {
+                            Some((_, v)) => v.push(path.into()),
+                            None => self.deferred.push((group.clone(), vec![path.into()])),
+                        }
+                    }
+                }
+                self.collect(prop, path);
+                true
+            }
+            _ if self.is_inertia && self.loaded_by_client(prop, path) => {
+                self.collect_once(prop, path);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn collect(&mut self, prop: &Prop, path: &str) {
+        if let Some(m) = &prop.merge {
+            if !self.reset.iter().any(|r| r == path) && (!self.is_partial || self.included_in_partial_metadata(path)) {
+                if m.deep {
+                    self.deep.push(path.into());
+                } else if m.append_paths.is_empty() && m.prepend_paths.is_empty() {
+                    if m.append_root { self.merge.push(path.into()) } else { self.prepend.push(path.into()) }
+                } else {
+                    self.merge.extend(m.append_paths.iter().map(|p| format!("{path}.{p}")));
+                    self.prepend.extend(m.prepend_paths.iter().map(|p| format!("{path}.{p}")));
+                }
+                self.match_on.extend(m.match_on.iter().map(|s| format!("{path}.{s}")));
+            }
+        }
+        self.collect_once(prop, path);
+    }
+
+    fn collect_once(&mut self, prop: &Prop, path: &str) {
+        let Some(o) = &prop.once else { return };
+        if self.is_partial && !self.included_in_partial_metadata(path) {
+            return;
+        }
+        let key = o.key.clone().unwrap_or_else(|| path.to_string());
+        let v = serde_json::json!({"prop": path, "expiresAt": o.expires_at});
+        match self.once.iter_mut().find(|(k, _)| *k == key) {
+            Some(e) => e.1 = v,
+            None => self.once.push((key, v)),
+        }
+    }
+}
+
+/// `unpackDotProps`: `a.b` keys become nested objects (closures run now).
+fn unpack_dots(props: Props) -> Props {
+    let mut out = Props::new();
+    let mut dotted = vec![];
+    for (k, p) in props.0 {
+        if k.contains('.') { dotted.push((k, p)) } else { out.put(&k, p) }
+    }
+    for (k, p) in dotted {
+        let p = match p.kind {
+            Kind::Lazy(f) if p.once.is_none() => Prop::value(f()),
+            _ => p,
+        };
+        let parts: Vec<&str> = k.split('.').collect();
+        set_nested(&mut out, &parts, p);
+    }
+    out
+}
+
+fn set_nested(props: &mut Props, parts: &[&str], p: Prop) {
+    if parts.len() == 1 {
+        props.put(parts[0], p);
+        return;
+    }
+    let idx = props.0.iter().position(|(k, _)| k == parts[0]);
+    match idx {
+        Some(i) if matches!(props.0[i].1.kind, Kind::Object(_)) => {
+            if let Kind::Object(inner) = &mut props.0[i].1.kind {
+                set_nested(inner, &parts[1..], p);
+            }
+        }
+        _ => {
+            let mut inner = Props::new();
+            set_nested(&mut inner, &parts[1..], p);
+            props.put(parts[0], Prop::object(inner));
+        }
+    }
+}
+
+// ---------- PHP json_encode ----------
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#039;")
+}
+
+/// `json_encode` as PHP does it: `/` escaped, non-ASCII as `\uXXXX`; `hex_tag` = `JSON_HEX_TAG`.
+pub fn php_json(v: &J, hex_tag: bool) -> String {
+    let mut o = String::new();
+    enc(v, hex_tag, &mut o);
+    o
+}
+
+fn enc(v: &J, hex_tag: bool, o: &mut String) {
+    match v {
+        J::Null => o.push_str("null"),
+        J::Bool(b) => o.push_str(if *b { "true" } else { "false" }),
+        J::Number(n) => o.push_str(&n.to_string()),
+        J::String(s) => enc_str(s, hex_tag, o),
+        J::Array(a) => {
+            o.push('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    o.push(',');
+                }
+                enc(x, hex_tag, o);
+            }
+            o.push(']');
+        }
+        J::Object(m) => {
+            o.push('{');
+            for (i, (k, x)) in m.iter().enumerate() {
+                if i > 0 {
+                    o.push(',');
+                }
+                enc_str(k, hex_tag, o);
+                o.push(':');
+                enc(x, hex_tag, o);
+            }
+            o.push('}');
+        }
+    }
+}
+
+fn enc_str(s: &str, hex_tag: bool, o: &mut String) {
+    use std::fmt::Write;
+    o.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '/' => o.push_str("\\/"),
+            '\u{8}' => o.push_str("\\b"),
+            '\u{c}' => o.push_str("\\f"),
+            '\n' => o.push_str("\\n"),
+            '\r' => o.push_str("\\r"),
+            '\t' => o.push_str("\\t"),
+            '<' if hex_tag => o.push_str("\\u003C"),
+            '>' if hex_tag => o.push_str("\\u003E"),
+            c if (c as u32) < 0x20 || (c as u32) > 0x7f => {
+                let mut b = [0u16; 2];
+                for u in c.encode_utf16(&mut b) {
+                    let _ = write!(o, "\\u{:04x}", u);
+                }
+            }
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+}
+
+#[cfg(feature = "axum")]
+impl axum::response::IntoResponse for InertiaResponse {
+    fn into_response(self) -> axum::response::Response {
+        let mut r = axum::response::Response::new(axum::body::Body::from(self.body));
+        *r.status_mut() = http::StatusCode::from_u16(self.status).unwrap_or(http::StatusCode::OK);
+        *r.headers_mut() = self.headers;
+        r
+    }
+}
