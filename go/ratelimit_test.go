@@ -218,3 +218,35 @@ func TestThrottleMultipleLimits(t *testing.T) {
 		t.Fatalf("codes %v limit %s", codes, last)
 	}
 }
+
+func TestClientIPOnlyTrustsForwardedForFromTrustedProxies(t *testing.T) {
+	mk := func(remote, xff string) *http.Request {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = remote
+		if xff != "" {
+			r.Header.Set("X-Forwarded-For", xff)
+		}
+		return r
+	}
+	// Untrusted peer: header ignored, the client cannot choose its key.
+	if ip := ClientIP(mk("198.51.100.7:1", "1.1.1.1")); ip != "198.51.100.7" {
+		t.Fatalf("spoofed header honoured: %s", ip)
+	}
+	// Loopback peer (the laneshift proxy): right-most untrusted hop, not the client-supplied first one.
+	if ip := ClientIP(mk("127.0.0.1:1", "6.6.6.6, 203.0.113.5")); ip != "203.0.113.5" {
+		t.Fatalf("got %s", ip)
+	}
+	if ip := ClientIP(mk("127.0.0.1:1", "")); ip != "127.0.0.1" {
+		t.Fatalf("got %s", ip)
+	}
+	if err := SetTrustedProxies("10.0.0.0/8"); err != nil {
+		t.Fatal(err)
+	}
+	defer SetTrustedProxies("127.0.0.0/8", "::1/128")
+	if ip := ClientIP(mk("10.1.2.3:1", "203.0.113.5, 10.9.9.9")); ip != "203.0.113.5" {
+		t.Fatalf("got %s", ip)
+	}
+	if ip := ClientIP(mk("127.0.0.1:1", "203.0.113.5")); ip != "127.0.0.1" {
+		t.Fatalf("loopback no longer trusted, got %s", ip)
+	}
+}

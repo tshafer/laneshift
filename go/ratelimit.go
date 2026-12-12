@@ -247,19 +247,81 @@ func IPSignature(domain, ip string) string {
 	return hexSum(h[:])
 }
 
-// ClientIP is the peer address, honouring the first X-Forwarded-For hop the
-// laneshift proxy sets.
-func ClientIP(r *http.Request) string {
-	if f := r.Header.Get("X-Forwarded-For"); f != "" {
-		if i := strings.IndexByte(f, ','); i >= 0 {
-			f = f[:i]
+// TrustedProxies lists the peers whose X-Forwarded-For header is believed (Laravel's TrustProxies).
+// Lanes bind to 127.0.0.1 behind the laneshift proxy, so loopback is trusted by default;
+// call SetTrustedProxies with CIDRs or IPs for anything else.
+var trustedProxies = mustCIDRs("127.0.0.0/8", "::1/128")
+
+func mustCIDRs(in ...string) []*net.IPNet {
+	n, err := parseCIDRs(in)
+	if err != nil {
+		panic(err)
+	}
+	return n
+}
+
+func parseCIDRs(in []string) ([]*net.IPNet, error) {
+	var out []*net.IPNet
+	for _, c := range in {
+		if !strings.Contains(c, "/") {
+			if strings.Contains(c, ":") {
+				c += "/128"
+			} else {
+				c += "/32"
+			}
 		}
-		return strings.TrimSpace(f)
+		_, n, err := net.ParseCIDR(strings.TrimSpace(c))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, n)
 	}
-	if h, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return h
+	return out, nil
+}
+
+// SetTrustedProxies replaces the trusted proxy list (IPs or CIDRs). Call it at startup, before serving.
+func SetTrustedProxies(cidrs ...string) error {
+	n, err := parseCIDRs(cidrs)
+	if err != nil {
+		return err
 	}
-	return r.RemoteAddr
+	trustedProxies = n
+	return nil
+}
+
+func isTrusted(ip net.IP) bool {
+	for _, n := range trustedProxies {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// ClientIP is the caller's address. X-Forwarded-For is only read when the peer is a trusted
+// proxy, and then the right-most hop that is not itself a trusted proxy wins, so a client
+// cannot pick its own rate-limit key by sending the header.
+func ClientIP(r *http.Request) string {
+	peer := r.RemoteAddr
+	if h, _, err := net.SplitHostPort(peer); err == nil {
+		peer = h
+	}
+	pip := net.ParseIP(peer)
+	if pip == nil || !isTrusted(pip) {
+		return peer
+	}
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		h := strings.TrimSpace(hops[i])
+		ip := net.ParseIP(h)
+		if ip == nil {
+			break // malformed entry: stop trusting the chain
+		}
+		if !isTrusted(ip) {
+			return h
+		}
+	}
+	return peer
 }
 
 // Throttle is the ThrottleRequests middleware for a named limiter: resolve
