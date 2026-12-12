@@ -42,7 +42,8 @@ func newPages(a *app) *pages {
 	return &pages{a: a, dir: os.Getenv("LANESHIFT_PAGES"), lane: "go"}
 }
 
-func (p *pages) routes(mux *http.ServeMux) { mux.HandleFunc("GET /", p.serve) }
+// method-less pattern: "GET /" would conflict with the health route's method-less one
+func (p *pages) routes(mux *http.ServeMux) { mux.HandleFunc("/", p.serve) }
 
 // manifest is re-read when the file changes, so `demo:export-pages` needs no lane restart.
 func (p *pages) load() *manifest {
@@ -78,6 +79,10 @@ func fill(html, lane, csrf, uid, email string) string {
 
 func (p *pages) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Served-By", p.lane)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	m := p.load()
 	if m == nil {
 		http.Error(w, "fallback lane has no exported pages ("+p.dir+"): run php artisan demo:export-pages", http.StatusServiceUnavailable)
