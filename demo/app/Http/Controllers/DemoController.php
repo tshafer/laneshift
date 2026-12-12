@@ -125,13 +125,18 @@ class DemoController extends Controller
     }
 
     /** Runs a real artisan command; reports honestly when it is missing or fails. */
+    /** Runs a real `php artisan` subprocess: the package registers its commands for the console only. */
     private function artisan(string $command): array
     {
-        if (! array_key_exists($command, Artisan::all())) {
-            return ['available' => false, 'code' => null, 'output' => "`php artisan $command` is not registered. Is the tomshafer/laneshift package installed?"];
-        }
-        $code = Artisan::call($command, ['--no-ansi' => true]);
+        $result = \Illuminate\Support\Facades\Process::path(base_path())->timeout(30)
+            ->run([PHP_BINARY, 'artisan', $command, '--no-ansi']);
+        $output = trim($result->output()."\n".$result->errorOutput());
+        $missing = str_contains($output, 'Command "'.$command.'" is not defined');
 
-        return ['available' => true, 'code' => $code, 'output' => Artisan::output()];
+        return [
+            'available' => ! $missing,
+            'code' => $missing ? null : $result->exitCode(),
+            'output' => $missing ? "`php artisan $command` is not registered. Is the tomshafer/laneshift package installed?" : $output,
+        ];
     }
 }

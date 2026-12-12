@@ -1,0 +1,257 @@
+//! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
+mod models;
+
+use axum::{
+    extract::{FromRef, Query, State},
+    http::{HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use laneshift::{Laneshift, Lock, Session, Value};
+use models::Product;
+use serde::Deserialize;
+use serde_json::{json, Value as J};
+use sqlx::SqlitePool;
+use std::{collections::HashMap, time::Duration};
+
+#[derive(Clone)]
+struct AppState {
+    ls: Laneshift,
+    pool: SqlitePool,
+}
+
+impl FromRef<AppState> for Laneshift {
+    fn from_ref(s: &AppState) -> Laneshift {
+        s.ls.clone()
+    }
+}
+
+/// JSON response tagged with the lane that produced it.
+fn reply(status: u16, body: J) -> Response {
+    let mut r = (StatusCode::from_u16(status).unwrap(), Json(body)).into_response();
+    r.headers_mut().insert("x-served-by", HeaderValue::from_static("rust"));
+    r
+}
+
+fn fail(e: impl std::fmt::Display) -> Response {
+    reply(500, json!({"lane": "rust", "error": e.to_string()}))
+}
+
+#[tokio::main]
+async fn main() {
+    let root = std::env::var("LANESHIFT_CONFIG").unwrap_or_else(|_| "storage/laneshift/config.json".into());
+    let mut cfg = laneshift::Config::load(&root).expect("load laneshift config");
+    // The exported route map carries no runtime sections, so take them from the same env Laravel reads.
+    if let Ok(c) = std::env::var("SESSION_COOKIE") {
+        cfg.session.cookie = c;
+    }
+    if let Ok(d) = std::env::var("SESSION_DRIVER") {
+        cfg.session.driver = d;
+    }
+    let ls = Laneshift::connect(cfg).await.expect("connect (REDIS_URL, DATABASE_URL, APP_KEY)");
+    let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = SqlitePool::connect(&db_url).await.expect("open sqlite");
+    let state = AppState { ls: ls.clone(), pool };
+
+    // Worker for jobs addressed to the rust lane (queue "rust").
+    let worker = state.clone();
+    tokio::spawn(async move {
+        let q = worker.ls.queue().expect("queue");
+        let r = q
+            .work("rust", |job| {
+                let pool = worker.pool.clone();
+                async move {
+                    let origin = job.args.get("origin").and_then(|v| v.as_str()).unwrap_or("unknown").to_string();
+                    let kind = job.args.get("kind").and_then(|v| v.as_str()).unwrap_or(&job.handler).to_string();
+                    sqlx::query("INSERT INTO lane_events (origin, ran_in, kind, payload, created_at) VALUES (?,?,?,?,?)")
+                        .bind(origin)
+                        .bind("rust")
+                        .bind(kind)
+                        .bind(job.args.to_string())
+                        .bind(chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string())
+                        .execute(&pool)
+                        .await
+                        .map(|_| ())
+                        .map_err(|e| e.to_string())
+                }
+            })
+            .await;
+        eprintln!("queue worker stopped: {r:?}");
+    });
+
+    let app = Router::new()
+        .merge(laneshift::axum_support::health_router())
+        .route("/search", get(search))
+        .route("/api/v2/products", get(api_products))
+        .route("/lane/rust/session", get(session_info))
+        .route("/lane/rust/csrf", post(csrf))
+        .route("/lane/rust/cache", get(cache_get).post(cache_put))
+        .route("/lane/rust/cache/remember", get(cache_remember))
+        .route("/lane/rust/lock", post(lock))
+        .route("/lane/rust/queue", post(queue_push))
+        .route("/lane/rust/products", get(products))
+        .with_state(state);
+
+    let port = std::env::var("PORT").unwrap_or_else(|_| "7001".into());
+    let l = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}")).await.unwrap();
+    println!("rust lane listening on 127.0.0.1:{port}");
+    axum::serve(l, app).await.unwrap();
+}
+
+#[derive(Deserialize)]
+struct SearchQ {
+    q: Option<String>,
+    limit: Option<i64>,
+}
+
+const COLS: &str = "id, name, slug, description, printf('%.2f', price) AS price, stock, featured, tags, released_at, created_at, updated_at";
+
+async fn find(pool: &SqlitePool, q: &str, limit: i64) -> Result<Vec<Product>, sqlx::Error> {
+    let like = format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+    sqlx::query_as::<_, Product>(&format!(
+        "SELECT {COLS} FROM products WHERE name LIKE ?1 ESCAPE '\\' OR description LIKE ?1 ESCAPE '\\' ORDER BY name LIMIT ?2"
+    ))
+    .bind(like)
+    .bind(limit.clamp(1, 100))
+    .fetch_all(pool)
+    .await
+}
+
+/// Same JSON shape as the PHP lane's Product::toApi().
+fn api(p: &Product) -> J {
+    json!({"id": p.id, "name": p.name, "slug": p.slug, "price": p.price, "stock": p.stock, "featured": p.featured,
+           "tags": p.tags, "released": p.released_at.format("%Y-%m-%d").to_string()})
+}
+
+async fn search(State(s): State<AppState>, Query(q): Query<SearchQ>) -> Response {
+    let t = std::time::Instant::now();
+    let term = q.q.unwrap_or_default();
+    match find(&s.pool, &term, q.limit.unwrap_or(20)).await {
+        Ok(rows) => reply(200, json!({"lane": "rust", "q": term, "ms": t.elapsed().as_secs_f64() * 1000.0, "count": rows.len(),
+            "results": rows.iter().map(api).collect::<Vec<_>>()})),
+        Err(e) => fail(e),
+    }
+}
+
+/// Shadowed route: no "lane" field in the body, so the diff against PHP compares only real data.
+async fn api_products(State(s): State<AppState>, Query(q): Query<SearchQ>) -> Response {
+    match find(&s.pool, &q.q.unwrap_or_default(), 10).await {
+        Ok(rows) => reply(200, json!({"count": rows.len(), "data": rows.iter().map(api).collect::<Vec<_>>()})),
+        Err(e) => fail(e),
+    }
+}
+
+async fn products(State(s): State<AppState>, Query(q): Query<SearchQ>) -> Response {
+    let t = std::time::Instant::now();
+    let n = q.limit.unwrap_or(5).clamp(1, 50);
+    let rows = sqlx::query_as::<_, Product>(&format!("SELECT {COLS} FROM products ORDER BY id LIMIT ?1")).bind(n).fetch_all(&s.pool).await;
+    match rows {
+        Ok(rows) => reply(200, json!({"lane": "rust", "source": "generated models::Product (lanes/rust/src/models.rs)",
+            "ms": t.elapsed().as_secs_f64() * 1000.0, "products": rows.iter().map(api).collect::<Vec<_>>()})),
+        Err(e) => fail(e),
+    }
+}
+
+async fn session_info(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    match Session::load(&s.ls, &headers).await {
+        Ok(sess) => {
+            let cart = sess.get("cart").map(|v| v.to_json()).unwrap_or_else(|| json!({}));
+            reply(200, json!({"lane": "rust", "session_id": sess.exists.then(|| sess.id.clone()), "user_id": sess.user_id,
+                "authenticated": sess.user_id.is_some(), "csrf_token": sess.csrf_token, "cart": cart}))
+        }
+        Err(e) => fail(e),
+    }
+}
+
+async fn csrf(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    let sess = match Session::load(&s.ls, &headers).await {
+        Ok(x) => x,
+        Err(e) => return fail(e),
+    };
+    if laneshift::verify_csrf(&s.ls, &headers, None, &sess) {
+        reply(200, json!({"lane": "rust", "csrf": "valid"}))
+    } else {
+        reply(419, json!({"lane": "rust", "csrf": "invalid", "message": "CSRF token mismatch."}))
+    }
+}
+
+#[derive(Deserialize, Default)]
+struct KeyQ {
+    key: Option<String>,
+}
+
+async fn cache_get(State(s): State<AppState>, Query(q): Query<KeyQ>) -> Response {
+    let key = format!("demo:{}", q.key.unwrap_or_else(|| "greeting".into()));
+    match s.ls.cache().unwrap().get(&key).await {
+        Ok(v) => reply(200, json!({"lane": "rust", "key": key, "found": v.is_some(), "value": v.map(|v| v.to_json())})),
+        Err(e) => fail(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct PutBody {
+    key: Option<String>,
+    value: Option<String>,
+}
+
+async fn cache_put(State(s): State<AppState>, Json(b): Json<PutBody>) -> Response {
+    let key = format!("demo:{}", b.key.unwrap_or_else(|| "greeting".into()));
+    match s.ls.cache().unwrap().put(&key, &Value::str(&b.value.unwrap_or_default()), Duration::from_secs(300)).await {
+        Ok(()) => reply(200, json!({"lane": "rust", "key": key, "stored": true})),
+        Err(e) => fail(e),
+    }
+}
+
+async fn cache_remember(State(s): State<AppState>) -> Response {
+    let computed = std::sync::atomic::AtomicBool::new(false);
+    let r = s
+        .ls
+        .cache()
+        .unwrap()
+        .remember("demo:remember", Duration::from_secs(20), || async {
+            computed.store(true, std::sync::atomic::Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            Value::str(&json!({"computed_by": "rust", "at": chrono::Local::now().to_rfc3339()}).to_string())
+        })
+        .await;
+    match r {
+        Ok(v) => {
+            let val: J = v.as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(J::Null);
+            reply(200, json!({"lane": "rust", "hit": !computed.load(std::sync::atomic::Ordering::SeqCst), "value": val, "ttl_s": 20}))
+        }
+        Err(e) => fail(e),
+    }
+}
+
+async fn lock(State(s): State<AppState>, Json(b): Json<HashMap<String, serde_json::Value>>) -> Response {
+    let hold = b.get("hold_ms").and_then(|v| v.as_i64()).unwrap_or(0).clamp(0, 8000) as u64;
+    let cache = s.ls.cache().unwrap();
+    match Lock::acquire(&cache, "demo-lock", Duration::from_secs(10)).await {
+        Ok(Some(guard)) => {
+            tokio::time::sleep(Duration::from_millis(hold)).await;
+            let _ = guard.release().await;
+            reply(200, json!({"lane": "rust", "acquired": true, "held_ms": hold}))
+        }
+        Ok(None) => reply(200, json!({"lane": "rust", "acquired": false})),
+        Err(e) => fail(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct QueueBody {
+    target: String,
+    note: Option<String>,
+}
+
+async fn queue_push(State(s): State<AppState>, Json(b): Json<QueueBody>) -> Response {
+    if !["php", "rust", "go"].contains(&b.target.as_str()) {
+        return reply(422, json!({"lane": "rust", "error": "unknown lane"}));
+    }
+    let queue = if b.target == "php" { "default".to_string() } else { b.target.clone() };
+    let data = json!({"origin": "rust", "kind": "ping", "note": b.note});
+    match s.ls.queue().unwrap().push_to(&b.target, &queue, "LaneJob:ping", "record_event", &data, None).await {
+        Ok(id) => reply(200, json!({"lane": "rust", "pushed": true, "target": b.target, "queue": queue, "job": id})),
+        Err(e) => fail(e),
+    }
+}

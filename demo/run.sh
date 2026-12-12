@@ -12,7 +12,7 @@ need php "brew install php"; need composer "brew install composer"; need go "bre
 need redis-server "brew install redis"
 [ -x "$HOME/.cargo/bin/cargo" ] && export PATH="$HOME/.cargo/bin:$PATH"
 need cargo "https://rustup.rs"
-php -m | grep -qi '^redis$' || { echo "missing the PHP redis extension (pecl install redis)"; exit 1; }
+php -r 'exit(extension_loaded("redis") ? 0 : 1);' || { echo "missing the PHP redis extension (pecl install redis)"; exit 1; }
 
 PIDS=()
 cleanup() { echo; echo "stopping…"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; [ -f "$RUN/redis.pid" ] && kill "$(cat "$RUN/redis.pid")" 2>/dev/null || true; }
@@ -46,7 +46,7 @@ say "Building lanes"
 
 say "Starting"
 export PHP_CLI_SERVER_WORKERS=4
-export DEMO_DB="$DEMO/database/database.sqlite"
+export DEMO_DB="$DEMO/database/database.sqlite" DATABASE_URL="sqlite://$DEMO/database/database.sqlite" REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0"
 set -a; . ./.env; set +a   # lanes read the same env as Laravel (APP_KEY, SESSION_*, CACHE_PREFIX, REDIS_*)
 export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json"
 start php php artisan serve --host=127.0.0.1 --port="$PHP_PORT"

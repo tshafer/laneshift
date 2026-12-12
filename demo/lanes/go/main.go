@@ -123,6 +123,8 @@ func (a *app) session(w http.ResponseWriter, r *http.Request) {
 		if c, ok := s.Get("cart"); ok {
 			if arr, ok := c.(*laneshift.Array); ok {
 				out["cart"] = arr.Map()
+			} else if m, ok := c.(map[string]any); ok {
+				out["cart"] = m
 			}
 		}
 	}
@@ -276,7 +278,7 @@ func (a *app) exportCSV(w http.ResponseWriter, r *http.Request) {
 	c := csv.NewWriter(w)
 	c.Write([]string{"id", "name", "slug", "price", "stock", "featured", "tags", "released"})
 	for _, p := range ps {
-		c.Write([]string{strconv.FormatInt(p.ID, 10), p.Name, p.Slug, p.Price, strconv.FormatInt(p.Stock, 10), strconv.FormatBool(p.Featured), strings.Trim(string(p.Tags), "[]\""), p.ReleasedAt.Format("2006-01-02")})
+		c.Write([]string{strconv.FormatInt(p.ID, 10), p.Name, p.Slug, p.Price, strconv.FormatInt(p.Stock, 10), strconv.FormatBool(p.Featured), joinTags(p.Tags), p.ReleasedAt.Format("2006-01-02")})
 	}
 	c.Flush()
 }
@@ -286,4 +288,13 @@ func orDefault(s, d string) string {
 		return d
 	}
 	return s
+}
+
+// joinTags turns the JSON tag list into "a|b" for a CSV cell.
+func joinTags(raw json.RawMessage) string {
+	var t []string
+	if json.Unmarshal(raw, &t) != nil {
+		return ""
+	}
+	return strings.Join(t, "|")
 }
