@@ -24,7 +24,7 @@ class SuggestCommand extends Command
 
             return self::FAILURE;
         }
-        $ranked = array_slice(Ranker::rank($routes, $map, Report::entries($this->option('file') ?: (string) config('laneshift.shadow.report'))), 0, (int) $this->option('limit'));
+        $ranked = array_slice(Ranker::rank($routes, $map, Report::entries($this->option('file') ?: (string) config('laneshift.shadow.report')), (array) config('laneshift.suggest.ignore', [])), 0, (int) $this->option('limit'));
         if ($this->option('json')) {
             $this->line(json_encode($ranked, JSON_UNESCAPED_SLASHES));
 

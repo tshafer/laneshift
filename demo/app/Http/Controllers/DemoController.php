@@ -109,6 +109,35 @@ class DemoController extends Controller
         ]);
     }
 
+    public function ops(\Laneshift\Flags $flags)
+    {
+        $suggest = $this->artisan('laneshift:suggest --json');
+
+        return view('demo.ops', [
+            'down' => \Laneshift\Maintenance::payload(),
+            'flags' => $flags->all(),
+            'suggest' => $suggest['available'] ? (json_decode($suggest['output'], true) ?? []) : [],
+            'suggest_raw' => $suggest,
+            'compose' => $this->artisan('laneshift:compose --stdout'),
+        ]);
+    }
+
+    public function maintenance(Request $request)
+    {
+        $up = ! $request->boolean('down');
+        $up ? Artisan::call('up') : Artisan::call('down', ['--retry' => 30]);
+
+        return response()->json(['down' => ! $up, 'payload' => \Laneshift\Maintenance::payload()]);
+    }
+
+    public function flags(Request $request, \Laneshift\Flags $flags)
+    {
+        $name = $request->validate(['name' => 'required|regex:/^[a-z0-9._-]{1,40}$/'])['name'];
+        $request->has('value') ? $flags->set($name, $request->input('value')) : $flags->forget($name);
+
+        return response()->json($flags->all());
+    }
+
     public function doctor()
     {
         return view('demo.doctor', ['cli' => $this->artisan('laneshift:doctor')]);
@@ -129,9 +158,9 @@ class DemoController extends Controller
     private function artisan(string $command): array
     {
         $result = \Illuminate\Support\Facades\Process::path(base_path())->timeout(30)
-            ->run([PHP_BINARY, 'artisan', $command, '--no-ansi']);
+            ->run([PHP_BINARY, 'artisan', ...explode(' ', $command), '--no-ansi']);
         $output = trim($result->output()."\n".$result->errorOutput());
-        $missing = str_contains($output, 'Command "'.$command.'" is not defined');
+        $missing = str_contains($output, 'Command "'.explode(' ', $command)[0].'" is not defined');
 
         return [
             'available' => ! $missing,

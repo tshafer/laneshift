@@ -12,7 +12,7 @@
   <a href="/shop">Shop</a><a href="/cart">Cart</a>
   <a href="/demo/routes">Route map</a><a href="/demo/search">Search</a><a href="/demo/export">Export</a>
   <a href="/demo/session">Session</a><a href="/demo/cache">Cache + lock</a><a href="/demo/queue">Queues</a>
-  <a href="/demo/models">Models</a><a href="/demo/shadow">Shadow</a><a href="/demo/doctor">Doctor</a><a href="/docs/">Docs</a>
+  <a href="/demo/models">Models</a><a href="/demo/shadow">Shadow</a><a href="/demo/ops">Ops</a><a href="/demo/doctor">Doctor</a><a href="/docs/">Docs</a>
   <span style="margin-left:auto">
   @auth <span class="mut">{{ auth()->user()->email }}</span>
     <form method="post" action="/logout" style="display:inline">@csrf <button class="alt">Log out</button></form>

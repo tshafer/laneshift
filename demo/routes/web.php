@@ -29,6 +29,9 @@ Route::prefix('demo')->group(function () {
     Route::get('/models', [DemoController::class, 'models'])->name('demo.models');
     Route::get('/shadow', [DemoController::class, 'shadow'])->name('demo.shadow');
     Route::get('/doctor', [DemoController::class, 'doctor'])->name('demo.doctor');
+    Route::get('/ops', [DemoController::class, 'ops'])->name('demo.ops');
+    Route::post('/ops/maintenance', [DemoController::class, 'maintenance']);
+    Route::post('/ops/flags', [DemoController::class, 'flags']);
     Route::get('/events', [DemoController::class, 'events'])->name('demo.events');
 });
 

@@ -19,15 +19,16 @@ class Ranker
     /**
      * @param  array<int, array>  $routes  decoded `route:list --json`
      * @param  list<array>  $shadow  Laneshift\Shadow\Report::entries()
+     * @param  list<string>  $ignore  extra regexes (matched against the path without leading /) to skip
      * @return list<array{route:string,methods:string,score:int,safe:int,value:int,why:list<string>,action:string}>
      */
-    public static function rank(array $routes, RouteMap $map, array $shadow = []): array
+    public static function rank(array $routes, RouteMap $map, array $shadow = [], array $ignore = []): array
     {
         $out = [];
         foreach ($routes as $r) {
             $path = '/'.ltrim($r['uri'], '/');
             $methods = array_values(array_diff(explode('|', $r['method']), ['HEAD']));
-            if (preg_match(self::SKIP, ltrim($path, '/')) || $map->laneFor($path, $methods[0] ?? 'GET') !== 'php') {
+            if (preg_match(self::SKIP, ltrim($path, '/')) || array_filter($ignore, fn ($re) => preg_match($re, ltrim($path, '/'))) || $map->laneFor($path, $methods[0] ?? 'GET') !== 'php') {
                 continue;
             }
             $mw = implode(' ', (array) ($r['middleware'] ?? []));

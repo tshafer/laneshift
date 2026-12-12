@@ -41,6 +41,9 @@ return [
         'key' => 'laneshift:flags',
     ],
 
+    // laneshift:suggest skips routes whose path (no leading /) matches any of these regexes.
+    'suggest' => ['ignore' => []],
+
     'models' => [
         'paths' => [app_path('Models')],
         'rust' => base_path('lanes/rust/src/models.rs'),

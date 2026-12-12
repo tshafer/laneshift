@@ -14,6 +14,7 @@
  ['/demo/queue','Queue bridge','Jobs pushed from any lane, run by any lane (including Laravel).'],
  ['/demo/models','Model import','Rust and Go structs generated from your Eloquent models, used live.'],
  ['/demo/shadow','Shadow requests','Rust answers; PHP is replayed in the background and diffed.'],
+ ['/demo/ops','Ops: maintenance, flags, suggest, compose','php artisan down hits every lane; feature flags in Redis; which routes to move next; Docker stack.'],
  ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.'],
  ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.'],
  ['/docs/','Docs','The documentation site, same origin.'],

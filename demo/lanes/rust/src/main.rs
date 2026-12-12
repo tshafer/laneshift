@@ -1,5 +1,6 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
 mod models;
+mod ops;
 
 use axum::{
     extract::{FromRef, Query, State},
@@ -36,6 +37,20 @@ fn reply(status: u16, body: J) -> Response {
 
 fn fail(e: impl std::fmt::Display) -> Response {
     reply(500, json!({"lane": "rust", "error": e.to_string()}))
+}
+
+/// Reads a feature flag PHP wrote to the shared Redis hash.
+async fn flag(State(ls): State<Laneshift>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let name = q.get("name").cloned().unwrap_or_default();
+    let (url, prefix) = (ls.config().redis.url.clone(), ls.config().redis.prefix.clone());
+    let on = {
+        let n = name.clone();
+        tokio::task::spawn_blocking(move || ops::flag_enabled(&url, &prefix, &n)).await.unwrap()
+    };
+    match on {
+        Ok(enabled) => reply(200, json!({"lane": "rust", "name": name, "enabled": enabled})),
+        Err(e) => fail(e),
+    }
 }
 
 #[tokio::main]
@@ -91,6 +106,8 @@ async fn main() {
         .route("/lane/rust/lock", post(lock))
         .route("/lane/rust/queue", post(queue_push))
         .route("/lane/rust/products", get(products))
+        .route("/lane/rust/flag", get(flag))
+        .layer(axum::middleware::from_fn(ops::guard))
         .with_state(state);
 
     let port = std::env::var("PORT").unwrap_or_else(|_| "7001".into());

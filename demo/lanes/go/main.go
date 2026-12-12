@@ -84,6 +84,14 @@ func main() {
 	mux.HandleFunc("POST /lane/go/lock", a.lock)
 	mux.HandleFunc("POST /lane/go/queue", a.queuePush)
 	mux.HandleFunc("GET /lane/go/products", a.productsHandler)
+	mux.HandleFunc("GET /lane/go/flag", func(w http.ResponseWriter, r *http.Request) {
+		on, err := flagEnabled(cfg.Redis.URL, cfg.Redis.Prefix, r.URL.Query().Get("name"))
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"lane": "go", "name": r.URL.Query().Get("name"), "enabled": on})
+	})
 	mux.HandleFunc("GET /export/products.csv", a.exportCSV)
 	mux.HandleFunc("GET /export/products.json", a.exportJSON)
 
@@ -99,7 +107,7 @@ func main() {
 			log.Printf("queue worker stopped: %v", err)
 		}
 	}()
-	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: a.sessions.Middleware(mux)}
+	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: maintenance(a.sessions.Middleware(mux))}
 	go func() { <-ctx.Done(); srv.Close() }()
 	log.Printf("go lane listening on %s", srv.Addr)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

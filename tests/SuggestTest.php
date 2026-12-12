@@ -48,3 +48,8 @@ it('prints a table', function () {
     expect(Illuminate\Support\Facades\Artisan::call('laneshift:suggest', ['--limit' => 3], $out = new Symfony\Component\Console\Output\BufferedOutput))->toBe(0);
     expect($out->fetch())->toContain('GET /feed', 'score');
 });
+
+it('skips routes matching suggest.ignore', function () {
+    config(['laneshift.suggest.ignore' => ['#^feed$#']]);
+    expect(suggest())->not->toHaveKey('/feed')->toHaveKey('/about');
+});

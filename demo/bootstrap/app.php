@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(ServedBy::class);
         $middleware->trustProxies(at: '*');
+        // `php artisan down` writes these into storage/framework/down; lanes honor them too, so the ops page stays usable.
+        $middleware->preventRequestsDuringMaintenance(except: ['demo/ops*', 'up', '__laneshift/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

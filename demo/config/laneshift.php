@@ -20,4 +20,7 @@ return [
         'sample' => 1.0, // demo: shadow every GET
         'report' => storage_path('laneshift/shadow.jsonl'),
     ],
+
+    // laneshift:suggest: don't suggest the demo's own showcase pages and lane endpoints.
+    'suggest' => ['ignore' => ['#^(demo|lane|docs|login|logout)(/|$)#']],
 ];
