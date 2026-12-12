@@ -48,7 +48,7 @@ browser = Browser.new
 
 health = json(browser.get("/__laneshift/health"))
 check "proxy sees every lane", health["ok"] != false && health.to_s.include?("rust") && health.to_s.include?("go"), health
-%w[rust go].each do |lane|
+%w[rails rust go].each do |lane|
   res = browser.get("/#{lane}/whoami")
   check "#{lane}: guest is 401", res.code == "401", res.code
 end
@@ -56,7 +56,7 @@ end
 login = browser.get("/session/new")
 res = browser.post("/session", form: { authenticity_token: form_token(login.body, "/session"),
                                        email_address: "ada@example.com", password: "correct-horse-demo" })
-check "rails: sign in", res.code == "302" && browser.cookies.key?("session_id"), "#{res.code} #{res['location']}"
+check "rails: sign in lands on the demo page", res.code == "302" && URI(res["location"]).path == "/" && browser.cookies.key?("session_id"), "#{res.code} #{res['location']}"
 
 home = browser.get("/")
 check "rails: home", home.code == "200", home.code
@@ -105,7 +105,7 @@ thief = Browser.new
 thief.cookies = stolen
 %w[rails rust go].each do |lane|
   res = thief.get("/#{lane}/whoami")
-  check "#{lane}: cookies copied before sign-out no longer work", res.code == (lane == "rails" ? "302" : "401"), res.code
+  check "#{lane}: cookies copied before sign-out no longer work", res.code == "401", res.code
 end
 
 puts $failures.zero? ? "all checks passed" : "#{$failures} FAILED"
