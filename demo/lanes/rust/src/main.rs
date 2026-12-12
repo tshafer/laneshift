@@ -85,6 +85,7 @@ async fn main() {
     // RAW (fast path): the hot, session-less routes use the raw layers directly: no session lookup, no Ctx.
     let hot = Router::new()
         .route("/search", get(search))
+        .route("/lane/rust/search", get(search))
         .route("/lane/rust/shop", get(render::shop))
         .route("/lane/rust/shop/{slug}", get(render::show))
         .route("/lane/rust/cart", get(render::cart))

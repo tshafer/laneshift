@@ -117,6 +117,7 @@ func main() {
 	r3, err := newRound3(a, raw.Config, laneshift.NewResponseCacheFromConfig(raw.Redis, raw.Config), r2.demoPost, port)
 	must(err)
 	r3.routes(mux)
+	newMedia(r3, port).routes(mux)
 	a.proxyDemoRoutes(mux)
 	r3a, err := newRound3a(a, raw.Config)
 	must(err)

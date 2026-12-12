@@ -153,7 +153,7 @@ func (r *round3) routes(mux *http.ServeMux) {
 	// broadcasting
 	mux.HandleFunc("POST /lane/go/broadcast/event", r.post(r.event))
 	mux.HandleFunc("GET /lane/go/broadcast/received", r.receivedJSON)
-	mux.Handle("POST /lane/go/broadcast/auth", r.post(r.authHandler))
+	// POST /lane/go/broadcast/auth is registered by media.routes (round3_media.go), which hands the old orders/room channels back to authHandler
 	if r.bcMode == "loopback" {
 		mux.HandleFunc("POST /apps/{app}/events", r.loopback) // never routed through the proxy: lane-local only
 	}

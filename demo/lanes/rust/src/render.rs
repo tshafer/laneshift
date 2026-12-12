@@ -86,16 +86,12 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
         ("/demo/doctor".into(), "Doctor".into()),
         ("/site/".into(), "Site".into()),
         ("/docs/".into(), "Docs".into()),
-        ("/demo/signed-rust".into(), "Signed URLs (Rust)".into()),
-        ("/demo/crypt-rust".into(), "Crypt+Hash (Rust)".into()),
-        ("/demo/validation-rust".into(), "Validation (Rust)".into()),
-        ("/demo/resources-rust".into(), "Resources (Rust)".into()),
-        ("/demo/rust-storage".into(), "Files (rust)".into()),
-        ("/demo/rust-broadcast".into(), "Push (rust)".into()),
-        ("/demo/signed".into(), "Signed".into()),
-        ("/demo/crypt".into(), "Crypt".into()),
-        ("/demo/validation".into(), "Validation".into()),
-        ("/demo/resources".into(), "Pagination".into()),
+        ("/demo/signed-rust".into(), "Signed URLs".into()),
+        ("/demo/crypt-rust".into(), "Crypt + Hash".into()),
+        ("/demo/validation-rust".into(), "Validation".into()),
+        ("/demo/resources-rust".into(), "Pagination".into()),
+        ("/demo/rust-storage".into(), "Files".into()),
+        ("/demo/rust-broadcast".into(), "Push".into()),
     ]
     .into();
     let cur = c.path.trim_start_matches('/');

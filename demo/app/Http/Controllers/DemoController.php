@@ -99,26 +99,6 @@ class DemoController extends Controller
         return view('demo.cache');
     }
 
-    public function signed()
-    {
-        return view('demo.signed');
-    }
-
-    public function crypt()
-    {
-        return view('demo.crypt');
-    }
-
-    public function validation()
-    {
-        return view('demo.validation');
-    }
-
-    public function resources()
-    {
-        return view('demo.resources');
-    }
-
     public function queue()
     {
         return view('demo.queue');

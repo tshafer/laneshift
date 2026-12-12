@@ -175,16 +175,12 @@ func (r *renderer) fill(req *http.Request, d *pageData) {
 		{"/demo/doctor", "Doctor"},
 		{"/site/", "Site"},
 		{"/docs/", "Docs"},
-		{"/demo/signed-rust", "Signed URLs (Rust)"},
-		{"/demo/crypt-rust", "Crypt+Hash (Rust)"},
-		{"/demo/validation-rust", "Validation (Rust)"},
-		{"/demo/resources-rust", "Resources (Rust)"},
-		{"/demo/rust-storage", "Files (rust)"},
-		{"/demo/rust-broadcast", "Push (rust)"},
-		{"/demo/signed", "Signed"},
-		{"/demo/crypt", "Crypt"},
-		{"/demo/validation", "Validation"},
-		{"/demo/resources", "Pagination"},
+		{"/demo/signed-rust", "Signed URLs"},
+		{"/demo/crypt-rust", "Crypt + Hash"},
+		{"/demo/validation-rust", "Validation"},
+		{"/demo/resources-rust", "Pagination"},
+		{"/demo/rust-storage", "Files"},
+		{"/demo/rust-broadcast", "Push"},
 	} {
 		t := strings.Trim(n.href, "/")
 		d.Nav = append(d.Nav, navLink{Href: n.href, Label: n.label, Current: t != "" && strings.HasPrefix(cur, t)})
