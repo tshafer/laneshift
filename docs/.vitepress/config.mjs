@@ -71,6 +71,7 @@ export default defineConfig({
         { text: 'Migration guide', link: '/migration' },
         { text: 'Compatibility & gotchas', link: '/compatibility' },
         { text: 'Troubleshooting', link: '/troubleshooting' },
+        { text: 'Roadmap ideas', link: '/ROADMAP-IDEAS' },
       ]},
       { text: 'Reference', items: [
         { text: 'Commands', link: '/reference/commands' },
