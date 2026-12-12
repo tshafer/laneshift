@@ -1,0 +1,56 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DemoController;
+use App\Http\Controllers\LaneController;
+use App\Http\Controllers\ShopController;
+use Illuminate\Support\Facades\Route;
+
+// Shop (PHP lane)
+Route::get('/', [DemoController::class, 'home'])->name('home');
+Route::get('/shop', [ShopController::class, 'index'])->name('shop');
+Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('product');
+Route::get('/cart', [ShopController::class, 'cart'])->name('cart');
+Route::post('/cart/add', [ShopController::class, 'add'])->name('cart.add');
+Route::post('/cart/clear', [ShopController::class, 'clear'])->name('cart.clear');
+Route::post('/checkout', [ShopController::class, 'checkout'])->name('checkout');
+Route::get('/login', [AuthController::class, 'form'])->name('login');
+Route::post('/login', [AuthController::class, 'login']);
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// One demo page per feature
+Route::prefix('demo')->group(function () {
+    Route::get('/routes', [DemoController::class, 'routes'])->name('demo.routes');
+    Route::get('/search', [DemoController::class, 'search'])->name('demo.search');
+    Route::get('/export', [DemoController::class, 'export'])->name('demo.export');
+    Route::get('/session', [DemoController::class, 'session'])->name('demo.session');
+    Route::get('/cache', [DemoController::class, 'cache'])->name('demo.cache');
+    Route::get('/queue', [DemoController::class, 'queue'])->name('demo.queue');
+    Route::get('/models', [DemoController::class, 'models'])->name('demo.models');
+    Route::get('/shadow', [DemoController::class, 'shadow'])->name('demo.shadow');
+    Route::get('/doctor', [DemoController::class, 'doctor'])->name('demo.doctor');
+    Route::get('/events', [DemoController::class, 'events'])->name('demo.events');
+});
+
+// The PHP lane's side of the shared lane API (the Rust and Go lanes serve the same shapes)
+Route::prefix('lane/php')->group(function () {
+    Route::get('/session', [LaneController::class, 'session']);
+    Route::post('/csrf', [LaneController::class, 'csrf']);
+    Route::get('/cache', [LaneController::class, 'cacheGet']);
+    Route::post('/cache', [LaneController::class, 'cachePut']);
+    Route::post('/cache/forget', [LaneController::class, 'cacheForget']);
+    Route::get('/cache/remember', [LaneController::class, 'cacheRemember']);
+    Route::post('/lock', [LaneController::class, 'lock']);
+    Route::post('/queue', [LaneController::class, 'queue']);
+    Route::get('/products', [LaneController::class, 'products']);
+    Route::get('/search', [LaneController::class, 'search']);
+});
+
+// Shadow-diffed endpoint: the proxy sends it to Rust and replays it to this action.
+Route::get('/api/v2/products', [LaneController::class, 'apiProducts']);
+
+// The built documentation site (docs/.vitepress/dist), served from the same origin.
+Route::get('/docs/{path?}', [DemoController::class, 'docs'])->where('path', '.*');
+
+// Every lane answers the health contract; the proxy aggregates it.
+Route::get('/__laneshift/health', fn () => response()->json(['ok' => true, 'lane' => 'php']));

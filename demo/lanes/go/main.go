@@ -1,0 +1,300 @@
+// Go lane of the laneshift demo shop. Serves /export/* and /lane/go/* behind the proxy.
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+
+	laneshift "github.com/tshafer/laneshift/go"
+	"laneshift-demo-go/models"
+)
+
+type app struct {
+	db       *sql.DB
+	sessions *laneshift.SessionManager
+	cache    *laneshift.Cache
+	queue    *laneshift.Queue
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Served-By", "go")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+func (a *app) products(ctx context.Context, where string, args ...any) ([]models.Product, error) {
+	rows, err := a.db.QueryContext(ctx, `SELECT id,name,slug,description,price,stock,featured,tags,released_at FROM products `+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []models.Product
+	for rows.Next() {
+		var p models.Product
+		var tags string
+		var price any
+		if err := rows.Scan(&p.ID, &p.Name, &p.Slug, &p.Description, &price, &p.Stock, &p.Featured, &tags, &p.ReleasedAt); err != nil {
+			return nil, err
+		}
+		switch v := price.(type) {
+		case string:
+			p.Price = v
+		case float64:
+			p.Price = strconv.FormatFloat(v, 'f', 2, 64)
+		case int64:
+			p.Price = strconv.FormatInt(v, 10) + ".00"
+		}
+		p.Tags = json.RawMessage(tags)
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func main() {
+	cfg, err := laneshift.LoadConfig("")
+	must(err)
+	rdb, err := cfg.NewRedis()
+	must(err)
+	db, err := sql.Open("sqlite", "file:"+os.Getenv("DEMO_DB")+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	must(err)
+	sessions, err := laneshift.NewSessionManager(cfg, rdb, nil)
+	must(err)
+	a := &app{db: db, sessions: sessions, cache: laneshift.NewCacheFromConfig(rdb, cfg), queue: laneshift.NewQueue(cfg, rdb, db, "go")}
+
+	mux := http.NewServeMux()
+	laneshift.MountHealth(mux, "go")
+	mux.HandleFunc("GET /lane/go/session", a.session)
+	mux.HandleFunc("POST /lane/go/csrf", a.csrf)
+	mux.HandleFunc("GET /lane/go/cache", a.cacheGet)
+	mux.HandleFunc("POST /lane/go/cache", a.cachePut)
+	mux.HandleFunc("GET /lane/go/cache/remember", a.cacheRemember)
+	mux.HandleFunc("POST /lane/go/lock", a.lock)
+	mux.HandleFunc("POST /lane/go/queue", a.queuePush)
+	mux.HandleFunc("GET /lane/go/products", a.productsHandler)
+	mux.HandleFunc("GET /export/products.csv", a.exportCSV)
+	mux.HandleFunc("GET /export/products.json", a.exportJSON)
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "7002"
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	go func() {
+		err := a.queue.Work(ctx, "go", a.runJob)
+		if err != nil && !errors.Is(err, context.Canceled) {
+			log.Printf("queue worker stopped: %v", err)
+		}
+	}()
+	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: a.sessions.Middleware(mux)}
+	go func() { <-ctx.Done(); srv.Close() }()
+	log.Printf("go lane listening on %s", srv.Addr)
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
+
+func must(err error) {
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+func (a *app) session(w http.ResponseWriter, r *http.Request) {
+	out := map[string]any{"lane": "go", "session_id": nil, "user_id": nil, "authenticated": false, "csrf_token": nil, "cart": map[string]any{}}
+	if s := laneshift.FromContext(r.Context()); s != nil {
+		out["session_id"], out["csrf_token"], out["authenticated"] = s.ID, s.CSRFToken, s.Authenticated()
+		if id, ok := s.UserIDInt(); ok {
+			out["user_id"] = id
+		}
+		if c, ok := s.Get("cart"); ok {
+			if arr, ok := c.(*laneshift.Array); ok {
+				out["cart"] = arr.Map()
+			} else if m, ok := c.(map[string]any); ok {
+				out["cart"] = m
+			}
+		}
+	}
+	writeJSON(w, 200, out)
+}
+
+func (a *app) csrf(w http.ResponseWriter, r *http.Request) {
+	if !a.sessions.VerifyCSRF(r, laneshift.FromContext(r.Context())) {
+		writeJSON(w, 419, map[string]any{"lane": "go", "csrf": "invalid", "message": "CSRF token mismatch."})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"lane": "go", "csrf": "valid"})
+}
+
+func (a *app) cacheGet(w http.ResponseWriter, r *http.Request) {
+	key := "demo:" + orDefault(r.URL.Query().Get("key"), "greeting")
+	v, ok, err := a.cache.Get(r.Context(), key)
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"lane": "go", "key": key, "found": ok, "value": v})
+}
+
+func (a *app) cachePut(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Key, Value string }
+	json.NewDecoder(r.Body).Decode(&in)
+	key := "demo:" + orDefault(in.Key, "greeting")
+	if err := a.cache.Put(r.Context(), key, in.Value, 300*time.Second); err != nil {
+		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"lane": "go", "key": key, "stored": true})
+}
+
+func (a *app) cacheRemember(w http.ResponseWriter, r *http.Request) {
+	computed := false
+	v, err := a.cache.Remember(r.Context(), "demo:remember", 20*time.Second, func() (any, error) {
+		computed = true
+		time.Sleep(400 * time.Millisecond)
+		b, _ := json.Marshal(map[string]any{"computed_by": "go", "at": time.Now().Format(time.RFC3339)})
+		return string(b), nil
+	})
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
+		return
+	}
+	var val any
+	if s, ok := v.(string); ok {
+		json.Unmarshal([]byte(s), &val)
+	}
+	writeJSON(w, 200, map[string]any{"lane": "go", "hit": !computed, "value": val, "ttl_s": 20})
+}
+
+func (a *app) lock(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		HoldMS int `json:"hold_ms"`
+	}
+	json.NewDecoder(r.Body).Decode(&in)
+	if in.HoldMS > 8000 {
+		in.HoldMS = 8000
+	}
+	l := a.cache.Lock("demo-lock", 10*time.Second)
+	ok, err := l.Acquire(r.Context())
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
+		return
+	}
+	if !ok {
+		writeJSON(w, 200, map[string]any{"lane": "go", "acquired": false})
+		return
+	}
+	time.Sleep(time.Duration(in.HoldMS) * time.Millisecond)
+	l.Release(r.Context())
+	writeJSON(w, 200, map[string]any{"lane": "go", "acquired": true, "held_ms": in.HoldMS})
+}
+
+func (a *app) queuePush(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Target, Note string }
+	json.NewDecoder(r.Body).Decode(&in)
+	switch in.Target {
+	case "php", "rust", "go":
+	default:
+		writeJSON(w, 422, map[string]any{"lane": "go", "error": "unknown lane"})
+		return
+	}
+	queue := in.Target
+	if queue == "php" {
+		queue = "default" // Laravel's own worker
+	}
+	data := map[string]any{"origin": "go", "kind": "ping", "note": in.Note}
+	id, err := a.queue.PushTo(r.Context(), queue, in.Target, "LaneJob:ping", "record_event", data, 0)
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"lane": "go", "pushed": true, "target": in.Target, "queue": queue, "job": id})
+}
+
+// runJob executes a job addressed to the go lane and records it where the queue page reads.
+func (a *app) runJob(ctx context.Context, j *laneshift.Job) error {
+	var p map[string]any
+	if err := j.Decode(&p); err != nil {
+		return err
+	}
+	payload, _ := json.Marshal(p)
+	kind, _ := p["kind"].(string)
+	origin, _ := p["origin"].(string)
+	_, err := a.db.ExecContext(ctx, `INSERT INTO lane_events (origin, ran_in, kind, payload, created_at) VALUES (?,?,?,?,?)`,
+		orDefault(origin, "unknown"), "go", orDefault(kind, j.Handler), string(payload), time.Now().UTC().Format("2006-01-02 15:04:05"))
+	return err
+}
+
+func (a *app) productsHandler(w http.ResponseWriter, r *http.Request) {
+	t := time.Now()
+	n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if n < 1 || n > 50 {
+		n = 5
+	}
+	ps, err := a.products(r.Context(), "ORDER BY id LIMIT ?", n)
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
+		return
+	}
+	out := make([]map[string]any, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, map[string]any{"id": p.ID, "name": p.Name, "slug": p.Slug, "price": p.Price, "stock": p.Stock, "featured": p.Featured, "tags": p.Tags, "released": p.ReleasedAt.Format("2006-01-02")})
+	}
+	writeJSON(w, 200, map[string]any{"lane": "go", "source": "generated models.Product (lanes/go/models/models.go)", "ms": float64(time.Since(t).Microseconds()) / 1000, "products": out})
+}
+
+func (a *app) exportJSON(w http.ResponseWriter, r *http.Request) {
+	ps, err := a.products(r.Context(), "ORDER BY id")
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
+		return
+	}
+	w.Header().Set("Content-Disposition", `inline; filename="products.json"`)
+	writeJSON(w, 200, map[string]any{"lane": "go", "count": len(ps), "products": ps})
+}
+
+func (a *app) exportCSV(w http.ResponseWriter, r *http.Request) {
+	ps, err := a.products(r.Context(), "ORDER BY id")
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="products.csv"`)
+	w.Header().Set("X-Served-By", "go")
+	c := csv.NewWriter(w)
+	c.Write([]string{"id", "name", "slug", "price", "stock", "featured", "tags", "released"})
+	for _, p := range ps {
+		c.Write([]string{strconv.FormatInt(p.ID, 10), p.Name, p.Slug, p.Price, strconv.FormatInt(p.Stock, 10), strconv.FormatBool(p.Featured), joinTags(p.Tags), p.ReleasedAt.Format("2006-01-02")})
+	}
+	c.Flush()
+}
+
+func orDefault(s, d string) string {
+	if s == "" {
+		return d
+	}
+	return s
+}
+
+// joinTags turns the JSON tag list into "a|b" for a CSV cell.
+func joinTags(raw json.RawMessage) string {
+	var t []string
+	if json.Unmarshal(raw, &t) != nil {
+		return ""
+	}
+	return strings.Join(t, "|")
+}
