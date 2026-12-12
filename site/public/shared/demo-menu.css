@@ -1,7 +1,7 @@
 /* laneshift DEMO mega-menu + breadcrumb (loaded by demo-menu.js; needs tokens: --popover --edge --border --card --signal --lane-*). Console look: near-black, lime, mono labels, 1px borders. */
 .dm-panel,.dm-panel *,.dm-crumb,.dm-crumb *{box-sizing:border-box}
 .dm-panel a,.dm-panel button,.dm-crumb a{color:inherit;text-decoration:none;font:inherit}
-.dm-ico{display:block;width:56px;height:47px;flex:none;overflow:visible}
+.dm-ico{display:block;width:56px;height:47px;flex:none;overflow:visible;margin-right:14px}
 .dm-ico .ic{transition:transform .25s cubic-bezier(.3,.7,.2,1)}
 
 /* header trigger (same look as the .lsh-nav links) */
@@ -33,7 +33,7 @@
 .dm-card{position:relative;display:flex;align-items:center;gap:10px;padding:5px 8px 5px 4px;border:1px solid transparent;border-radius:3px;transition:border-color .15s,background .15s}
 .dm-card:hover,.dm-card:focus-within{border-color:var(--edge);background:color-mix(in srgb,var(--c,var(--signal)) 7%,transparent)}
 .dm-card:hover .dm-ico .ic,.dm-card:focus-within .dm-ico .ic{transform:translateY(-3px)}
-.dm-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.dm-main{display:flex;align-items:center;gap:14px;min-width:0;flex:1}
 .dm-main::after{content:'';position:absolute;inset:0;border-radius:3px}
 .dm-main:focus-visible{outline:none}.dm-card:has(.dm-main:focus-visible){outline:2px solid var(--ring);outline-offset:-2px}
 .dm-main span{display:block;min-width:0}
