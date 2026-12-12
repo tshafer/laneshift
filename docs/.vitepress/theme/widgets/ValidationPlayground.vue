@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Feature 26. Runs a port of Laravel 11's validator with the English validation.php messages.
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useLive, type Hit } from './kit/live'
+import { lh } from './kit/csrf'
 import { validate, DEMO_DB, type Rules } from './lib/validator.ts'
 
 const PRESETS: Record<string, { label: string; rules: string; input: string }> = {
@@ -8,6 +10,38 @@ const PRESETS: Record<string, { label: string; rules: string; input: string }> =
   order: { label: 'order items (wildcards)', rules: "customer_id => required|exists:users,id\nitems => required|array|min:1\nitems.*.sku => required|string|size:6\nitems.*.qty => required|integer|min:1", input: '{\n  "customer_id": 99,\n  "items": [\n    { "sku": "ABC123", "qty": 2 },\n    { "sku": "XY", "qty": 0 },\n    { "qty": "many" }\n  ]\n}' },
   ok: { label: 'all passing', rules: "email => required|email\nplan => required|in:free,pro", input: '{ "email": "new@example.com", "plan": "pro" }' },
 }
+// live mode: POST the JSON to the real lane, which validates with its own rules (shown read-only) and answers Laravel's 422 shape
+const { st, call } = useLive()
+const liveOn = computed(() => st.value.mode === 'live')
+type L = 'php' | 'rust' | 'go'
+const lane = ref<L>('rust')
+const LIVE_RULES: Record<L, string> = {
+  php: "name => required|string|min:3|max:40\nemail => required|email|unique:users,email\nage => required|integer|between:18,120\npassword => required|string|min:8|confirmed\nrole => required|in:buyer,seller\ntos => accepted\ntags => array|max:4\ntags.* => alpha_dash|max:10",
+  rust: '', go: "name => required|string|min:2|max:40\nemail => required|email\nslug => required|alpha_dash|max:40|unique:products,slug\nage => required|integer|between:18,120\nwebsite => nullable|url\npassword => required|string|min:8|confirmed\ntags.* => string|alpha_dash|max:12",
+}
+LIVE_RULES.rust = LIVE_RULES.php
+const rnd = () => Math.random().toString(36).slice(2, 7)
+const LIVE_IN = (l: L, kind: string) => {
+  const base: any = l === 'go' ? { name: 'Ada Lovelace', email: `ada+${rnd()}@example.com`, slug: 'new-' + rnd(), age: 36, password: 'correct-horse', password_confirmation: 'correct-horse', tags: ['a-b', 'c_d'] } : { name: 'Ada Lovelace', email: `ada+${rnd()}@example.com`, age: 36, password: 'correct-horse', password_confirmation: 'correct-horse', role: 'buyer', tos: true, tags: ['a-b', 'c_d'] }
+  if (kind === 'valid') return base
+  if (kind === 'empty') return {}
+  return { ...base, name: 'Al', email: 'not-an-email', age: 9, password: 'short', password_confirmation: 'nope', ...(l === 'go' ? { slug: 'brass-lamp', website: 'x' } : { role: 'admin', tos: false }), tags: ['ok', 'bad tag!', 'a', 'b', 'c'] }
+}
+const lin = ref(JSON.stringify(LIVE_IN('rust', 'invalid'), null, 2))
+const lres = ref<Hit | null>(null)
+const lbusy = ref(false)
+async function send() {
+  let body: unknown; try { body = JSON.parse(lin.value) } catch { return }
+  lbusy.value = true
+  const h = await call(`/lane/${lane.value}/validate`, { json: body, headers: await lh(lane.value) })
+  lbusy.value = false
+  if (h) lres.value = h
+}
+let tm: number | undefined
+watch([lin, lane, liveOn], () => { if (!liveOn.value) return; clearTimeout(tm); tm = window.setTimeout(send, 350) })
+function lpick(kind: string) { lin.value = JSON.stringify(LIVE_IN(lane.value, kind), null, 2) }
+watch(lane, () => lpick('invalid'))
+const lerrors = computed(() => (lres.value?.json?.errors ?? {}) as Record<string, string[]>)
 const preset = ref('signup')
 const rulesText = ref(PRESETS.signup.rules)
 const inputText = ref(PRESETS.signup.input)
@@ -46,7 +80,26 @@ const snippets = computed(() => [
 </script>
 
 <template>
-  <WidgetFrame title="Validator::make($input, $rules)" :announce="ann" @reset="reset">
+  <WidgetFrame title="Validator::make($input, $rules)" :announce="ann" :live="st" @reset="reset">
+    <template v-if="liveOn">
+      <div class="wg-row">
+        <label class="wg-check"><span class="wg-label">validate on</span><select v-model="lane" class="wg-select" aria-label="lane"><option>php</option><option>rust</option><option>go</option></select></label>
+        <button type="button" class="wg-btn sm" @click="lpick('invalid')">invalid form</button>
+        <button type="button" class="wg-btn sm" @click="lpick('valid')">valid form</button>
+        <button type="button" class="wg-btn sm" @click="lpick('empty')">empty body</button>
+        <button type="button" class="wg-btn primary sm" :disabled="lbusy" @click="send">POST /lane/{{ lane }}/validate</button>
+      </div>
+      <div class="wg-two">
+        <div><span class="wg-label">rules this lane enforces (read-only)</span><pre class="wg-log" style="margin:4px 0 0;white-space:pre-wrap">{{ LIVE_RULES[lane] }}</pre></div>
+        <div><label class="wg-label" for="vp-lin">input (JSON, sent as the request body)</label><textarea id="vp-lin" v-model="lin" class="wg-text" rows="9" spellcheck="false" /></div>
+      </div>
+      <template v-if="lres">
+        <p :class="lres.ok ? 'wg-ok' : 'wg-bad'"><b>HTTP {{ lres.status }}</b> <LanePill :lane="(lres.lane as any)" /> <span class="wg-dim">{{ lres.ms }}ms · {{ lres.json?.message ?? (lres.ok ? 'validation passed' : lres.text.slice(0, 100)) }}</span></p>
+        <ul v-if="Object.keys(lerrors).length" class="wg-log" aria-label="errors"><li v-for="(m, f) in lerrors" :key="f"><code>{{ f }}</code><div v-for="x in m" :key="x" class="wg-bad" style="padding-left:1em">{{ x }}</div></li></ul>
+        <CodeOut lang="json" :code="JSON.stringify(lres.json ?? lres.text, null, 2)" file="response body" />
+      </template>
+    </template>
+    <template v-else>
     <Presets v-model="preset" :items="items" label="preset" @pick="pick" />
     <div class="wg-two">
       <div>
@@ -76,5 +129,6 @@ const snippets = computed(() => [
       </ul>
     </template>
     <CodeOut v-model="tab" :tabs="snippets" copy-label="copy" />
+    </template>
   </WidgetFrame>
 </template>

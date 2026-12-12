@@ -30,7 +30,7 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 
 @media(min-width:1100px){.navbar{display:flex}.mnav{display:none}.topbar-in{padding-inline:24px}}
 .spacer{flex:1}
 .who-am-i{font:12px var(--font-mono);color:var(--muted-foreground);display:none}
-@media(min-width:700px){.who-am-i{display:inline}}
+@media(min-width:1100px){.who-am-i{display:inline}}
 .iconbtn,.logout{display:inline-grid;place-items:center;height:32px;min-width:32px;padding:0 8px;font:500 12px var(--font-mono);color:var(--muted-foreground);background:none;border:1px solid transparent;border-radius:2px;cursor:pointer;text-decoration:none;transition:color .15s,border-color .15s}
 .iconbtn:hover,.logout:hover{color:var(--foreground);border-color:var(--edge)}
 .topbar form{display:inline;margin:0}
@@ -158,11 +158,4 @@ tr:last-child td{border-bottom:0}
 .cmp-note{margin:8px 0 0}
 @media(max-width:560px){.cmp-row{grid-template-columns:1fr}}
 /* sub-bar: the demo's own pages, under the shared header (/shared/header.css) */
-.subbar{position:sticky;top:52px;z-index:40;border-bottom:1px solid var(--border);background:var(--card)}
-.subbar-in{display:flex;align-items:center;gap:12px;max-width:1280px;margin:0 auto;padding-inline:16px}
-.subbar-links{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
-.subbar-links a{position:relative;flex:none;display:flex;align-items:center;height:36px;padding:0 10px;font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted-foreground);text-decoration:none}
-.subbar-links a:hover,.subbar-links a[aria-current]{color:var(--foreground)}
-.subbar-links a[aria-current]{box-shadow:inset 0 -2px 0 var(--signal)}
-.subbar form{display:inline;margin:0}.subbar .logout{flex:none}
-@media(min-width:1100px){.subbar-in{padding-inline:24px}}
+.lsh-tools form{display:inline;margin:0}.lsh-tools .logout{flex:none;white-space:nowrap}

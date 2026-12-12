@@ -92,3 +92,16 @@
 .vp-doc .wg table { margin: 0; display: table; }
 .vp-doc .wg a { background: none; }
 @media (prefers-reduced-motion: reduce) { .wg-line .wg-pkt { display: none; } .wg-live i { animation: none; } .wg * { transition: none !important; } }
+.wg-live.sim { color: var(--warn); } .wg-live.sim i { display: none; }
+.wg-live .wg-pill { font-size: 10px; padding: 0 5px; }
+
+/* code highlighting (CodeOut) */
+.wg-code code .tk-c { color: var(--muted-foreground); font-style: italic; }
+.wg-code code .tk-s { color: var(--signal-ink); }
+.wg-code code .tk-k { color: var(--lane-rust); }
+.wg-code code .tk-t { color: var(--lane-go); }
+.wg-code code .tk-f { color: var(--lane-php); }
+.wg-code code .tk-v { color: var(--warn); }
+.wg-code code .tk-n { color: var(--warn); }
+.wg-code code .tk-p { color: var(--muted-foreground); }
+.wg-code code .tk-key { color: var(--lane-go); }

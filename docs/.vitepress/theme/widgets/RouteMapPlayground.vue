@@ -2,6 +2,17 @@
 // Feature 1. Same first-match-wins glob as Laneshift\RouteMap::match() and proxy/config.go (`*` = any chars incl. `/`).
 import { computed, ref } from 'vue'
 import { globRe } from './kit/util'
+import { useLive } from './kit/live'
+
+// live mode: ask the real proxy where a request goes (it answers with X-Laneshift-Lane). The live route map is the demo's config/laneshift.php,
+// so the rules editor is a simulator of YOUR rules; the "real answer" row is what the running proxy actually did.
+const { st, call } = useLive()
+const real = ref<{ lane: string; status: number; ms: number; cache?: string; canary?: string } | null>(null)
+async function probeReal() {
+  const p = (path.value.trim() || '/').replace(/^(?!\/)/, '/')
+  const h = await call(p, { method: 'GET' }) // GET only: probing arbitrary paths with POST/PUT/DELETE would really run them
+  real.value = h ? { lane: h.lane, status: h.status, ms: h.ms, cache: h.headers['x-laneshift-cache'], canary: h.headers['x-laneshift-canary'] } : null
+}
 
 const DEFAULT = `/search*      rust
 /export/*     go    GET,POST
@@ -43,7 +54,7 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${route.val
 </script>
 
 <template>
-  <WidgetFrame title="config/laneshift.php" :announce="ann" @reset="reset">
+  <WidgetFrame title="config/laneshift.php" :announce="ann" :live="st" @reset="reset">
     <Presets v-model="preset" :items="presets" label="try" @pick="usePreset($event as any)" />
     <div class="wg-two">
       <div>
@@ -72,6 +83,12 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${route.val
       <input id="rm-p" v-model="path" class="wg-input grow" spellcheck="false" autocomplete="off" @input="send" />
       <output class="wg-row">→ <LanePill :lane="route.lane" /> <span class="wg-dim">{{ route.i < 0 ? 'fallback' : 'rule ' + (route.i + 1) }}</span></output>
     </form>
+    <div v-if="st.mode === 'live'" class="wg-row">
+      <button type="button" class="wg-btn primary" @click="probeReal">ask the real proxy (GET {{ route.p }})</button>
+      <template v-if="real"><span>answered by <LanePill :lane="real.lane as any" /> · {{ real.status }} · {{ real.ms }}ms<template v-if="real.canary"> · X-Laneshift-Canary: {{ real.canary }}</template><template v-if="real.cache"> · X-Laneshift-Cache: {{ real.cache }}</template></span>
+        <span :class="real.lane === route.lane ? 'wg-ok' : 'wg-warn'">{{ real.lane === route.lane ? '= your rules above' : '≠ your rules above (the running stack uses the demo’s config/laneshift.php, shown in the docs page, plus canary/cache options)' }}</span></template>
+      <span v-else class="wg-hint">sends a real GET (GET only, so nothing is changed) and reads <code>X-Laneshift-Lane</code></span>
+    </div>
     <div class="wg-flow stack">
       <LaneBox lane="proxy" title="proxy" :sub="`${method} ${route.p}`" on />
       <PacketLine :lane="route.lane" on :fire="fire" />

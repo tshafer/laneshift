@@ -2,6 +2,14 @@
 // Feature 12. Illuminate\Cache\RateLimiter + ThrottleRequests key layout, ARCHITECTURE §12 (go/ratelimit.go). The "Redis" is an in-browser map with real TTLs.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { md5, sha1hex } from './kit/util'
+import { useLive, type Hit } from './kit/live'
+
+const lv = useLive()
+const { st, call } = lv
+// live: the three lanes' real limiters (php route added for this widget, rust, go), all on one Redis; limits are fixed server side (5 per 30 s)
+const LIVE_URL = { php: '/lane/php/widgets/limited', rust: '/lane/rust/limited', go: '/lane/go/rate-limit' } as const
+const liveSeen = ref<{ key: string; used: number; max: number; retry: number } | null>(null)
+const isLive = computed(() => st.value.mode === 'live')
 
 const PREFIX = 'laravel_cache_'
 const mode = ref<'guest' | 'user' | 'named' | 'custom'>('guest')
@@ -38,7 +46,22 @@ function tooMany() {
   return false
 }
 const availableIn = () => Math.max(0, (get(timerKey.value)?.v ?? 0) - Math.floor(T() / 1000))
-function hit(from: 'php' | 'rust' | 'go') {
+async function hit(from: 'php' | 'rust' | 'go') {
+  fire.value++
+  const h = await call(LIVE_URL[from])
+  if (h) return liveHit(from, h)
+  return simHit(from)
+}
+function liveHit(from: 'php' | 'rust' | 'go', h: Hit) {
+  const t = new Date().toISOString().slice(11, 19), j = h.json || {}
+  const lim = +(h.headers['x-ratelimit-limit'] || j.limit || 5), rem = h.status === 429 ? 0 : +(h.headers['x-ratelimit-remaining'] ?? j.remaining ?? 0)
+  const keep = ['x-ratelimit-limit', 'x-ratelimit-remaining', 'retry-after', 'x-ratelimit-reset', 'x-served-by', 'x-laneshift-lane']
+  const hdrs = keep.filter((k) => h.headers[k] != null).map((k) => [k, h.headers[k]] as [string, string])
+  last.value = { status: h.status, headers: hdrs }
+  liveSeen.value = { key: j.redis_key || '', used: Math.max(0, lim - rem), max: lim, retry: +(h.headers['retry-after'] || 0) }
+  log.value = [{ lane: h.lane, status: h.status, rem, t }, ...log.value].slice(0, 8)
+}
+function simHit(from: 'php' | 'rust' | 'go') {
   if (!derived.value) return
   fire.value++
   const t = new Date(T()).toISOString().slice(11, 19)
@@ -56,19 +79,32 @@ function hit(from: 'php' | 'rust' | 'go') {
   last.value = { status: 200, headers: [['X-RateLimit-Limit', String(max.value)], ['X-RateLimit-Remaining', String(rem)]] }
   log.value = [{ lane: from, status: 200, rem, t }, ...log.value].slice(0, 8)
 }
-const burst = () => { for (let i = 0; i < max.value + 2; i++) hit(lane.value) }
-const clear = () => { delete store.value[counterKey.value]; delete store.value[timerKey.value]; last.value = null; log.value = [{ lane: lane.value, status: 0, rem: max.value, t: 'RateLimiter::clear' }, ...log.value].slice(0, 8) }
-const wait = (s: number) => { skew.value += s * 1000; now.value = T() }
+const burst = async () => { for (let i = 0; i < (isLive.value ? 7 : max.value + 2); i++) await hit(lane.value) }
+async function clear() {
+  if (isLive.value) {
+    const hh = { 'X-Laneshift-Demo': '1' }
+    const h = await call('/lane/php/widgets/limited?limiter=demo', { method: 'DELETE', headers: hh }); await call('/lane/php/widgets/limited?limiter=rust-demo', { method: 'DELETE', headers: hh })
+    liveSeen.value = null; last.value = null
+    log.value = [{ lane: h?.lane || 'php', status: 0, rem: 5, t: 'RateLimiter::clear (both counters)' }, ...log.value].slice(0, 8)
+    return
+  }
+  clearSim()
+}
+const clearSim = () => { delete store.value[counterKey.value]; delete store.value[timerKey.value]; last.value = null; log.value = [{ lane: lane.value, status: 0, rem: max.value, t: 'RateLimiter::clear' }, ...log.value].slice(0, 8) }
+const wait = (s: number) => {
+  if (isLive.value) return // real TTLs: wait it out
+  skew.value += s * 1000; now.value = T() }
 
 let iv: number | undefined
 onMounted(() => { derive(); iv = window.setInterval(() => { now.value = T() }, 250) })
 onBeforeUnmount(() => clearInterval(iv))
 watch([mode, ip, userId, limiterName, limitKey, custom], derive)
 
-const ctr = computed(() => { now.value; return get(counterKey.value) })
+const ctr = computed(() => { now.value; return isLive.value && liveSeen.value ? { v: liveSeen.value.used, exp: 0 } : get(counterKey.value) })
 const tmr = computed(() => { now.value; return get(timerKey.value) })
 const ttl = computed(() => (tmr.value ? Math.max(0, (tmr.value.exp - now.value) / 1000) : 0))
 const used = computed(() => ctr.value?.v ?? 0)
+const maxE = computed(() => (isLive.value && liveSeen.value ? liveSeen.value.max : max.value))
 const ann = computed(() => (last.value ? `${last.value.status === 429 ? '429 Too Many Attempts' : '200 OK'}, ${used.value} of ${max.value} used` : 'no requests yet'))
 
 const P = [
@@ -89,12 +125,12 @@ const code = computed(() => [
   { id: 'rust', label: 'rust', lane: 'rust', code: `let rl = laneshift.rate_limiter();\nif rl.too_many_attempts(&key, ${max.value}).await? {\n    return too_many(rl.available_in(&key).await?);   // 429 + Retry-After\n}\nrl.hit(&key, ${decay.value}).await?;\nlet remaining = rl.remaining(&key, ${max.value}).await?;\n` },
   { id: 'go', label: 'go', lane: 'go', code: `l := laneshift.NewRateLimiter(cache)\nlimited, _ := l.TooManyAttempts(ctx, key, ${max.value})\nif !limited { l.Hit(ctx, key, ${decay.value} * time.Second) }\n// or: l.Throttle("${limiterName.value}", resolve)(handler)\n` },
 ])
-const barPct = computed(() => Math.min(100, (used.value / max.value) * 100))
+const barPct = computed(() => Math.min(100, (used.value / maxE.value) * 100))
 const ttlPct = computed(() => Math.min(100, (ttl.value / decay.value) * 100))
 </script>
 
 <template>
-  <WidgetFrame title="redis · RateLimiter keys" :announce="ann" @reset="reset()">
+  <WidgetFrame title="redis · RateLimiter keys" :announce="ann" :live="st" @reset="reset()">
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">key</span>
@@ -105,22 +141,23 @@ const ttlPct = computed(() => Math.min(100, (ttl.value / decay.value) * 100))
       <input v-if="mode === 'custom'" v-model="custom" class="wg-input grow" aria-label="custom key" />
     </div>
     <div class="wg-row">
-      <label class="wg-check"><span class="wg-label">max {{ max }}</span><input v-model.number="max" type="range" min="1" max="20" class="wg-range" aria-label="max attempts" /></label>
-      <label class="wg-check"><span class="wg-label">decay {{ decay }}s</span><input v-model.number="decay" type="range" min="5" max="120" step="5" class="wg-range" aria-label="decay seconds" /></label>
+      <label class="wg-check"><span class="wg-label">max {{ isLive ? '5 (set by the lane)' : max }}</span><input v-model.number="max" type="range" min="1" max="20" class="wg-range" aria-label="max attempts" :disabled="isLive" /></label>
+      <label class="wg-check"><span class="wg-label">decay {{ isLive ? '30s (set by the lane)' : decay + 's' }}</span><input v-model.number="decay" type="range" min="5" max="120" step="5" class="wg-range" aria-label="decay seconds" :disabled="isLive" /></label>
     </div>
     <dl class="wg-kv">
+      <template v-if="isLive && liveSeen"><dt>redis key</dt><dd><code>{{ liveSeen.key }}</code> <span class="wg-dim">as reported by the lane that answered; php and go share <code>md5('demo'.ip)</code>, rust uses its own limiter name</span></dd></template>
       <dt>derived</dt><dd><code>{{ rawKey }}</code> → <code>{{ derived }}</code></dd>
       <dt>counter</dt><dd><code>{{ counterKey }}</code> = <b>{{ ctr ? ctr.v : '(nil)' }}</b></dd>
       <dt>timer</dt><dd><code>{{ timerKey }}</code> = <b>{{ tmr ? tmr.v : '(nil)' }}</b> <span class="wg-dim">ttl {{ ttl.toFixed(1) }}s</span></dd>
     </dl>
     <div>
-      <div class="wg-row"><span class="wg-label" style="width:64px">hits</span><div style="flex:1;height:8px;background:var(--secondary)"><div :style="{ width: barPct + '%', height: '100%', background: used >= max ? 'var(--destructive)' : 'var(--signal)', transition: 'width .2s' }" /></div><span>{{ used }}/{{ max }}</span></div>
+      <div class="wg-row"><span class="wg-label" style="width:64px">hits</span><div style="flex:1;height:8px;background:var(--secondary)"><div :style="{ width: barPct + '%', height: '100%', background: used >= max ? 'var(--destructive)' : 'var(--signal)', transition: 'width .2s' }" /></div><span>{{ used }}/{{ maxE }}</span></div>
       <div class="wg-row" style="margin-top:4px"><span class="wg-label" style="width:64px">ttl</span><div style="flex:1;height:8px;background:var(--secondary)"><div :style="{ width: ttlPct + '%', height: '100%', background: 'var(--warn)' }" /></div><span>{{ ttl.toFixed(0) }}s</span></div>
     </div>
     <div class="wg-row">
       <button v-for="l in (['php', 'rust', 'go'] as const)" :key="l" type="button" class="wg-btn" :data-lane="l" :aria-pressed="lane === l" @click="lane = l; hit(l)">hit from <LanePill :lane="l" /></button>
-      <button type="button" class="wg-btn sm" @click="burst">burst ×{{ max + 2 }}</button>
-      <button type="button" class="wg-btn sm" @click="wait(10)">wait +10s</button>
+      <button type="button" class="wg-btn sm" @click="burst">burst ×{{ isLive ? 7 : max + 2 }}</button>
+      <button type="button" class="wg-btn sm" :disabled="isLive" @click="wait(10)">wait +10s</button>
       <button type="button" class="wg-btn sm" @click="clear">clear()</button>
     </div>
     <div class="wg-flow stack">

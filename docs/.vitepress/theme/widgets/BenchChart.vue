@@ -58,7 +58,7 @@ const lat = computed(() => metric.value !== 'rps')
 </script>
 
 <template>
-  <WidgetFrame title="docs/bench/results.json" :announce="ann" note="this chart: real laneshift-bench measurements, not simulated" @reset="reset">
+  <WidgetFrame title="docs/bench/results.json" :announce="ann" measured note="re-run with the command below; never hand-edited" @reset="reset">
     <template #head><span class="wg-pill" data-lane="none">{{ when }}</span></template>
     <div class="wg-row" style="gap:14px 22px;align-items:flex-start">
       <Presets v-model="metric" :items="metrics" label="metric" />

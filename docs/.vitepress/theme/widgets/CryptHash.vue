@@ -2,6 +2,8 @@
 // Feature 25. Illuminate\Encryption\Encrypter (CBC+HMAC / GCM), EncryptCookies prefix, and Hash anatomy (bcrypt / argon2id).
 import { computed, onMounted, ref, watch } from 'vue'
 import { b64, unb64 } from './lib/hash.ts'
+import { useLive } from './kit/live'
+import { lh } from './kit/csrf'
 import { cookieValuePrefix, decrypt, encrypt, randomAppKey, type Cipher, type DecryptResult } from './lib/laravel.ts'
 
 const mode = ref<'value' | 'cookie'>('value')
@@ -14,9 +16,23 @@ const token = ref('')
 const dec = ref<DecryptResult | null>(null)
 const prefixNote = ref(''), plainShown = ref('')
 const preset = ref(''), ready = ref(false)
+// live mode: the real lanes (php / rust / go) encrypt and decrypt with the demo key derived from the stack's APP_KEY
+const { st, call } = useLive()
+const liveOn = computed(() => st.value.mode === 'live')
+type L = 'php' | 'rust' | 'go'
+const eLane = ref<L>('php'), dLane = ref<L>('rust'), hLane = ref<L>('php'), cLane = ref<L>('rust')
+const eSeen = ref(''), dSeen = ref('')
+const lpost = async (lane: L, path: string, body: unknown) => call(`/lane/${lane}/${path}`, { json: body, headers: await lh(lane) })
+let tm: number | undefined
+const later = (fn: () => void) => { clearTimeout(tm); tm = window.setTimeout(fn, liveOn.value ? 300 : 0) }
 
 async function doEncrypt() {
   const cookie = mode.value === 'cookie'
+  if (liveOn.value && !cookie) {
+    const h = await lpost(eLane.value, eLane.value === 'go' ? 'crypt' : 'crypt/encrypt', { text: plain.value, value: plain.value })
+    if (h?.ok && h.json?.payload) { token.value = h.json.payload; plainShown.value = plain.value; eSeen.value = `${h.lane} · ${h.status} · ${h.json.cipher ?? 'cipher from lane config'}`; return }
+    if (h) { eSeen.value = `${h.lane} · ${h.status} ${h.text.slice(0, 80)}`; return }
+  }
   const input = cookie ? (await cookieValuePrefix(cookieName.value, key.value)) + plain.value : plain.value
   const e = await encrypt(input, key.value, cipher.value, cookie ? false : serialize.value)
   plainShown.value = e.plaintext; token.value = e.token
@@ -24,6 +40,15 @@ async function doEncrypt() {
 async function doDecrypt() {
   if (!token.value || !key.value) return
   const cookie = mode.value === 'cookie'
+  if (liveOn.value && !cookie) {
+    const h = await lpost(dLane.value, dLane.value === 'go' ? 'crypt/decrypt' : 'crypt/decrypt', { payload: token.value.trim() })
+    if (h) {
+      dSeen.value = `${h.lane} · ${h.status}`; prefixNote.value = ''
+      const t = h.json?.text ?? h.json?.value
+      dec.value = h.ok && t !== undefined ? ({ ok: true, plaintext: String(t), value: t } as any) : ({ ok: false, error: h.json?.error ?? h.text.slice(0, 120) } as any)
+      return
+    }
+  }
   const r = await decrypt(token.value, key.value, cipher.value, cookie ? false : serialize.value)
   dec.value = r; prefixNote.value = ''
   if (r.ok && cookie) {
@@ -33,9 +58,10 @@ async function doDecrypt() {
   }
 }
 onMounted(async () => { key.value = randomAppKey(); other.value = randomAppKey(); await doEncrypt(); await doDecrypt(); ready.value = true })
-watch([plain, cipher, serialize, mode, cookieName], () => ready.value && doEncrypt())
+watch(liveOn, (v) => v && ready.value && doEncrypt())
+watch([plain, cipher, serialize, mode, cookieName, eLane], () => ready.value && later(doEncrypt))
 watch(key, () => ready.value && doEncrypt())
-watch([token, cipher, serialize, mode, cookieName], () => ready.value && doDecrypt(), { flush: 'post' })
+watch([token, cipher, serialize, mode, cookieName, dLane], () => ready.value && later(doDecrypt), { flush: 'post' })
 
 const info = computed(() => {
   try {
@@ -100,13 +126,32 @@ const ph = computed(() => {
   return null
 })
 function pickHash(id: string) { hPreset.value = id; hash.value = HASHES[id] }
+const hOut = ref(''), hMs = ref(''), hSeen = ref('')
+async function liveMake() {
+  const h = await lpost(hLane.value, hLane.value === 'go' ? 'hash' : 'hash/make', { plain: plain.value })
+  if (!h) return
+  hSeen.value = `make on ${h.lane} · ${h.status}`; if (h.json?.hash) { hash.value = h.json.hash; hPreset.value = ''; hMs.value = h.json.ms ? ` · ${Math.round(h.json.ms)}ms` : ` · ${h.ms}ms` } else hMs.value = ' ' + h.text.slice(0, 100)
+}
+async function liveCheck() {
+  const h = await lpost(cLane.value, cLane.value === 'go' ? 'hash/check' : 'hash/check', { plain: plain.value, hash: hash.value, hashed: hash.value })
+  if (!h) return
+  const j = h.json ?? {}
+  hOut.value = h.ok ? `${h.lane}: Hash::check → ${j.check ?? j.match}, needs_rehash → ${j.needs_rehash}` : `${h.lane}: ${h.status} ${j.error ?? h.text.slice(0, 100)}`
+}
 const hAnn = computed(() => (ph.value ? `${ph.value.kind} hash, needs_rehash ${ph.value.rehash}` : 'not a recognised hash'))
 const ann = computed(() => (dec.value ? (dec.value.ok ? 'Decrypted' : 'Decrypt failed: ' + dec.value.error) : '') + '. ' + hAnn.value)
 </script>
 
 <template>
-  <WidgetFrame title="Crypt::encrypt · Hash::check" :announce="ann" @reset="reset">
+  <WidgetFrame title="Crypt::encrypt · Hash::check" :announce="ann" :live="st" @reset="reset">
     <Presets v-model="preset" :items="presets" label="encrypt" @pick="pick" />
+    <div v-if="liveOn" class="wg-row">
+      <label class="wg-check"><span class="wg-label">encrypt on</span><select v-model="eLane" class="wg-select" aria-label="encrypt lane"><option>php</option><option>rust</option><option>go</option></select></label>
+      <label class="wg-check"><span class="wg-label">decrypt on</span><select v-model="dLane" class="wg-select" aria-label="decrypt lane"><option>php</option><option>rust</option><option>go</option></select></label>
+      <span v-if="eSeen" class="wg-dim">encrypt: <LanePill :lane="(eSeen.split(' ')[0] as any)" /> {{ eSeen.split(' · ').slice(1).join(' · ') }}</span>
+      <span v-if="dSeen" class="wg-dim">decrypt: <LanePill :lane="(dSeen.split(' ')[0] as any)" /> {{ dSeen.split(' · ').slice(1).join(' · ') }}</span>
+      <span v-if="mode === 'cookie'" class="wg-hint">cookie mode has no endpoint: it runs in the browser model</span>
+    </div>
     <div class="wg-two">
       <div style="display:grid;gap:8px;align-content:start">
         <label class="wg-label" for="ch-pl">{{ mode === 'cookie' ? 'cookie value (session id)' : 'plaintext' }}</label>
@@ -119,8 +164,9 @@ const ann = computed(() => (dec.value ? (dec.value.ok ? 'Decrypted' : 'Decrypt f
           <label v-if="mode === 'value'" class="wg-check"><input v-model="serialize" type="checkbox" /> serialize (encrypt vs encryptString)</label>
           <label class="wg-check"><input v-model="mode" type="checkbox" true-value="cookie" false-value="value" /> Laravel cookie</label>
         </div>
-        <label class="wg-label" for="ch-key">APP_KEY</label>
-        <input id="ch-key" v-model="key" class="wg-input" spellcheck="false" style="font-size:11px" />
+        <label v-if="!liveOn || mode === 'cookie'" class="wg-label" for="ch-key">APP_KEY{{ liveOn ? ' (browser model)' : '' }}</label>
+        <input v-if="!liveOn || mode === 'cookie'" id="ch-key" v-model="key" class="wg-input" spellcheck="false" style="font-size:11px" />
+        <span v-else class="wg-hint">the key is the stack's APP_KEY (HMAC-derived for this open demo endpoint, never the real key)</span>
         <span class="wg-label">serialized plaintext fed to AES</span>
         <code class="wg-hint" style="overflow-wrap:anywhere">{{ plainShown }}</code>
       </div>
@@ -137,9 +183,9 @@ const ann = computed(() => (dec.value ? (dec.value.ok ? 'Decrypted' : 'Decrypt f
       </div>
     </div>
     <div class="wg-flow stack">
-      <LaneBox lane="php" title="laravel" sub="Crypt::encrypt" :on="!!dec?.ok" />
+      <LaneBox :lane="liveOn ? eLane : 'php'" :title="liveOn ? eLane : 'laravel'" sub="Crypt::encrypt" :on="!!dec?.ok" />
       <PacketLine lane="proxy" :on="!!dec?.ok" :fire="token.length" />
-      <LaneBox lane="rust" title="lane" :on="!!dec?.ok" :off="!dec?.ok" :sub="dec ? (dec.ok ? 'decrypted' : dec.error) : '…'" />
+      <LaneBox :lane="liveOn ? dLane : 'rust'" :title="liveOn ? dLane : 'lane'" :on="!!dec?.ok" :off="!dec?.ok" :sub="dec ? (dec.ok ? 'decrypted' : dec.error) : '…'" />
     </div>
     <div class="wg-two">
       <div class="wg-log" aria-label="Payload breakdown">
@@ -159,6 +205,14 @@ const ann = computed(() => (dec.value ? (dec.value.ok ? 'Decrypted' : 'Decrypt f
 
     <hr style="border:0;border-top:1px solid var(--border);margin:6px 0" />
     <Presets v-model="hPreset" :items="[{ id: 'b12', label: 'bcrypt cost 12' }, { id: 'b10', label: 'bcrypt cost 10' }, { id: 'b2a', label: '$2a$ legacy' }, { id: 'argon', label: 'argon2id default' }, { id: 'argonOld', label: 'argon2id weaker' }]" label="hash" @pick="pickHash($event.id)" />
+    <div v-if="liveOn" class="wg-row">
+      <label class="wg-check"><span class="wg-label">Hash::make on</span><select v-model="hLane" class="wg-select" aria-label="hash make lane"><option>php</option><option>rust</option><option>go</option></select></label>
+      <button type="button" class="wg-btn sm" @click="liveMake">make (plaintext above)</button>
+      <label class="wg-check"><span class="wg-label">Hash::check on</span><select v-model="cLane" class="wg-select" aria-label="hash check lane"><option>php</option><option>rust</option><option>go</option></select></label>
+      <button type="button" class="wg-btn sm" @click="liveCheck">check</button>
+      <span class="wg-dim">{{ hSeen }}{{ hMs }}</span>
+      <span v-if="hOut" class="wg-ok">{{ hOut }}</span>
+    </div>
     <label class="wg-label" for="ch-h">Hash::check anatomy (paste a hash)</label>
     <input id="ch-h" v-model="hash" class="wg-input" spellcheck="false" style="font-size:11.5px" />
     <div v-if="ph" class="wg-log">

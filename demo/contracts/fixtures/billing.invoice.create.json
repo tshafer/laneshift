@@ -1,0 +1,112 @@
+{
+    "cases": [
+        {
+            "name": "valid invoice",
+            "request": {
+                "body": {
+                    "customer": "Newco",
+                    "lines": [
+                        {
+                            "sku": "SKU-100",
+                            "qty": 2,
+                            "unit_cents": 1500
+                        }
+                    ],
+                    "note": "first order"
+                }
+            },
+            "expect": {
+                "status": 201,
+                "body": {
+                    "id": 8,
+                    "number": "INV-0008",
+                    "status": "draft",
+                    "total_cents": 3000
+                }
+            }
+        },
+        {
+            "name": "customer already has an open invoice",
+            "request": {
+                "body": {
+                    "customer": "Globex",
+                    "lines": [
+                        {
+                            "sku": "SKU-100",
+                            "qty": 1,
+                            "unit_cents": 100
+                        }
+                    ]
+                }
+            },
+            "expect": {
+                "status": 409,
+                "body": {
+                    "code": "invoice.duplicate",
+                    "message": "An open invoice for Globex already exists."
+                }
+            }
+        },
+        {
+            "name": "empty body",
+            "request": {
+                "body": {
+                    "x": 1
+                }
+            },
+            "expect": {
+                "status": 422,
+                "body": {
+                    "errors": {
+                        "customer": [
+                            "The customer field is required."
+                        ],
+                        "lines": [
+                            "The lines field is required."
+                        ]
+                    },
+                    "message": "The customer field is required. (and 1 more error)"
+                }
+            }
+        },
+        {
+            "name": "every rule broken",
+            "request": {
+                "body": {
+                    "customer": "A",
+                    "currency": "GBP",
+                    "lines": [
+                        {
+                            "sku": "x",
+                            "qty": 0,
+                            "unit_cents": -1
+                        }
+                    ]
+                }
+            },
+            "expect": {
+                "status": 422,
+                "body": {
+                    "errors": {
+                        "currency": [
+                            "The selected currency is invalid."
+                        ],
+                        "customer": [
+                            "The customer field must be at least 2 characters."
+                        ],
+                        "lines.0.qty": [
+                            "The lines.0.qty field must be at least 1."
+                        ],
+                        "lines.0.sku": [
+                            "The lines.0.sku field must be at least 2 characters."
+                        ],
+                        "lines.0.unit_cents": [
+                            "The lines.0.unit_cents field must be at least 0."
+                        ]
+                    },
+                    "message": "The customer field must be at least 2 characters. (and 4 more errors)"
+                }
+            }
+        }
+    ]
+}

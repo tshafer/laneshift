@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ContractsDemoController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\Round3Controller;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [DemoController::class, 'site']);
 Route::get('/assets/{path}', fn (string $path) => app(DemoController::class)->site('assets/'.$path))->where('path', '[A-Za-z0-9._\-/]+');
 // Shared header assets (site/public/shared), reachable from every app on this origin.
+// The demo menu data, live (guards evaluated now); static hosts use the exported site/public/shared/demo-pages.json.
+Route::get('/shared/demo-pages.json', fn () => response()->json(\App\Support\DemoMenu::data()));
 Route::get('/shared/{path}', fn (string $path) => app(DemoController::class)->site('shared/'.$path))->where('path', '[A-Za-z0-9._\-]+');
 // Art (site/public/art): icon sprite, logos, emblems, social images.
 Route::get('/art/{path}', fn (string $path) => app(DemoController::class)->site('art/'.$path))->where('path', '[A-Za-z0-9._\-/]+');
@@ -66,6 +69,11 @@ Route::prefix('demo')->group(function () {
     Route::post('/edge/limiter/hit', [DemoController::class, 'edgeLimiterHit']);
     Route::post('/edge/limiter/clear', [DemoController::class, 'edgeLimiterClear']);
     Route::get('/bench', [DemoController::class, 'bench'])->name('demo.bench');
+    // feature 31: typed contracts
+    Route::get('/contracts', [ContractsDemoController::class, 'index'])->name('demo.contracts');
+    Route::get('/contracts/data', [ContractsDemoController::class, 'data']);
+    Route::post('/contracts/matrix', [ContractsDemoController::class, 'matrix']);
+    Route::post('/contracts/break', [ContractsDemoController::class, 'breakIt']);
     // round 3A: signed URLs, Crypt + Hash, validation, resources + pagination
     Route::view('/signed-rust', 'demo.signed-rust')->name('demo.signed.rust');
     Route::view('/crypt-rust', 'demo.crypt-rust')->name('demo.crypt.rust');

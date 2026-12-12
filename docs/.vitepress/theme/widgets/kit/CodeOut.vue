@@ -2,11 +2,14 @@
 // Code panel with optional lane-coloured tabs and a copy button. `tabs` overrides `code`.
 import { computed, ref } from 'vue'
 import { copy } from './util'
-const props = defineProps<{ code?: string; file?: string; tabs?: { id: string; label: string; lane?: string; code: string }[]; modelValue?: string; copyLabel?: string }>()
+import { guess, highlight } from './highlight'
+const props = defineProps<{ lang?: string; code?: string; file?: string; tabs?: { id: string; label: string; lane?: string; code: string }[]; modelValue?: string; copyLabel?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 const inner = ref(props.tabs?.[0]?.id ?? '')
 const cur = computed(() => props.modelValue ?? inner.value)
 const text = computed(() => (props.tabs ? (props.tabs.find((t) => t.id === cur.value) ?? props.tabs[0])?.code : props.code) ?? '')
+const curTab = computed(() => props.tabs?.find((t) => t.id === cur.value) ?? props.tabs?.[0])
+const html = computed(() => highlight(text.value, guess(props.lang ?? curTab.value?.lane ?? curTab.value?.id ?? props.file, text.value)))
 const done = ref('')
 const pick = (id: string) => { inner.value = id; emit('update:modelValue', id) }
 async function doCopy() { done.value = (await copy(text.value)) ? 'copied' : 'press ⌘C'; setTimeout(() => (done.value = ''), 1600) }
@@ -25,6 +28,6 @@ function key(e: KeyboardEvent) {
       <span v-else class="wg-file">{{ file }}</span>
       <button type="button" class="wg-btn sm" @click="doCopy">{{ done || copyLabel || 'copy' }}</button>
     </div>
-    <pre tabindex="0"><code>{{ text }}</code></pre>
+    <pre tabindex="0"><code v-html="html" /></pre>
   </div>
 </template>

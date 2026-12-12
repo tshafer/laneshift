@@ -56,7 +56,7 @@ export PHP_CLI_SERVER_WORKERS=4
 export DEMO_DB="$DEMO/database/database.sqlite" DATABASE_URL="sqlite://$DEMO/database/database.sqlite" REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0"
 _rp=$REDIS_PORT; _au=$APP_URL; set -a; . ./.env; set +a; REDIS_PORT=$_rp; APP_URL=$_au   # lanes read the same env as Laravel (APP_KEY, SESSION_*, CACHE_PREFIX, REDIS_*)
 export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json"
-start php php artisan serve --host=127.0.0.1 --port="$PHP_PORT"
+start php php artisan serve --no-reload --host=127.0.0.1 --port="$PHP_PORT"
 start queue php artisan queue:work redis --queue=default --sleep=1 --tries=3
 start rust env PORT="$RUST_PORT" lanes/rust/target/release/laneshift-demo-rust
 start go env PORT="$GO_PORT" lanes/go/bin/lane-go

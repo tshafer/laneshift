@@ -2,6 +2,26 @@
 // Feature 22: response cache with tag invalidation. Entry key = sha1(method|host|path|sorted query|vary values) (WebCrypto).
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { eligible, entryKey, keyInput, type Req } from './lib/rcache.ts'
+import { useLive } from './kit/live'
+
+// live mode: real requests through the proxy's response cache (X-Laneshift-Cache) and real tag invalidation; the simulator below is the offline fallback
+const { st, call } = useLive()
+const isLive = computed(() => st.value.mode === 'live')
+interface LiveEv { t: string; req: string; lane: string; cache: string; status: number; body: string; tags: string }
+const liveEvents = ref<LiveEv[]>([])
+async function lreq(label: string, path: string, init?: RequestInit) {
+  // credentials omitted: an anonymous visitor. A request carrying the docs/demo session cookie is (correctly) BYPASSed by the proxy cache.
+  // Cache-Control: max-age=0 overrides the no-cache some browsers/devtools add on every fetch (the proxy rightly treats a request-side no-cache as BYPASS/MISS)
+  const h = await call(path, { credentials: 'omit', ...init, headers: { 'Cache-Control': 'max-age=0', ...(init?.headers as Record<string, string>) } })
+  if (!h) return
+  const j = h.json || {}
+  liveEvents.value = [{ t: new Date().toISOString().slice(11, 19), req: label, lane: h.lane, cache: h.headers['x-laneshift-cache'] || '(none)', status: h.status, body: j.generated_at ? 'generated_at ' + j.generated_at : (h.text || '').slice(0, 90), tags: j.tags ? j.tags.join(',') : '' }, ...liveEvents.value].slice(0, 30)
+}
+const DEMO = { 'X-Laneshift-Demo': '1' }
+const liveCode = `# the proxy caches this Go route (config/laneshift.php: 'cache' => ['ttl' => 60]); the lane tags it
+curl -si localhost:8080/lane/go/tagged | grep -iE 'x-laneshift-(lane|cache)|generated_at'
+# invalidate by tag (ResponseCache.ForgetTag in the Go lane)
+curl -si -XPOST -H 'X-Laneshift-Demo: 1' localhost:8080/lane/go/tagged/forget`
 
 const ttl = ref(20)
 const varyTxt = ref('Accept-Language')
@@ -95,7 +115,23 @@ const entryList = computed(() => Object.values(entries))
 </script>
 
 <template>
-  <WidgetFrame title="laneshift:rcache · X-Laneshift-Cache" :announce="ann" note="sha1 via WebCrypto" @reset="reset">
+  <WidgetFrame title="laneshift:rcache · X-Laneshift-Cache" :announce="ann" :live="st" note="sha1 via WebCrypto" @reset="reset">
+    <template v-if="isLive">
+      <div class="wg-row">
+        <button type="button" class="wg-btn primary" @click="lreq('GET /lane/go/tagged', '/lane/go/tagged')">GET /lane/go/tagged</button>
+        <button type="button" class="wg-btn" @click="lreq('GET /lane/go/tagged + Authorization', '/lane/go/tagged', { headers: { Authorization: 'Bearer 7|demo' } })">with Authorization (BYPASS)</button>
+        <button type="button" class="wg-btn" @click="lreq('GET /demo/rcache/catalog', '/demo/rcache/catalog')">GET /demo/rcache/catalog (php)</button>
+        <button type="button" class="wg-btn" @click="lreq('POST /lane/go/tagged/forget', '/lane/go/tagged/forget', { method: 'POST', headers: DEMO })">forget tag <code>demo-tagged</code></button>
+        <button type="button" class="wg-btn ghost" @click="liveEvents = []">clear</button>
+      </div>
+      <p class="wg-hint" style="margin:0">Every row is a real request, sent without cookies (a request with a session cookie is BYPASSed). <code>generated_at</code> is stamped by the lane: while it stays the same the answer came from the proxy's cache (HIT); forgetting the tag makes the next request a MISS with a fresh stamp.</p>
+      <div class="wg-log" role="log" style="min-height:140px">
+        <div v-for="(e, i) in liveEvents" :key="i + e.t" class="rc-ev"><span class="wg-dim">{{ e.t }}</span> <LanePill :lane="e.lane as any" /> <b :class="e.cache === 'HIT' ? 'wg-ok' : e.cache === 'BYPASS' ? 'wg-warn' : ''">X-Laneshift-Cache: {{ e.cache }}</b> <span class="wg-dim">{{ e.status }}</span> {{ e.req }}<br /><span class="wg-hint">{{ e.body }}{{ e.tags ? ' · tags ' + e.tags : '' }}</span></div>
+        <div v-if="!liveEvents.length" class="wg-dim">press GET /lane/go/tagged twice…</div>
+      </div>
+      <CodeOut :code="liveCode" lang="shell" />
+    </template>
+    <template v-else>
     <Presets :items="presets" label="send" @pick="preset($event.id)" />
     <div class="wg-row">
       <label class="wg-label" for="rc-ttl">ttl</label><input id="rc-ttl" v-model.number="ttl" type="number" min="1" class="wg-input" style="width:72px" />
@@ -151,6 +187,7 @@ const entryList = computed(() => Object.values(entries))
     </div>
     <p class="wg-hint" style="margin:0">STALE is a header value the contract reserves; here it models serve-stale-on-error (an expired copy served while the lane fails). Request-ineligible calls (non GET/HEAD, Authorization not in vary) are BYPASS; a lane response with Set-Cookie or non-200 is fetched but never stored.</p>
     <CodeOut :tabs="code" copy-label="copy as config" />
+    </template>
   </WidgetFrame>
 </template>
 

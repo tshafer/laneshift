@@ -97,6 +97,7 @@ func main() {
 	mux.HandleFunc("GET /lane/go/ws", a.ws)
 	mux.HandleFunc("GET /export/products.csv", a.exportCSV)
 	mux.HandleFunc("GET /export/products.json", a.exportJSON)
+	registerContracts(mux) // billing.invoice.* from the contracts (ARCHITECTURE §31B)
 
 	port := os.Getenv("PORT")
 	if port == "" {

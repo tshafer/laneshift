@@ -1,0 +1,72 @@
+/* laneshift demo, polish B: page-specific motion that sits on top of the shared UI kit (ui.css). Prefix pb-.
+   Page frame, steps, panels and hero diorama come from /demo/ui/ui.css; tokens from /demo/tokens.css. */
+.pb-hint{font:12px/1.5 var(--font-mono);color:var(--muted-foreground);margin:var(--s1,8px) 0 0}
+.ui-page .gloss code{font-size:.9em}
+/* ---------- motion ---------- */
+@keyframes pb-pop{0%{opacity:0;transform:translateY(8px) scale(.85)}60%{transform:translateY(-2px) scale(1.04)}100%{opacity:1;transform:none}}
+@keyframes pb-shake{0%,100%{transform:none}15%{transform:translateX(-7px) rotate(-.6deg)}30%{transform:translateX(6px) rotate(.5deg)}45%{transform:translateX(-5px)}60%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+@keyframes pb-flip{0%{transform:perspective(600px) rotateX(0)}50%{transform:perspective(600px) rotateX(-90deg);opacity:.2}51%{transform:perspective(600px) rotateX(90deg)}100%{transform:perspective(600px) rotateX(0)}}
+@keyframes pb-ripple{0%{transform:translate(-50%,-50%) scale(.2);opacity:.9}100%{transform:translate(-50%,-50%) scale(4.2);opacity:0}}
+@keyframes pb-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pb-page-out{to{opacity:0;transform:translateX(-24px) rotateY(18deg)}}
+@keyframes pb-page-in{from{opacity:0;transform:translateX(24px) rotateY(-18deg)}to{opacity:1;transform:none}}
+@keyframes pb-slide{from{left:var(--from,50%)}to{left:var(--to,0%)}}
+@keyframes pb-flash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c,var(--signal)) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+@keyframes pb-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.pb-pop{animation:pb-pop .45s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--i,0)*70ms)}
+.pb-shake{animation:pb-shake .5s ease-in-out}
+.pb-flip{animation:pb-flip .55s ease-in-out}
+.pb-flash{animation:pb-flash .7s ease-out}
+.pb-hap li:first-child{animation:pb-in .35s ease-out}
+.pb-bar{transform-origin:left center;animation:pb-grow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*60ms)}
+.pb-pg-out{animation:pb-page-out .22s ease-in forwards}
+.pb-pg-in{animation:pb-page-in .32s ease-out both}
+@media(prefers-reduced-motion:reduce){
+  [class*=pb-],[class*=pb-]::before,[class*=pb-]::after{animation:none!important;transition:none!important}
+}
+
+/* response cache */
+.pb-cachecard{display:grid;gap:10px;margin:12px 0}
+.pb-flipcard{display:grid;justify-items:start;gap:2px;padding:16px 20px;border:1px solid var(--edge);border-radius:var(--radius);background:var(--background);transform-origin:center;--c:var(--muted-foreground)}
+.pb-flipcard b{font:700 clamp(2rem,6vw,3rem)/1 var(--font-mono);letter-spacing:-.04em;color:var(--c)}
+.pb-flipcard span{font:12px var(--font-mono);color:var(--muted-foreground)}
+.pb-flipcard[data-s=hit]{--c:var(--go);border-color:var(--go);box-shadow:0 0 18px color-mix(in srgb,var(--go) 25%,transparent)}
+.pb-flipcard[data-s=miss]{--c:var(--php);border-color:var(--php);box-shadow:0 0 18px color-mix(in srgb,var(--php) 25%,transparent)}
+.pb-ttl{position:relative;height:22px;border:1px solid var(--border);border-radius:2px;background:var(--background);overflow:hidden}
+.pb-ttl i{position:absolute;inset:0 auto 0 0;width:0;background:color-mix(in srgb,var(--signal) 22%,transparent);border-right:2px solid var(--signal)}
+.pb-ttl span{position:relative;display:block;padding:3px 8px;font:11px var(--font-mono);color:var(--muted-foreground)}
+.pb-flipcard[data-s=bypass]{--c:var(--warn);border-color:var(--warn)}
+
+/* canary split */
+.pb-split{display:grid;gap:12px;margin:0 0 12px;padding:14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--background)}
+.pb-split-bar{display:flex;height:30px;border:1px solid var(--edge);overflow:hidden;border-radius:2px}
+.pb-split-bar i{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;padding-left:8px;font:500 11px var(--font-mono);font-style:normal;color:var(--foreground);transition:width .9s cubic-bezier(.5,0,.2,1)}
+.pb-split-bar i.php{background:color-mix(in srgb,var(--php) 30%,transparent);border-right:2px solid var(--php)}
+.pb-split-bar i.go{background:color-mix(in srgb,var(--go) 30%,transparent)}
+.pb-split-bar.zero i.php{border-right:0}
+.pb-split-bar.pb-rollback{animation:pb-flash 1.2s ease-out;--c:var(--bad)}
+.pb-split-field{position:relative;height:118px;overflow:hidden}
+.pb-split-px{position:absolute;left:0;top:50%;transform:translateY(-50%);padding:6px 10px;border:1px solid var(--signal-ink);color:var(--signal-ink);font:500 11px var(--font-mono);border-radius:2px;background:color-mix(in srgb,var(--signal) 8%,transparent)}
+.pb-bay{position:absolute;right:0;width:46%;height:50px;display:flex;gap:8px;align-items:center;padding:0 12px;border:1px dashed var(--c);border-radius:2px;font:11px var(--font-mono);color:var(--muted-foreground);transition:background .15s,box-shadow .15s}
+.pb-bay b{color:var(--c);font-weight:600}
+.pb-bay.php{--c:var(--php);top:2px}.pb-bay.go{--c:var(--go);bottom:2px}
+.pb-bay.on{background:color-mix(in srgb,var(--c) 22%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}
+.pb-sdot{position:absolute;left:0;top:0;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px currentColor;color:var(--bad)}
+.pb-sdot.php{background:var(--php);color:var(--php)}.pb-sdot.go{background:var(--go);color:var(--go)}
+
+/* validation chips */
+.pb-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.pb-chip{font:12px/1.3 var(--font-mono);padding:6px 10px;border:1px solid var(--bad);border-radius:999px;color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.pb-chip b{font-weight:600}
+.pb-chip.ok{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+input.pb-bad{border-color:var(--bad)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--bad) 25%,transparent)}
+.pb-pg-out{pointer-events:none}
+
+/* files + broadcast */
+.pb-prog{margin:0 0 12px;display:grid;gap:6px}
+.pb-prog ol{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.pb-prog li{font:11px var(--font-mono);padding:3px 8px;border:1px dashed var(--border);color:var(--muted-foreground)}
+.pb-prog li.on{border:1px solid var(--signal);color:var(--signal-ink);animation:pb-flash .7s ease-out}
+.pb-prog .pb-ttl i{transition:width .35s}
+.pb-rip{position:relative}
+.pb-rip i{position:absolute;left:var(--x,50%);top:var(--y,50%);width:40px;height:40px;border-radius:50%;border:2px solid var(--signal);pointer-events:none;animation:pb-ripple .9s ease-out forwards}

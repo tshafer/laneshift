@@ -12,7 +12,7 @@ window.lane = async function (url, opts = {}) {
   try { res = await fetch(url, init); text = await res.text(); }
   catch (e) { out = { ok: false, lane: 'unreachable', status: 0, ms: performance.now() - t, body: String(e), data: null }; lastCall(out, init.method, url); return out; }
   let data = null; try { data = JSON.parse(text); } catch (_) {}
-  out = { ok: res.ok, status: res.status, lane: res.headers.get('X-Laneshift-Lane') || 'unknown', ms: performance.now() - t, body: text, data };
+  out = { ok: res.ok, status: res.status, lane: res.headers.get('X-Laneshift-Lane') || 'unknown', ms: performance.now() - t, body: text, data, headers: Object.fromEntries(res.headers) };
   lastCall(out, init.method, url);
   return out;
 };
