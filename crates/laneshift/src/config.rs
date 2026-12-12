@@ -8,7 +8,10 @@
 //!   "session": {"driver": "redis", "cookie": "laravel_session", "table": "sessions", "lifetime": 120},
 //!   "cache": {"prefix": "laravel-cache-"}, "redis": {"url": "redis://127.0.0.1/0", "prefix": ""},
 //!   "database": {"url": "sqlite://db.sqlite"},
-//!   "queue": {"failed_table": "failed_jobs", "retry_after": 60} }
+//!   "queue": {"failed_table": "failed_jobs", "retry_after": 60},
+//!   "sanctum": {"expiration": null, "track_last_used_at": true},
+//!   "maintenance": {"driver": "file", "file": "/abs/storage/framework/down"},
+//!   "flags": {"table": "features"} }
 //! ```
 use crate::{Error, Result};
 use serde::Deserialize;
@@ -52,6 +55,47 @@ impl Default for QueueCfg {
     }
 }
 
+/// Sanctum: `expiration` is `config('sanctum.expiration')` in minutes (null = never).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct SanctumCfg {
+    pub expiration: Option<i64>,
+    pub track_last_used_at: bool,
+    pub table: String,
+}
+impl Default for SanctumCfg {
+    fn default() -> Self {
+        Self { expiration: None, track_last_used_at: true, table: "personal_access_tokens".into() }
+    }
+}
+
+/// Maintenance mode: `file` driver reads `storage/framework/down`; `cache` driver reads the
+/// serialized payload Laravel's `CacheBasedMaintenanceMode` stores under `key` in the cache.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct MaintenanceCfg {
+    pub driver: String,
+    pub file: String,
+    pub key: String,
+}
+impl Default for MaintenanceCfg {
+    fn default() -> Self {
+        Self { driver: "file".into(), file: "storage/framework/down".into(), key: "illuminate:foundation:down".into() }
+    }
+}
+
+/// Feature flags: Laravel Pennant's `database` driver table.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct FlagsCfg {
+    pub table: String,
+}
+impl Default for FlagsCfg {
+    fn default() -> Self {
+        Self { table: "features".into() }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(default)]
 pub struct Config {
@@ -65,6 +109,9 @@ pub struct Config {
     pub redis: Url,
     pub database: Url,
     pub queue: QueueCfg,
+    pub sanctum: SanctumCfg,
+    pub maintenance: MaintenanceCfg,
+    pub flags: FlagsCfg,
 }
 
 fn env(k: &str) -> Option<String> {

@@ -1,0 +1,148 @@
+//! Laravel Sanctum personal access tokens, checked the way `Laravel\Sanctum\Guard` does:
+//! `Authorization: Bearer <id>|<plain>` -> row `id` in `personal_access_tokens` -> `hash_equals(token, sha256(plain))`,
+//! then `expires_at` / `sanctum.expiration`. A session user (cookie) wins over a bearer token, as in Sanctum.
+//! Not checked: that the tokenable row still exists, `tokenable_type` provider matching, UUID/ULID tokenable ids.
+//! Timestamps are compared in UTC; Laravel stores them in `app.timezone`, so keep that UTC.
+use crate::{Error, Laneshift, Result, Session};
+use http::HeaderMap;
+use sha2::{Digest, Sha256};
+use sqlx::Row;
+use subtle::ConstantTimeEq;
+
+#[derive(Debug, Clone)]
+pub struct AccessToken {
+    pub id: i64,
+    pub tokenable_type: String,
+    pub tokenable_id: i64,
+    pub name: String,
+    pub abilities: Vec<String>,
+}
+
+impl AccessToken {
+    /// `PersonalAccessToken::can`: `*` or an exact match.
+    pub fn can(&self, ability: &str) -> bool {
+        self.abilities.iter().any(|a| a == "*" || a == ability)
+    }
+}
+
+/// Who a request is, per Sanctum's guard order.
+#[derive(Debug, Clone)]
+pub enum Auth {
+    /// Logged in through the session cookie (Sanctum gives these a `TransientToken` that can do anything).
+    Session(Session),
+    Token(AccessToken),
+    Guest,
+}
+
+impl Auth {
+    pub fn user_id(&self) -> Option<i64> {
+        match self {
+            Auth::Session(s) => s.user_id,
+            Auth::Token(t) => Some(t.tokenable_id),
+            Auth::Guest => None,
+        }
+    }
+    /// Session users can do everything; tokens only what they were issued.
+    pub fn can(&self, ability: &str) -> bool {
+        match self {
+            Auth::Session(_) => true,
+            Auth::Token(t) => t.can(ability),
+            Auth::Guest => false,
+        }
+    }
+}
+
+/// `Request::bearerToken()`: last case-insensitive `Bearer ` in the header, cut at the first comma.
+pub fn bearer_token(headers: &HeaderMap) -> Option<String> {
+    let h = headers.get(http::header::AUTHORIZATION)?.to_str().ok()?;
+    let pos = h.to_ascii_lowercase().rfind("bearer ")?;
+    let rest = &h[pos + 7..];
+    Some(rest.split(',').next().unwrap_or("").to_string())
+}
+
+/// Plain text token = what `createToken()->plainTextToken` returns: `<id>|<token>`.
+pub fn hash_token(plain: &str) -> String {
+    hex::encode(Sha256::digest(plain.as_bytes()))
+}
+
+fn ts(ls: &Laneshift, n: usize) -> String {
+    if ls.is_postgres() { format!("{}::timestamp", ls.ph(n)) } else { ls.ph(n) }
+}
+
+fn now_s() -> String {
+    chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()
+}
+
+/// Validate a bearer token against the database. `Ok(None)` for anything Sanctum would reject.
+pub async fn find_token(ls: &Laneshift, bearer: &str) -> Result<Option<AccessToken>> {
+    let pool = ls.db().ok_or_else(|| Error::Config("database.url (or DATABASE_URL) not set".into()))?;
+    let cfg = &ls.config().sanctum;
+    if !cfg.table.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return Err(Error::Config("bad sanctum table name".into()));
+    }
+    let now = now_s();
+    let aged = match cfg.expiration {
+        Some(m) if m > 0 => (chrono::Utc::now() - chrono::Duration::minutes(m)).format("%Y-%m-%d %H:%M:%S").to_string(),
+        _ => "1000-01-01 00:00:00".into(), // before any real created_at: never aged out
+    };
+    // Expiry is evaluated by the database so no driver-specific timestamp decoding is needed.
+    let select = format!(
+        "SELECT id, tokenable_type, tokenable_id, name, token, abilities, \
+         CASE WHEN expires_at IS NOT NULL AND expires_at <= {} THEN 1 ELSE 0 END, \
+         CASE WHEN created_at IS NOT NULL AND created_at <= {} THEN 1 ELSE 0 END FROM {}",
+        ts(ls, 1), ts(ls, 2), cfg.table
+    );
+    let (row, plain) = match bearer.split_once('|') {
+        Some((id, plain)) => {
+            if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) || plain.is_empty() {
+                return Ok(None);
+            }
+            let Ok(id) = id.parse::<i64>() else { return Ok(None) };
+            let q = format!("{select} WHERE id = {}", ls.ph(3));
+            (sqlx::query(&q).bind(now.clone()).bind(aged).bind(id).fetch_optional(pool).await?, plain)
+        }
+        None if bearer.is_empty() => return Ok(None),
+        None => {
+            let q = format!("{select} WHERE token = {}", ls.ph(3));
+            (sqlx::query(&q).bind(now.clone()).bind(aged).bind(hash_token(bearer)).fetch_optional(pool).await?, bearer)
+        }
+    };
+    let Some(row) = row else { return Ok(None) };
+    let stored: String = row.try_get(4)?;
+    if !bool::from(stored.as_bytes().ct_eq(hash_token(plain).as_bytes())) {
+        return Ok(None);
+    }
+    let flag = |i| row.try_get::<i64, _>(i).or_else(|_| row.try_get::<i32, _>(i).map(i64::from));
+    if flag(6)? == 1 || flag(7)? == 1 {
+        return Ok(None);
+    }
+    let id = row.try_get::<i64, _>(0).or_else(|_| row.try_get::<i32, _>(0).map(i64::from))?;
+    let abilities: Vec<String> =
+        row.try_get::<Option<String>, _>(5)?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let token = AccessToken {
+        id,
+        tokenable_type: row.try_get(1)?,
+        tokenable_id: row.try_get::<i64, _>(2).or_else(|_| row.try_get::<i32, _>(2).map(i64::from))?,
+        name: row.try_get(3)?,
+        abilities,
+    };
+    if cfg.track_last_used_at {
+        let q = format!("UPDATE {} SET last_used_at = {} WHERE id = {}", cfg.table, ts(ls, 1), ls.ph(2));
+        sqlx::query(&q).bind(now).bind(id).execute(pool).await?;
+    }
+    Ok(Some(token))
+}
+
+/// Sanctum guard: session cookie first, then bearer token.
+pub async fn authenticate(ls: &Laneshift, headers: &HeaderMap) -> Result<Auth> {
+    let session = Session::load(ls, headers).await?;
+    if session.user_id.is_some() {
+        return Ok(Auth::Session(session));
+    }
+    if let Some(b) = bearer_token(headers) {
+        if let Some(t) = find_token(ls, &b).await? {
+            return Ok(Auth::Token(t));
+        }
+    }
+    Ok(Auth::Guest)
+}
