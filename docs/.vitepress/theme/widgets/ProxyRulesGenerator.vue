@@ -88,7 +88,7 @@ const ann = computed(() => `${parsed.value.routes.length} routes, ${tab.value} c
 </script>
 
 <template>
-  <WidgetFrame title="php artisan laneshift:proxy" :announce="ann" @reset="reset">
+  <WidgetFrame generator="laneshift:proxy" title="php artisan laneshift:proxy" :announce="ann" @reset="reset">
     <Presets v-model="preset" :items="presets" label="map" @pick="(p: any) => (text = presets.find((x) => x.id === p.id)!.t)" />
     <div class="wg-two">
       <div>

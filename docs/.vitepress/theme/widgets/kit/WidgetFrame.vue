@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Console chrome shared by every widget: window dots, filename title, live pill, reset, honest footer.
 import type { LiveState } from './live'
-const props = defineProps<{ title: string; note?: string; announce?: string; noReset?: boolean; live?: LiveState; measured?: boolean }>()
+const props = defineProps<{ title: string; note?: string; announce?: string; noReset?: boolean; live?: LiveState; measured?: boolean; generator?: string }>()
 defineEmits<{ reset: [] }>()
 </script>
 <template>
@@ -16,6 +16,7 @@ defineEmits<{ reset: [] }>()
         <span v-else-if="measured" class="wg-live" title="recorded by laneshift-bench against the real stack"><i />measured data</span>
         <span v-else-if="live && live.mode === 'simulated'" class="wg-live sim" :title="live.why">simulated · stack offline</span>
         <span v-else-if="live" class="wg-live sim">checking stack…</span>
+        <span v-else-if="generator" class="wg-live sim" title="runs in your browser; no stack needed">generator</span>
         <span v-else class="wg-live sim">simulated</span>
       </span>
     </header>
@@ -24,6 +25,7 @@ defineEmits<{ reset: [] }>()
       <span v-if="measured"><b>measured, not simulated</b>: numbers recorded by <code>laneshift-bench</code> against the real proxy and lanes{{ note ? ' · ' + note : '' }}</span>
       <span v-else-if="live && live.mode === 'live'"><b>real requests</b> through the proxy → php / rust / go lanes; the pill shows the lane that answered (<code>X-Laneshift-Lane</code>){{ live.url ? ' · last: ' + live.url : '' }}{{ note ? ' · ' + note : '' }}</span>
       <span v-else-if="live"><b class="wg-warn">stack offline: simulated fallback</b>, same algorithm as the lanes, running in your browser. Start <code>./run.sh</code> and open this page at its <code>/docs/</code> URL for the real thing{{ note ? ' · ' + note : '' }}</span>
+      <span v-else-if="generator"><b>generator</b>: the same rules as <code>{{ generator }}</code>, run in your browser{{ note ? ' · ' + note : '' }}</span>
       <span v-else><b>simulated in your browser</b>, same algorithm as the lanes{{ note ? ' · ' + note : '' }}</span><slot name="foot" />
     </footer>
     <div class="wg-sr" role="status" aria-live="polite">{{ announce }}</div>

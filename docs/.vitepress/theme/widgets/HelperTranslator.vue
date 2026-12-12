@@ -69,5 +69,4 @@ function key(e: KeyboardEvent) { const d = e.key === 'ArrowDown' || e.key === 'A
 <style>
 /* .vp-doc resets pre padding inside .wg; restore it for code panels */
 .vp-doc .wg .wg-code pre { padding: 10px 12px; }
-.vp-doc .wg p.wg-hint { margin: 4px 0 0; line-height: 1.5; }
 </style>
