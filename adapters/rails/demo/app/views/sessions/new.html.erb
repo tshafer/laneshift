@@ -1,0 +1,7 @@
+<h1>Sign in</h1>
+<p><%= flash[:alert] %></p>
+<%= form_with url: session_path do |f| %>
+  <p><%= f.label :email_address %> <%= f.email_field :email_address, required: true %></p>
+  <p><%= f.label :password %> <%= f.password_field :password, required: true %></p>
+  <%= f.submit "Sign in" %>
+<% end %>

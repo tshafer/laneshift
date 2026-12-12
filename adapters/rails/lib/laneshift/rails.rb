@@ -142,10 +142,15 @@ module Laneshift
 
         def redis_cache(app)
           kind, options = Array(app.config.cache_store)
-          return unless kind == :redis_cache_store && ActiveSupport::Cache.format_version >= 7.1
+          return unless kind == :redis_cache_store
           options = (options || {}).to_h
-          custom = options.keys & %i[coder serializer]
-          return if custom.any?
+          if ActiveSupport::Cache.format_version < 7.1 || options.keys.intersect?(%i[coder serializer])
+            warn "laneshift: lanes cannot share Rails.cache (needs cache_format_version 7.1 and the default coder)"
+            return
+          end
+          if options.keys.intersect?(%i[redis host port path db password])
+            raise Error, "cache_store: give the lanes a single url: (not redis:, host:, db: or password:)"
+          end
           url = options[:url] || ENV["REDIS_URL"] || "redis://127.0.0.1:6379/0"
           namespace = options[:namespace]
           raise Error, "cache_store url and namespace must be plain strings" unless url.is_a?(String) && (namespace.nil? || namespace.is_a?(String))

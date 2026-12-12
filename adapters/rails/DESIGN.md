@@ -138,5 +138,8 @@ a guess. Lanes write Hash keys as Strings, so Ruby reads `{"a" => 1}`, never `{a
 - legacy AES-CBC cookies, ciphers other than AES-256-GCM, `cookies_rotations` (rotating keys signs
   lane users out until re-export)
 - session stores other than cookie and `cache_store`+Redis (no ActiveRecord sessions)
+- `protect_from_forgery store: :cookie` (CSRF token in its own cookie)
+- cache options given as `redis:`, `host:`, `db:` or `password:`; use one `url:`
+- binary (non-UTF-8) cache values in Rust (Go returns `[]byte`)
 - cache keys over Rails' length limit (Rails truncates and hashes them; lanes do not)
 - canary with `sticky: session` (the proxy looks for a cookie named `laravel_session`)

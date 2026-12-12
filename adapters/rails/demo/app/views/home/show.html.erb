@@ -1,0 +1,11 @@
+<h1>Signed in on Rails as <%= Current.user.email_address %></h1>
+<ul>
+  <li><a href="/rails/whoami">/rails/whoami</a> (Rails)</li>
+  <li><a href="/rust/whoami">/rust/whoami</a> (Rust)</li>
+  <li><a href="/go/whoami">/go/whoami</a> (Go)</li>
+</ul>
+<p>Visits counted by the lanes: <%= @visits || 0 %>. Last write: <%= @last_write.inspect %></p>
+<% %w[rust go].each do |lane| %>
+  <%= form_with url: "/#{lane}/visit" do |f| %><%= f.submit "Count a visit on #{lane}" %><% end %>
+<% end %>
+<%= button_to "Sign out", session_path, method: :delete %>
