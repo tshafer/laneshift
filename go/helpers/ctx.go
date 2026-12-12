@@ -11,11 +11,12 @@ import (
 
 // Ctx is everything a handler wants to know about the current request, in one value: the logged-in
 // user, CSRF, the Sanctum token, the request id and a logger. It is also a context.Context, so
-// it can be passed straight to the cache/queue helpers:
+// it can be passed to anything that wants one, and c.Cache() / c.Queue() are the app's cache and
+// queue bound to the request's lifetime:
 //
 //	c := app.Ctx(r)
 //	if !c.Check() { ... }
-//	app.Cache.Put(c, "last_seen:"+c.UserIDStr(), time.Now().Unix(), 3600)
+//	c.Cache().Put("last_seen:"+c.UserIDStr(), time.Now().Unix(), 3600)
 //
 // Behind Web() the Ctx is built once per request and app.Ctx(r) is a context lookup. Without
 // Web() it is built on demand and loads the session lazily. A Ctx belongs to one request and is not
@@ -29,7 +30,27 @@ type Ctx struct {
 	sessLoaded bool
 	tok        *laneshift.AccessToken
 	tokLoaded  bool
+	cache      *Cache
+	queue      *Queue
 }
+
+// Cache is app.Cache() bound to this request's context.
+func (c *Ctx) Cache() *Cache {
+	if c.cache == nil {
+		c.cache = c.App.cache.WithContext(c.Context)
+	}
+	return c.cache
+}
+
+// Queue is app.Queue() bound to this request's context.
+func (c *Ctx) Queue() *Queue {
+	if c.queue == nil {
+		c.queue = c.App.queue.WithContext(c.Context)
+	}
+	return c.queue
+}
+
+func (c *Ctx) lockEnv() (*laneshift.Cache, context.Context) { return c.App.raw.Cache, c.Context }
 
 type ctxKey struct{}
 
@@ -51,7 +72,7 @@ func (c *Ctx) Session() *laneshift.Session {
 		c.sessLoaded = true
 		if s := laneshift.FromContext(c.Context); s != nil {
 			c.sess = s
-		} else if s, err := c.App.Sessions.Load(c.R); err == nil {
+		} else if s, err := c.App.raw.Sessions.Load(c.R); err == nil {
 			c.sess = s
 		}
 	}
@@ -89,10 +110,10 @@ func (c *Ctx) CSRFToken() string {
 	return ""
 }
 
-// VerifyCSRF checks X-CSRF-TOKEN / X-XSRF-TOKEN / _token against the session.
+// CSRFOK checks X-CSRF-TOKEN / X-XSRF-TOKEN / _token against the session.
 //
 // raw: sessions.VerifyCSRF(r, session)
-func (c *Ctx) VerifyCSRF() bool { return c.App.Sessions.VerifyCSRF(c.R, c.Session()) }
+func (c *Ctx) CSRFOK() bool { return c.App.raw.Sessions.VerifyCSRF(c.R, c.Session()) }
 
 // Token is the Sanctum token for this request (nil when unauthenticated or no database).
 //
@@ -102,8 +123,8 @@ func (c *Ctx) Token() *laneshift.AccessToken {
 		c.tokLoaded = true
 		if t := laneshift.TokenFromContext(c.Context); t != nil {
 			c.tok = t
-		} else if c.App.Sanctum != nil {
-			if t, err := c.App.Sanctum.Authenticate(c.R); err == nil {
+		} else if c.App.raw.Sanctum != nil {
+			if t, err := c.App.raw.Sanctum.Authenticate(c.R); err == nil {
 				c.tok = t
 			}
 		}
@@ -122,23 +143,36 @@ func (c *Ctx) RequestID() string { return laneshift.RequestIDFromContext(c.Conte
 // TraceID is the W3C trace id of this request.
 func (c *Ctx) TraceID() string { return laneshift.TraceFromContext(c.Context).TraceID }
 
-// Log is the request logger; use its *Context methods (or Info/Warn/Error below) so lines carry
-// request_id, trace_id and span_id.
-func (c *Ctx) Log() *slog.Logger { return laneshift.LoggerFromContext(c.Context) }
-
-// Info logs one JSON line with the request id attached.
+// Log is the request logger: every line carries request_id, trace_id and span_id.
+//
+//	c.Log().Info("order placed", "order", 7)
 //
 // raw: laneshift.LoggerFromContext(ctx).InfoContext(ctx, msg, args...)
-func (c *Ctx) Info(msg string, args ...any) { c.Log().InfoContext(c.Context, msg, args...) }
+func (c *Ctx) Log() Log { return Log{c.Context} }
 
-// Warn logs at warn level with the request id attached.
-func (c *Ctx) Warn(msg string, args ...any) { c.Log().WarnContext(c.Context, msg, args...) }
+// Log writes JSON log lines for one request.
+type Log struct{ ctx context.Context }
 
-// Error logs at error level with the request id attached.
-func (c *Ctx) Error(msg string, args ...any) { c.Log().ErrorContext(c.Context, msg, args...) }
+func (l Log) Debug(msg string, args ...any) {
+	laneshift.LoggerFromContext(l.ctx).DebugContext(l.ctx, msg, args...)
+}
+func (l Log) Info(msg string, args ...any) {
+	laneshift.LoggerFromContext(l.ctx).InfoContext(l.ctx, msg, args...)
+}
+func (l Log) Warn(msg string, args ...any) {
+	laneshift.LoggerFromContext(l.ctx).WarnContext(l.ctx, msg, args...)
+}
+func (l Log) Error(msg string, args ...any) {
+	laneshift.LoggerFromContext(l.ctx).ErrorContext(l.ctx, msg, args...)
+}
 
-// Flag is a shared feature flag evaluated for the current user and lane: `flag('beta')->on()`.
-func (c *Ctx) Flag(name string) bool { return c.App.Flag(name).OnFor(c, c.UserIDStr()) }
+// Logger is the underlying *slog.Logger for code that wants slog directly.
+func (l Log) Logger() *slog.Logger { return laneshift.LoggerFromContext(l.ctx) }
+
+// Flag is a shared feature flag for the current user and lane: `c.Flag("beta").On()`.
+func (c *Ctx) Flag(name string) FlagRef {
+	return FlagRef{app: c.App, name: name, ctx: c.Context, user: c.UserIDStr()}
+}
 
 // who builds the evaluation subject for a user id of any common type.
 func who(lane string, user any) laneshift.Who {

@@ -29,23 +29,33 @@ import (
 
 // App is the booted lane: one value holding every collaborator the raw API needs, built from the
 // same config the lane already uses (LANESHIFT_CONFIG, APP_KEY, REDIS_URL, CACHE_PREFIX, DB_URL).
+// It is safe for concurrent use; share one per process.
 type App struct {
-	Lane string // lane name, default $LANESHIFT_LANE or "go"
+	lane  string
+	raw   Raw
+	cache *Cache
+	queue *Queue
 
+	ctx      context.Context // base context of the helpers that take none; cancelled by Close
+	cancel   context.CancelFunc
+	log      *slog.Logger
+	shutdown func(context.Context) error
+}
+
+// Raw is the raw laneshift parts behind an App. Reach for it to leave the helper layer for a call:
+// `app.Raw().Cache.Get(ctx, key)`.
+type Raw struct {
 	Config   *laneshift.Config
 	Redis    *redis.Client
 	DB       *sql.DB // nil unless DB_URL / WithDB; Sanctum and the database session driver need it
-	Cache    *Cache
-	Queue    *Queue
+	Cache    *laneshift.Cache
+	Queue    *laneshift.Queue
 	Limiter  *laneshift.RateLimiter
 	Features *laneshift.Features
 	Sessions *laneshift.SessionManager
 	Maint    *laneshift.Maintenance
 	Tracing  *laneshift.Tracing
 	Sanctum  *laneshift.Sanctum // nil without a DB
-
-	log      *slog.Logger
-	shutdown func(context.Context) error
 }
 
 // Option customises Boot. The zero configuration reads everything from the environment.
@@ -98,34 +108,47 @@ func Boot(opts ...Option) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{Config: cfg, Lane: o.lane}
-	if a.Lane == "" {
-		a.Lane = os.Getenv("LANESHIFT_LANE")
-	}
-	if a.Lane == "" {
-		a.Lane = "go"
-	}
-	if a.Redis = o.rdb; a.Redis == nil {
-		if a.Redis, err = cfg.NewRedis(); err != nil {
+	if o.rdb == nil {
+		if o.rdb, err = cfg.NewRedis(); err != nil {
 			return nil, err
 		}
 	}
-	if a.DB = o.db; a.DB == nil {
-		if a.DB, err = openDB(); err != nil {
+	if o.db == nil {
+		if o.db, err = openDB(); err != nil {
 			return nil, err
 		}
 	}
-	raw := laneshift.NewCacheFromConfig(a.Redis, cfg)
-	a.Cache = &Cache{raw: raw}
-	a.Limiter = laneshift.NewRateLimiter(raw)
-	a.Features = laneshift.NewFeatures(raw, a.Lane)
-	if a.Sessions, err = laneshift.NewSessionManager(cfg, a.Redis, a.DB); err != nil {
+	return New(cfg, o.rdb, o.db, opts...)
+}
+
+// New wraps pieces you already built (the "from raw" door): the helper layer on top of a raw
+// Config, Redis client and optional DB. Boot calls it. WithConfig/WithRedis/WithDB are ignored here.
+func New(cfg *laneshift.Config, rdb *redis.Client, db *sql.DB, opts ...Option) (*App, error) {
+	var o bootOpts
+	for _, f := range opts {
+		f(&o)
+	}
+	a := &App{lane: o.lane}
+	if a.lane == "" {
+		a.lane = os.Getenv("LANESHIFT_LANE")
+	}
+	if a.lane == "" {
+		a.lane = "go"
+	}
+	a.ctx, a.cancel = context.WithCancel(context.Background())
+	r := &a.raw
+	r.Config, r.Redis, r.DB = cfg, rdb, db
+	r.Cache = laneshift.NewCacheFromConfig(rdb, cfg)
+	r.Limiter = laneshift.NewRateLimiter(r.Cache)
+	r.Features = laneshift.NewFeatures(r.Cache, a.lane)
+	var err error
+	if r.Sessions, err = laneshift.NewSessionManager(cfg, rdb, db); err != nil {
 		return nil, err
 	}
-	a.Queue = newQueue(laneshift.NewQueue(cfg, a.Redis, a.DB, a.Lane))
-	if a.DB != nil {
-		a.Sanctum = laneshift.NewSanctum(a.DB)
-		a.Sanctum.Sessions = a.Sessions
+	r.Queue = laneshift.NewQueue(cfg, rdb, db, a.lane)
+	if db != nil {
+		r.Sanctum = laneshift.NewSanctum(db)
+		r.Sanctum.Sessions = r.Sessions
 	}
 
 	down := o.downFile
@@ -136,16 +159,18 @@ func Boot(opts ...Option) (*App, error) {
 		down = defaultDownFile()
 	}
 	except := append([]string{laneshift.HealthPath}, o.except...)
-	a.Maint = &laneshift.Maintenance{File: down, Cache: raw, Except: except}
+	r.Maint = &laneshift.Maintenance{File: down, Cache: r.Cache, Except: except}
 
 	logs := o.logs
 	if logs == nil {
 		logs = os.Stdout
 	}
-	if a.Tracing, a.shutdown, err = laneshift.NewTracingFromConfig(cfg, a.Lane, logs); err != nil {
+	if r.Tracing, a.shutdown, err = laneshift.NewTracingFromConfig(cfg, a.lane, logs); err != nil {
 		return nil, err
 	}
-	a.log = a.Tracing.Logger
+	a.log = r.Tracing.Logger
+	a.cache = &Cache{raw: r.Cache, ctx: a.ctx}
+	a.queue = newQueue(r.Queue, a.ctx)
 	return a, nil
 }
 
@@ -159,19 +184,26 @@ func MustBoot(opts ...Option) *App {
 	return a
 }
 
-// Close flushes the span exporter. Call it on shutdown.
-func (a *App) Close(ctx context.Context) error { return a.shutdown(ctx) }
+// Raw hands back the raw laneshift parts (the explicit fast path).
+func (a *App) Raw() *Raw { return &a.raw }
+
+// Lane is this lane's name.
+func (a *App) Lane() string { return a.lane }
+
+// Cache is the shared cache (Cache::*) bound to the app's lifetime.
+func (a *App) Cache() *Cache { return a.cache }
+
+// Queue is the lane job queue (dispatch + work) bound to the app's lifetime.
+func (a *App) Queue() *Queue { return a.queue }
+
+// Close stops the queue workers and flushes the span exporter. Call it on shutdown.
+func (a *App) Close(ctx context.Context) error {
+	a.cancel()
+	return a.shutdown(ctx)
+}
 
 // Logger is the app-level JSON logger (request code uses Ctx.Log, which adds the request id).
 func (a *App) Logger() *slog.Logger { return a.log }
-
-// ConfigPath is where the config was read from.
-func (a *App) ConfigPath() string {
-	if p := os.Getenv("LANESHIFT_CONFIG"); p != "" {
-		return p
-	}
-	return laneshift.DefaultConfigPath
-}
 
 func defaultDownFile() string {
 	p := os.Getenv("LANESHIFT_CONFIG")

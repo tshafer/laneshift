@@ -26,10 +26,10 @@ type user struct {
 
 func TestBootReadsEverythingFromEnv(t *testing.T) {
 	app := boot(t, nil)
-	if app.Lane != "go" || app.Cache.Prefix() != prefix || app.Config.Session.Cookie != cookie {
-		t.Fatalf("lane=%q prefix=%q cookie=%q", app.Lane, app.Cache.Prefix(), app.Config.Session.Cookie)
+	if app.Lane() != "go" || app.Cache().Prefix() != prefix || app.Raw().Config.Session.Cookie != cookie {
+		t.Fatalf("lane=%q prefix=%q cookie=%q", app.Lane(), app.Cache().Prefix(), app.Raw().Config.Session.Cookie)
 	}
-	if app.Sanctum != nil || app.DB != nil {
+	if app.Raw().Sanctum != nil || app.Raw().DB != nil {
 		t.Fatal("no DB_URL: no DB, no Sanctum")
 	}
 }
@@ -37,53 +37,53 @@ func TestBootReadsEverythingFromEnv(t *testing.T) {
 func TestCacheTypedRoundTrip(t *testing.T) {
 	flush(t)
 	app := boot(t, nil)
-	c := app.Cache
-	must(t, c.Put(bg, "n", 41, 60))
-	must(t, c.Put(bg, "s", "hello", 60))
-	must(t, c.Put(bg, "f", 1.5, 60))
-	must(t, c.Put(bg, "b", true, 60))
-	must(t, c.Put(bg, "u", user{7, "Ann", []string{"a", "b"}}, 60))
-	must(t, c.Put(bg, "m", map[string]int{"x": 1}, 60))
+	c := app.Cache()
+	must(t, c.Put("n", 41, 60))
+	must(t, c.Put("s", "hello", 60))
+	must(t, c.Put("f", 1.5, 60))
+	must(t, c.Put("b", true, 60))
+	must(t, c.Put("u", user{7, "Ann", []string{"a", "b"}}, 60))
+	must(t, c.Put("m", map[string]int{"x": 1}, 60))
 
-	if v, ok, _ := helpers.Get[int](bg, c, "n"); !ok || v != 41 {
+	if v, ok, _ := helpers.Get[int](c, "n"); !ok || v != 41 {
 		t.Fatalf("int %v %v", v, ok)
 	}
-	if v, ok, _ := helpers.Get[int64](bg, c, "n"); !ok || v != 41 {
+	if v, ok, _ := helpers.Get[int64](c, "n"); !ok || v != 41 {
 		t.Fatalf("int64 %v", v)
 	}
-	if v, ok, _ := helpers.Get[string](bg, c, "s"); !ok || v != "hello" {
+	if v, ok, _ := helpers.Get[string](c, "s"); !ok || v != "hello" {
 		t.Fatalf("string %v", v)
 	}
-	if v, ok, _ := helpers.Get[float64](bg, c, "f"); !ok || v != 1.5 {
+	if v, ok, _ := helpers.Get[float64](c, "f"); !ok || v != 1.5 {
 		t.Fatalf("float %v", v)
 	}
-	if v, ok, _ := helpers.Get[bool](bg, c, "b"); !ok || !v {
+	if v, ok, _ := helpers.Get[bool](c, "b"); !ok || !v {
 		t.Fatalf("bool %v", v)
 	}
-	if v, ok, err := helpers.Get[user](bg, c, "u"); err != nil || !ok || v.Name != "Ann" || len(v.Tags) != 2 {
+	if v, ok, err := helpers.Get[user](c, "u"); err != nil || !ok || v.Name != "Ann" || len(v.Tags) != 2 {
 		t.Fatalf("struct %+v %v %v", v, ok, err)
 	}
-	if v, ok, _ := helpers.Get[map[string]int](bg, c, "m"); !ok || v["x"] != 1 {
+	if v, ok, _ := helpers.Get[map[string]int](c, "m"); !ok || v["x"] != 1 {
 		t.Fatalf("map %v", v)
 	}
-	if _, ok, err := helpers.Get[int](bg, c, "missing"); ok || err != nil {
+	if _, ok, err := helpers.Get[int](c, "missing"); ok || err != nil {
 		t.Fatal("miss must be ok=false")
 	}
-	if v, _ := helpers.GetOr(bg, c, "missing", 9); v != 9 {
+	if v, _ := helpers.GetOr(c, "missing", 9); v != 9 {
 		t.Fatal("default")
 	}
 	// wrong type is an error, not a silent zero
-	if _, _, err := helpers.Get[user](bg, c, "n"); err == nil {
+	if _, _, err := helpers.Get[user](c, "n"); err == nil {
 		t.Fatal("int read as struct must fail")
 	}
 	// ttl is seconds
 	if ttl := rdb.TTL(bg, prefix+"n").Val(); ttl <= 0 || ttl > 60*time.Second {
 		t.Fatalf("ttl %v", ttl)
 	}
-	if ok, _ := c.Forget(bg, "n"); !ok {
+	if ok, _ := c.Forget("n"); !ok {
 		t.Fatal("forget")
 	}
-	if has, _ := c.Has(bg, "n"); has {
+	if has, _ := c.Has("n"); has {
 		t.Fatal("still there")
 	}
 }
@@ -94,7 +94,7 @@ func TestCacheRememberComputesOnce(t *testing.T) {
 	var calls int32
 	fn := func() (user, error) { atomic.AddInt32(&calls, 1); return user{1, "Bo", nil}, nil }
 	for i := 0; i < 3; i++ {
-		u, err := helpers.Remember(bg, app.Cache, "who", 30, fn)
+		u, err := helpers.Remember(app.Cache(), "who", 30, fn)
 		if err != nil || u.Name != "Bo" {
 			t.Fatal(u, err)
 		}
@@ -102,14 +102,14 @@ func TestCacheRememberComputesOnce(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("computed %d times", calls)
 	}
-	n, _ := helpers.RememberForever(bg, app.Cache, "forever", func() (int, error) { return 5, nil })
+	n, _ := helpers.RememberForever(app.Cache(), "forever", func() (int, error) { return 5, nil })
 	if n != 5 || rdb.TTL(bg, prefix+"forever").Val() != -1 {
 		t.Fatal("forever must not expire")
 	}
-	if v, ok, _ := helpers.Pull[int](bg, app.Cache, "forever"); !ok || v != 5 {
+	if v, ok, _ := helpers.Pull[int](app.Cache(), "forever"); !ok || v != 5 {
 		t.Fatal("pull")
 	}
-	if has, _ := app.Cache.Has(bg, "forever"); has {
+	if has, _ := app.Cache().Has("forever"); has {
 		t.Fatal("pull must delete")
 	}
 }
@@ -118,9 +118,9 @@ func TestCacheSharedWithRealLaravel(t *testing.T) {
 	flush(t)
 	app := boot(t, nil)
 	// Go (helpers) writes, real Illuminate reads.
-	must(t, app.Cache.Put(bg, "from-go-int", 7, 60))
-	must(t, app.Cache.Put(bg, "from-go-str", "héllo", 60))
-	must(t, app.Cache.Put(bg, "from-go-struct", user{3, "Cy", []string{"t"}}, 60))
+	must(t, app.Cache().Put("from-go-int", 7, 60))
+	must(t, app.Cache().Put("from-go-str", "héllo", 60))
+	must(t, app.Cache().Put("from-go-struct", user{3, "Cy", []string{"t"}}, 60))
 	if got := php(t, map[string]any{"op": "cache_get", "key": "from-go-int"})["value"]; got != "7" { // Laravel hands numeric cache values back as strings
 		t.Fatalf("php read %v", got)
 	}
@@ -135,62 +135,75 @@ func TestCacheSharedWithRealLaravel(t *testing.T) {
 	// PHP writes, helpers read typed.
 	php(t, map[string]any{"op": "cache_put", "key": "from-php", "value": "ciao", "ttl": 60})
 	php(t, map[string]any{"op": "cache_put", "key": "from-php-n", "value": 12, "ttl": 60})
-	if v, ok, _ := helpers.Get[string](bg, app.Cache, "from-php"); !ok || v != "ciao" {
+	if v, ok, _ := helpers.Get[string](app.Cache(), "from-php"); !ok || v != "ciao" {
 		t.Fatalf("go read %q", v)
 	}
-	if v, ok, _ := helpers.Get[int](bg, app.Cache, "from-php-n"); !ok || v != 12 {
+	if v, ok, _ := helpers.Get[int](app.Cache(), "from-php-n"); !ok || v != 12 {
 		t.Fatalf("go read %v", v)
 	}
 }
 
-func TestLockClosureReleasesAndBlocks(t *testing.T) {
+func TestLockGetReleasesAndBlocks(t *testing.T) {
 	flush(t)
 	app := boot(t, nil)
 	ran := false
-	ok, err := app.Cache.Lock(bg, "job", 10, func() error {
+	v, ok, err := helpers.LockGet(app, "job", 10, func() (int, error) {
 		ran = true
 		// While we hold it, a second try-lock must fail, and so must PHP.
-		if l, _ := app.Cache.TryLock(bg, "job", 10); l != nil {
+		if l, _ := helpers.TryLock(app, "job", 10); l != nil {
 			t.Error("lock taken twice")
 		}
 		if php(t, map[string]any{"op": "lock_try", "name": "job"})["acquired"] != false {
 			t.Error("PHP took a lock Go holds")
 		}
-		return nil
+		return 7, nil
 	})
-	if !ok || err != nil || !ran {
-		t.Fatal(ok, err, ran)
+	if !ok || err != nil || !ran || v != 7 {
+		t.Fatal(v, ok, err, ran)
 	}
 	if rdb.Exists(bg, prefix+"job").Val() != 0 {
 		t.Fatal("closure form must release")
 	}
-	// A failing closure still releases.
-	ok, err = app.Cache.Lock(bg, "job", 10, func() error { return context.Canceled })
+	// A failing closure still releases, and the error comes back.
+	_, ok, err = helpers.LockGet(app, "job", 10, func() (int, error) { return 0, context.Canceled })
 	if !ok || err != context.Canceled || rdb.Exists(bg, prefix+"job").Val() != 0 {
 		t.Fatal("release on error", ok, err)
 	}
+	// A panicking closure releases too.
+	func() {
+		defer func() { recover() }()
+		helpers.LockGet(app, "job", 10, func() (int, error) { panic("boom") })
+	}()
+	if rdb.Exists(bg, prefix+"job").Val() != 0 {
+		t.Fatal("release on panic")
+	}
 	// Busy: fn is not run.
-	l, _ := app.Cache.TryLock(bg, "busy", 10)
+	l, _ := helpers.TryLock(app, "busy", 10)
 	if l == nil {
 		t.Fatal("try lock")
 	}
 	ran = false
-	if ok, _ := app.Cache.Lock(bg, "busy", 10, func() error { ran = true; return nil }); ok || ran {
+	if _, ok, _ := helpers.LockGet(app, "busy", 10, func() (int, error) { ran = true; return 0, nil }); ok || ran {
 		t.Fatal("must not run while held")
 	}
 	// Block waits for release.
 	go func() { time.Sleep(300 * time.Millisecond); l.Release(bg) }()
 	start := time.Now()
-	ok, _ = app.Cache.LockBlock(bg, "busy", 10, 3, func() error { ran = true; return nil })
+	_, ok, _ = helpers.LockBlock(app, "busy", 10, 3, func() (int, error) { ran = true; return 0, nil })
 	if !ok || !ran || time.Since(start) < 250*time.Millisecond {
 		t.Fatal("block", ok, ran, time.Since(start))
 	}
 	// Block gives up.
-	l2, _ := app.Cache.TryLock(bg, "held", 10)
+	l2, _ := helpers.TryLock(app, "held", 10)
 	defer l2.Release(bg)
-	ok, _ = app.Cache.LockBlock(bg, "held", 10, 0, func() error { t.Error("ran"); return nil })
+	_, ok, _ = helpers.LockBlock(app, "held", 10, 0, func() (int, error) { t.Error("ran"); return 0, nil })
 	if ok {
 		t.Fatal("block must time out")
+	}
+	// A request Ctx is a Locker too and keeps the request's lifetime.
+	c := app.Ctx(httptest.NewRequest("GET", "/", nil))
+	if _, ok, _ := helpers.LockGet(c, "viactx", 10, func() (int, error) { return 0, nil }); !ok {
+		t.Fatal("ctx locker")
 	}
 }
 
@@ -205,7 +218,7 @@ func TestSessionAuthCSRFAndWeb(t *testing.T) {
 		c := app.Ctx(r)
 		id, ok := c.UserID()
 		json.NewEncoder(w).Encode(map[string]any{"check": c.Check(), "id": id, "idok": ok, "csrf": c.CSRFToken(), "rid": c.RequestID()})
-		c.Info("seen", "who", c.UserIDStr())
+		c.Log().Info("seen", "who", c.UserIDStr())
 	})
 	mux.HandleFunc("POST /post", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("posted")) })
 	mux.HandleFunc("POST /hook", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("hook")) })
@@ -253,7 +266,7 @@ func TestSessionAuthCSRFAndWeb(t *testing.T) {
 	r := httptest.NewRequest("POST", "/", nil)
 	login(r)
 	r.Header.Set("X-CSRF-TOKEN", csrfToken)
-	if !app.Ctx(r).VerifyCSRF() {
+	if !app.Ctx(r).CSRFOK() {
 		t.Fatal("VerifyCSRF")
 	}
 	// Lazy session load without Web().
@@ -322,7 +335,7 @@ func TestThrottleSharesLaravelCounter(t *testing.T) {
 	}
 	// The counter lives at the key Laravel's `throttle:api` uses: md5("api" + ip).
 	key := laneshift.NamedKey("api", "203.0.113.9")
-	if n, _ := app.Limiter.Attempts(bg, key); n != 3 {
+	if n, _ := app.Raw().Limiter.Attempts(bg, key); n != 3 {
 		t.Fatalf("attempts %d", n)
 	}
 	st := php(t, map[string]any{"op": "rl_state", "key": key})
@@ -338,19 +351,19 @@ func TestFlags(t *testing.T) {
 	php(t, map[string]any{"op": "feature_set", "name": "beta", "flag": map[string]any{
 		"enabled": true, "percentage": 0, "users": []string{"7", "u-1"}, "lanes": []string{"go"}}})
 	f := app.Flag("beta")
-	if !f.OnFor(bg, 7) || !f.OnFor(bg, "u-1") || !f.OnFor(bg, int64(7)) {
+	if !f.OnFor(7) || !f.OnFor("u-1") || !f.OnFor(int64(7)) {
 		t.Fatal("listed users are on")
 	}
-	if f.OnFor(bg, 8) || f.On(bg) {
+	if f.OnFor(8) || f.On() {
 		t.Fatal("others off at 0%")
 	}
-	if app.Flag("missing").OnFor(bg, 7) {
+	if app.Flag("missing").OnFor(7) {
 		t.Fatal("missing = off")
 	}
 	// helper-set flags are readable by the raw API and by PHP
-	must(t, app.Flag("gradual").Set(bg, laneshift.Flag{Enabled: true, Percentage: 50}))
-	ref := app.Features.Enabled(bg, "gradual", laneshift.Who{UserID: "123", Lane: "go"})
-	if got := app.Flag("gradual").OnFor(bg, "123"); got != ref {
+	must(t, app.Flag("gradual").Set(laneshift.Flag{Enabled: true, Percentage: 50}))
+	ref := app.Raw().Features.Enabled(bg, "gradual", laneshift.Who{UserID: "123", Lane: "go"})
+	if got := app.Flag("gradual").OnFor("123"); got != ref {
 		t.Fatal("helper and raw disagree")
 	}
 	b := php(t, map[string]any{"op": "feature_bucket", "name": "gradual", "users": []string{"123"}})["buckets"].([]any)[0]
@@ -375,31 +388,31 @@ func TestQueuePushAndTypedHandlers(t *testing.T) {
 	flush(t)
 	app := boot(t, nil)
 	var got receipt
-	helpers.On(app.Queue, "send_receipt", func(ctx context.Context, r receipt) error { got = r; return nil })
-	id, err := app.Queue.Push(bg, "lanes", "send_receipt", receipt{9, "a@b.c"})
+	helpers.On(app.Queue(), "send_receipt", func(ctx context.Context, r receipt) error { got = r; return nil })
+	id, err := app.Queue().Push("lanes", "send_receipt", receipt{9, "a@b.c"}).Do()
 	if err != nil || id == "" {
 		t.Fatal(id, err)
 	}
 	// The payload is a Laravel job a real PHP worker can decode.
-	raw := rdb.LIndex(bg, app.Config.Redis.Prefix+"queues:lanes", 0).Val()
+	raw := rdb.LIndex(bg, app.Raw().Config.Redis.Prefix+"queues:lanes", 0).Val()
 	info := php(t, map[string]any{"op": "queue_inspect", "raw": raw})
 	if info["lane"] != "go" || info["handler"] != "send_receipt" || info["class"] != `Laneshift\Bridge\RunLaneJob` {
 		t.Fatalf("php decodes %v", info)
 	}
-	ran, err := app.Queue.WorkOnce(bg, "lanes")
+	ran, err := app.Queue().WorkOnce("lanes")
 	if err != nil || !ran || got.Order != 9 || got.Email != "a@b.c" {
 		t.Fatal(ran, err, got)
 	}
 	// PHP dispatches to the go lane, helpers consume it.
-	php(t, map[string]any{"op": "queue_push", "redis_prefix": app.Config.Redis.Prefix, "queue": "lanes", "lane": "go", "handler": "send_receipt", "payload": map[string]any{"order": 11, "email": "x@y.z"}})
-	if ran, _ := app.Queue.WorkOnce(bg, "lanes"); !ran || got.Order != 11 {
+	php(t, map[string]any{"op": "queue_push", "redis_prefix": app.Raw().Config.Redis.Prefix, "queue": "lanes", "lane": "go", "handler": "send_receipt", "payload": map[string]any{"order": 11, "email": "x@y.z"}})
+	if ran, _ := app.Queue().WorkOnce("lanes"); !ran || got.Order != 11 {
 		t.Fatalf("php job: %+v", got)
 	}
 	// Delay is seconds.
-	if _, err := app.Queue.Push(bg, "lanes", "send_receipt", receipt{}, 60); err != nil {
+	if _, err := app.Queue().Push("lanes", "send_receipt", receipt{}).Delay(60).Do(); err != nil {
 		t.Fatal(err)
 	}
-	if n := rdb.ZCard(bg, app.Config.Redis.Prefix+"queues:lanes:delayed").Val(); n != 1 {
+	if n := rdb.ZCard(bg, app.Raw().Config.Redis.Prefix+"queues:lanes:delayed").Val(); n != 1 {
 		t.Fatalf("delayed %d", n)
 	}
 }
@@ -409,8 +422,8 @@ func TestQueueUnknownHandlerFails(t *testing.T) {
 	db := openSQLite(t, filepath.Join(t.TempDir(), "q.sqlite"))
 	db.Exec(`CREATE TABLE failed_jobs (id integer primary key autoincrement, uuid varchar not null unique, connection text not null, queue text not null, payload text not null, exception text not null, failed_at datetime not null default current_timestamp)`)
 	app := boot(t, db)
-	app.Queue.Push(bg, "lanes", "nobody_home", map[string]any{})
-	if ran, err := app.Queue.WorkOnce(bg, "lanes"); !ran || err != nil {
+	app.Queue().Push("lanes", "nobody_home", map[string]any{}).Do()
+	if ran, err := app.Queue().WorkOnce("lanes"); !ran || err != nil {
 		t.Fatal(ran, err)
 	}
 	var exc string
@@ -429,11 +442,11 @@ func TestSanctumAbilities(t *testing.T) {
 	tok := php(t, map[string]any{"op": "sanctum_issue", "sqlite": path, "name": "cli", "abilities": []string{"read"}})["token"].(string)
 
 	mux := http.NewServeMux()
-	mux.Handle("/read", app.AuthSanctum("read")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/read", app.Sanctum("read")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := app.Ctx(r)
 		json.NewEncoder(w).Encode(map[string]any{"read": c.Can("read"), "write": c.Can("write"), "name": c.Token().Name})
 	})))
-	mux.Handle("/write", app.AuthSanctum("write")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
+	mux.Handle("/write", app.Sanctum("write")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
 	h := app.Api()(mux)
 	call := func(p, token string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", p, nil)
@@ -465,7 +478,7 @@ func TestSanctumAbilities(t *testing.T) {
 func TestSanctumWithoutDBIsAnExplicitError(t *testing.T) {
 	app := boot(t, nil)
 	w := httptest.NewRecorder()
-	app.AuthSanctum("x")(http.NotFoundHandler()).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	app.Sanctum("x")(http.NotFoundHandler()).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	if w.Code != 500 || !strings.Contains(w.Body.String(), "DB_URL") {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -474,7 +487,7 @@ func TestSanctumWithoutDBIsAnExplicitError(t *testing.T) {
 func TestLogCarriesRequestID(t *testing.T) {
 	var logs strings.Builder
 	app := boot(t, nil, helpers.WithLogs(&logs), helpers.WithMaintenanceExcept("/*"))
-	h := app.Web()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { app.Ctx(r).Info("hello", "k", "v") }))
+	h := app.Web()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { app.Ctx(r).Log().Info("hello", "k", "v") }))
 	r := httptest.NewRequest("GET", "/x", nil)
 	r.Header.Set("X-Laneshift-Request-Id", "11111111-2222-4333-8444-555555555555")
 	h.ServeHTTP(httptest.NewRecorder(), r)
@@ -500,7 +513,7 @@ func TestDBURLNeedsLinkedDriver(t *testing.T) {
 	}
 	t.Setenv("DB_URL", "sqlite://"+filepath.Join(t.TempDir(), "x.sqlite"))
 	app, err := helpers.Boot(helpers.WithLogs(&strings.Builder{}))
-	if err != nil || app.DB == nil || app.Sanctum == nil {
+	if err != nil || app.Raw().DB == nil || app.Raw().Sanctum == nil {
 		t.Fatal(err)
 	}
 }

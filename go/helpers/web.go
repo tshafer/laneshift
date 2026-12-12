@@ -47,7 +47,7 @@ func (a *App) Web(opts ...WebOption) Middleware {
 	return func(next http.Handler) http.Handler {
 		var h http.Handler = a.ctxMiddleware(next)
 		if o.csrf {
-			checked := a.Sessions.CSRFMiddleware(h)
+			checked := a.raw.Sessions.CSRFMiddleware(h)
 			if len(o.except) == 0 {
 				h = checked
 			} else {
@@ -63,14 +63,14 @@ func (a *App) Web(opts ...WebOption) Middleware {
 				})
 			}
 		}
-		return a.Tracing.Middleware(a.Maint.Middleware(a.Sessions.Middleware(h)))
+		return a.raw.Tracing.Middleware(a.raw.Maint.Middleware(a.raw.Sessions.Middleware(h)))
 	}
 }
 
 // Api is Web without CSRF: for token (Sanctum) routes and JSON APIs.
 func (a *App) Api() Middleware {
 	return func(next http.Handler) http.Handler {
-		return a.Tracing.Middleware(a.Maint.Middleware(a.Sessions.Middleware(a.ctxMiddleware(next))))
+		return a.raw.Tracing.Middleware(a.raw.Maint.Middleware(a.raw.Sessions.Middleware(a.ctxMiddleware(next))))
 	}
 }
 
@@ -106,7 +106,7 @@ func (a *App) ThrottleBy(name string, max int, decayMinutes []int, key func(r *h
 	if len(decayMinutes) > 0 && decayMinutes[0] > 0 {
 		decay = decayMinutes[0]
 	}
-	return a.Limiter.Throttle(name, func(r *http.Request) []laneshift.Limit {
+	return a.raw.Limiter.Throttle(name, func(r *http.Request) []laneshift.Limit {
 		var k string
 		if key != nil {
 			k = key(r)
@@ -119,20 +119,20 @@ func (a *App) ThrottleBy(name string, max int, decayMinutes []int, key func(r *h
 	})
 }
 
-// AuthSanctum is `auth:sanctum` plus `abilities:a,b`: 401 without a valid token or session, 403
+// Sanctum is `auth:sanctum` plus `abilities:a,b`: 401 without a valid token or session, 403
 // `Invalid ability provided.` when an ability is missing. The token is then available as Ctx.Token().
 // It needs a database (DB_URL or WithDB).
 //
 // raw: sanctum.Middleware(abilities...)
-func (a *App) AuthSanctum(abilities ...string) Middleware {
-	if a.Sanctum == nil {
+func (a *App) Sanctum(abilities ...string) Middleware {
+	if a.raw.Sanctum == nil {
 		return func(http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, ErrNoDB.Error(), http.StatusInternalServerError)
 			})
 		}
 	}
-	inner := a.Sanctum.Middleware(abilities...)
+	inner := a.raw.Sanctum.Middleware(abilities...)
 	return func(next http.Handler) http.Handler {
 		return inner(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// Reuse the middleware's token on the Ctx instead of authenticating twice.

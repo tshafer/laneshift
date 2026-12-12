@@ -15,7 +15,14 @@ import (
 // Values of type string, int*, float64 and bool are stored exactly as Laravel stores them. Any other
 // type (struct, map, slice) is stored as its JSON text in a PHP string, so PHP reads it with
 // json_decode(Cache::get(...)). Rust's helpers store the same JSON text.
-type Cache struct{ raw *laneshift.Cache }
+type Cache struct {
+	raw *laneshift.Cache
+	ctx context.Context
+}
+
+// WithContext binds the cache to ctx (a request's, say) so calls stop when it ends. Ctx.Cache()
+// does this for the current request.
+func (c *Cache) WithContext(ctx context.Context) *Cache { return &Cache{raw: c.raw, ctx: ctx} }
 
 // Raw is the raw cache (time.Duration TTLs, any values). Use it when you want no helper at all.
 func (c *Cache) Raw() *laneshift.Cache { return c.raw }
@@ -39,62 +46,62 @@ func encode(v any) (any, error) {
 // Put stores value for seconds (<= 0 = forever).
 //
 // raw: cache.Put(ctx, key, value, time.Duration(seconds)*time.Second)
-func (c *Cache) Put(ctx context.Context, key string, value any, seconds int) error {
+func (c *Cache) Put(key string, value any, seconds int) error {
 	v, err := encode(value)
 	if err != nil {
 		return err
 	}
-	return c.raw.Put(ctx, key, v, secs(seconds))
+	return c.raw.Put(c.ctx, key, v, secs(seconds))
 }
 
 // Forever stores value without expiry (Cache::forever).
-func (c *Cache) Forever(ctx context.Context, key string, value any) error {
-	return c.Put(ctx, key, value, 0)
+func (c *Cache) Forever(key string, value any) error {
+	return c.Put(key, value, 0)
 }
 
 // Add stores only if the key is missing (Cache::add) and reports whether it did.
 //
 // raw: cache.Add(ctx, key, value, ttl)
-func (c *Cache) Add(ctx context.Context, key string, value any, seconds int) (bool, error) {
+func (c *Cache) Add(key string, value any, seconds int) (bool, error) {
 	v, err := encode(value)
 	if err != nil {
 		return false, err
 	}
-	return c.raw.Add(ctx, key, v, secs(seconds))
+	return c.raw.Add(c.ctx, key, v, secs(seconds))
 }
 
 // Has reports whether key exists (Cache::has).
 //
 // raw: cache.Has(ctx, key)
-func (c *Cache) Has(ctx context.Context, key string) (bool, error) { return c.raw.Has(ctx, key) }
+func (c *Cache) Has(key string) (bool, error) { return c.raw.Has(c.ctx, key) }
 
 // Forget deletes key (Cache::forget) and reports whether it existed.
 //
 // raw: cache.Forget(ctx, key)
-func (c *Cache) Forget(ctx context.Context, key string) (bool, error) { return c.raw.Forget(ctx, key) }
+func (c *Cache) Forget(key string) (bool, error) { return c.raw.Forget(c.ctx, key) }
 
 // Increment adds n to an integer key (Cache::increment).
 //
 // raw: cache.Increment(ctx, key, n)
-func (c *Cache) Increment(ctx context.Context, key string, n int64) (int64, error) {
-	return c.raw.Increment(ctx, key, n)
+func (c *Cache) Increment(key string, n int64) (int64, error) {
+	return c.raw.Increment(c.ctx, key, n)
 }
 
 // Get is the untyped read: the decoded PHP value (string, int64, float64, *laneshift.Array, ...).
 // Prefer the typed Get[T].
 //
 // raw: cache.Get(ctx, key)
-func (c *Cache) Get(ctx context.Context, key string) (any, bool, error) { return c.raw.Get(ctx, key) }
+func (c *Cache) Get(key string) (any, bool, error) { return c.raw.Get(c.ctx, key) }
 
 // Get reads key as T. A miss returns the zero value and ok=false.
 //
-//	n, ok, err := helpers.Get[int](ctx, app.Cache, "visits")
-//	u, ok, err := helpers.Get[User](ctx, app.Cache, "user:7")   // stored by Put as JSON
+//	n, ok, err := helpers.Get[int](app.Cache(), "visits")
+//	u, ok, err := helpers.Get[User](app.Cache(), "user:7")   // stored by Put as JSON
 //
 // raw: v, ok, err := cache.Get(ctx, key)  // then v.(T) / strconv / json.Unmarshal by hand
-func Get[T any](ctx context.Context, c *Cache, key string) (T, bool, error) {
+func Get[T any](c *Cache, key string) (T, bool, error) {
 	var zero T
-	v, ok, err := c.raw.Get(ctx, key)
+	v, ok, err := c.raw.Get(c.ctx, key)
 	if err != nil || !ok {
 		return zero, false, err
 	}
@@ -106,8 +113,8 @@ func Get[T any](ctx context.Context, c *Cache, key string) (T, bool, error) {
 }
 
 // GetOr is Get with a default (Cache::get($key, $default)).
-func GetOr[T any](ctx context.Context, c *Cache, key string, def T) (T, error) {
-	v, ok, err := Get[T](ctx, c, key)
+func GetOr[T any](c *Cache, key string, def T) (T, error) {
+	v, ok, err := Get[T](c, key)
 	if err != nil || !ok {
 		return def, err
 	}
@@ -118,8 +125,8 @@ func GetOr[T any](ctx context.Context, c *Cache, key string, def T) (T, error) {
 // (Cache::remember).
 //
 // raw: cache.Remember(ctx, key, ttl, func() (any, error) { ... })  // + the assertions Get[T] does
-func Remember[T any](ctx context.Context, c *Cache, key string, seconds int, fn func() (T, error)) (T, error) {
-	if v, ok, err := Get[T](ctx, c, key); err != nil || ok {
+func Remember[T any](c *Cache, key string, seconds int, fn func() (T, error)) (T, error) {
+	if v, ok, err := Get[T](c, key); err != nil || ok {
 		return v, err
 	}
 	v, err := fn()
@@ -127,21 +134,21 @@ func Remember[T any](ctx context.Context, c *Cache, key string, seconds int, fn 
 		var zero T
 		return zero, err
 	}
-	return v, c.Put(ctx, key, v, seconds)
+	return v, c.Put(key, v, seconds)
 }
 
 // RememberForever is Remember without expiry.
-func RememberForever[T any](ctx context.Context, c *Cache, key string, fn func() (T, error)) (T, error) {
-	return Remember(ctx, c, key, 0, fn)
+func RememberForever[T any](c *Cache, key string, fn func() (T, error)) (T, error) {
+	return Remember(c, key, 0, fn)
 }
 
 // Pull reads key as T and deletes it (Cache::pull).
-func Pull[T any](ctx context.Context, c *Cache, key string) (T, bool, error) {
-	v, ok, err := Get[T](ctx, c, key)
+func Pull[T any](c *Cache, key string) (T, bool, error) {
+	v, ok, err := Get[T](c, key)
 	if err != nil || !ok {
 		return v, ok, err
 	}
-	_, err = c.Forget(ctx, key)
+	_, err = c.Forget(key)
 	return v, true, err
 }
 
@@ -203,37 +210,58 @@ func asInt64(v any) (int64, bool) {
 	return 0, false
 }
 
-// Lock runs fn while holding the lock `name` for at most seconds and releases it afterwards, even
-// when fn fails or panics. It tries once (Cache::lock()->get(fn)): acquired=false means somebody
-// else holds it and fn did not run.
-//
-// raw: cache.WithLock(ctx, name, ttl, fn)
-func (c *Cache) Lock(ctx context.Context, name string, seconds int, fn func() error) (acquired bool, err error) {
-	return c.raw.WithLock(ctx, name, secs(seconds), fn)
+// Locker is anything that can take a lock: the App (app lifetime) or a request Ctx (request
+// lifetime, so waiting stops when the client goes away).
+type Locker interface {
+	lockEnv() (*laneshift.Cache, context.Context)
 }
 
-// LockBlock waits up to wait seconds for the lock, then runs fn (Cache::lock()->block(wait, fn)).
+func (a *App) lockEnv() (*laneshift.Cache, context.Context) { return a.raw.Cache, a.ctx }
+
+// LockGet runs fn while holding the lock `name` for at most seconds, then releases it, even when fn
+// fails or panics. It tries once (`Cache::lock('n', 10)->get(fn)`): ok=false means somebody else
+// holds the lock and fn did not run.
+//
+//	order, ok, err := helpers.LockGet(app, "checkout:7", 10, func() (Order, error) { return charge() })
+//
+// raw: l := cache.Lock(name, ttl); ok, _ := l.Acquire(ctx); defer l.Release(ctx); fn()
+// (or cache.WithLock(ctx, name, ttl, fn) when fn returns only an error)
+func LockGet[T any](l Locker, name string, seconds int, fn func() (T, error)) (out T, ok bool, err error) {
+	cache, ctx := l.lockEnv()
+	lk := cache.Lock(name, secs(seconds))
+	if ok, err = lk.Acquire(ctx); err != nil || !ok {
+		return out, false, err
+	}
+	defer lk.Release(context.WithoutCancel(ctx))
+	out, err = fn()
+	return out, true, err
+}
+
+// LockBlock waits up to wait seconds for the lock, then runs fn (`->block(5, fn)`); ok=false when
+// the wait ran out.
 //
 // raw: l := cache.Lock(name, ttl); ok, _ := l.Block(ctx, wait); defer l.Release(ctx); fn()
-func (c *Cache) LockBlock(ctx context.Context, name string, seconds, wait int, fn func() error) (acquired bool, err error) {
-	l := c.raw.Lock(name, secs(seconds))
-	ok, err := l.Block(ctx, secs(wait))
-	if err != nil || !ok {
-		return false, err
+func LockBlock[T any](l Locker, name string, seconds, wait int, fn func() (T, error)) (out T, ok bool, err error) {
+	cache, ctx := l.lockEnv()
+	lk := cache.Lock(name, secs(seconds))
+	if ok, err = lk.Block(ctx, secs(wait)); err != nil || !ok {
+		return out, false, err
 	}
-	defer l.Release(context.WithoutCancel(ctx))
-	return true, fn()
+	defer lk.Release(context.WithoutCancel(ctx))
+	out, err = fn()
+	return out, true, err
 }
 
-// TryLock takes the lock once and hands it back so you can release it yourself; nil when busy.
-// Prefer Lock, which cannot forget to release.
+// TryLock takes the lock once and hands it to you to release; nil when busy. Prefer LockGet, which
+// cannot forget to release.
 //
 // raw: l := cache.Lock(name, ttl); ok, _ := l.Acquire(ctx)
-func (c *Cache) TryLock(ctx context.Context, name string, seconds int) (*laneshift.Lock, error) {
-	l := c.raw.Lock(name, secs(seconds))
-	ok, err := l.Acquire(ctx)
+func TryLock(l Locker, name string, seconds int) (*laneshift.Lock, error) {
+	cache, ctx := l.lockEnv()
+	lk := cache.Lock(name, secs(seconds))
+	ok, err := lk.Acquire(ctx)
 	if err != nil || !ok {
 		return nil, err
 	}
-	return l, nil
+	return lk, nil
 }

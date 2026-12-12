@@ -89,7 +89,7 @@ func boot(t testing.TB, db *sql.DB, opts ...helpers.Option) *helpers.App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { app.Close(context.Background()); app.Redis.Close() })
+	t.Cleanup(func() { app.Close(context.Background()); app.Raw().Redis.Close() })
 	return app
 }
 
