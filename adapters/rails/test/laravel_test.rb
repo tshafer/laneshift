@@ -16,7 +16,7 @@ class LaravelTest < Minitest::Test
 
   def lane(c, age: 0, **config)
     base = { "app_key" => V["key"], "previous_keys" => [ V["previous_key"] ], "cipher" => c["cipher"],
-             "session" => { "driver" => c["driver"], "cookie" => NAME }, "cache" => { "prefix" => c["cache_prefix"] } }
+             "session" => { "driver" => c["driver"], "cookie" => NAME }, "redis" => { "prefix" => "" }, "cache" => { "prefix" => c["cache_prefix"] } }
     db = ->(id) { c.dig("db", id)&.then { |payload| [ payload, Time.now.to_i - age ] } }
     Laneshift::Laravel.new(base.merge(config.stringify_keys), env: {}, redis: Store.new(c["redis"] || {}), db: db)
   end
@@ -88,6 +88,7 @@ class LaravelTest < Minitest::Test
   def test_refuses_what_it_cannot_read
     assert_raises(Laneshift::Error) { lane(CASES["redis php"].merge("driver" => "file")) }
     assert_raises(Laneshift::Error) { lane(CASES["redis php"], app_key: "short") }
+    assert_raises(Laneshift::Error) { lane(CASES["redis php"], redis: {}) } # no REDIS_PREFIX: do not guess
   end
 
   def test_php_unserialize_rejects_junk

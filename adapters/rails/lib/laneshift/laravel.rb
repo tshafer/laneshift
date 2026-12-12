@@ -34,7 +34,13 @@ module Laneshift
       previous = env["APP_PREVIOUS_KEYS"].to_s.split(",") if previous.empty?
       @keys = [ key, *previous ].map { |k| parse_key(k) }
 
-      @prefix = "#{pick.(config.dig('redis', 'prefix'), 'REDIS_PREFIX')}#{pick.(config.dig('cache', 'prefix'), 'CACHE_PREFIX')}"
+      # A stock app derives both prefixes from APP_NAME. A wrong one would sign everybody out without a
+      # word, so they must be given (an empty string is fine).
+      @prefix = [ [ "redis", "REDIS_PREFIX" ], [ "cache", "CACHE_PREFIX" ] ].map do |section, name|
+        prefix = config.dig(section, "prefix") || env[name]
+        raise Error, "set #{name} to Laravel's effective value (it may be empty)" if prefix.nil? && @driver == "redis"
+        prefix
+      end.join
       @redis_url = pick.(config.dig("redis", "url"), "REDIS_URL", "redis://127.0.0.1:6379/0")
       @redis = redis
       @db = db

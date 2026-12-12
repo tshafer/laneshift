@@ -38,7 +38,7 @@ class ConfigTest < Minitest::Test
     Laneshift.config.name = "billing"
     out = Laneshift.config.proxy_config
     assert_equal "billing", out["origin"]
-    assert_includes out.dig("lanes", "billing", "capabilities"), "session-read"
+    assert_equal [ "*" ], out.dig("lanes", "billing", "capabilities")
     seen = nil
     app = Laneshift::Health.new(->(env) { seen = env["HTTP_X_REQUEST_ID"]; [ 200, {}, [] ] })
     assert_equal "billing", JSON.parse(app.call("PATH_INFO" => "/__laneshift/health")[2].join)["lane"]

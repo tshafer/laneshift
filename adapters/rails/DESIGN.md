@@ -21,7 +21,7 @@ unmatched requests go to Rails and its responses carry `X-Laneshift-Lane: rails`
 `/rails/active_storage/*` are pinned to it.
 
 Claimed capabilities (docs/ANY-TO-ANY.md section 3): `health`, `request`, `session-read`, `csrf-verify`,
-`cache`, exported on this app's lane entry. Not claimed: session writes, CSRF minting, locks, queues, API
+`cache`. The export gives the origin's lane entry `"capabilities": ["*"]`. Not claimed: session writes, CSRF minting, locks, queues, API
 tokens. Database queries are the lane's own.
 
 The app's lane name is `rails` unless `LANESHIFT_LANE` or `config.name` says otherwise; `origin`, the health
@@ -181,8 +181,14 @@ end
 
 Settings come from `laneshift:export-config`'s JSON when it has them, else from Laravel's own variables:
 `APP_KEY`, `APP_PREVIOUS_KEYS`, `APP_CIPHER`, `SESSION_DRIVER`, `SESSION_COOKIE`, `SESSION_TABLE`,
-`SESSION_LIFETIME`, `REDIS_URL`, `REDIS_PREFIX`, `CACHE_PREFIX`. Set `SESSION_COOKIE` explicitly. For the
-database driver the lane reads Laravel's `sessions` table through ActiveRecord's connection.
+`SESSION_LIFETIME`, `REDIS_URL`, `REDIS_PREFIX`, `CACHE_PREFIX`. For the database driver the lane reads
+Laravel's `sessions` table through ActiveRecord's connection.
+
+Give the lane Laravel's **effective** values. A stock app derives `SESSION_COOKIE` (`<app>_session`),
+`REDIS_PREFIX` (`<app>_database_`) and `CACHE_PREFIX` (`<app>_cache_`) from `APP_NAME`; the lane does not
+guess them and refuses to start without the cookie name and, for Redis, both prefixes (empty is allowed).
+Redis sessions live on `SESSION_CONNECTION`, by default the `default` connection (`REDIS_DB`, 0), not the
+cache database, so point `REDIS_URL` there.
 
 - Cookie: base64 JSON `{iv, value, mac, tag}`; AES-256-CBC with HMAC-SHA256 over the base64 `iv + value`, or
   AES-256-GCM (16-byte tag required). Plaintext is `HMAC-SHA1(key, "<cookie name>v2")|<session id>`.
@@ -194,6 +200,5 @@ database driver the lane reads Laravel's `sessions` table through ActiveRecord's
   unknown PHP type, corrupt bytes) raises.
 
 Not supported as a lane: `Rails.cache`/Laravel cache sharing, locks, queues, session writes, CSRF minting,
-Sanctum tokens, the `file`/`cookie` session drivers, `SESSION_ENCRYPT`, guards other than `web`, and Laravel's
-token-less same-origin acceptance (newer releases): a lane always wants the token. An AdonisJS origin is not
-supported.
+Sanctum tokens, the `file`/`cookie` session drivers, `SESSION_ENCRYPT`, and guards other than `web`.
+Neither is an AdonisJS origin.

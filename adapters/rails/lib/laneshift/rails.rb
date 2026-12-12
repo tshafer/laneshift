@@ -11,9 +11,6 @@ module Laneshift
     # Only Rails can serve these, whatever a wider rule says.
     PINS = %w[/cable /rails/active_storage/*].freeze
 
-    # What this app may claim in docs/ANY-TO-ANY.md section 3; each has vectors.
-    CAPABILITIES = %w[health request session-read csrf-verify cache].freeze
-
     attr_accessor :rails_url, :shadow, :rate_limit, :allow_force_lane
     attr_reader :name, :lanes, :routes
 
@@ -50,7 +47,7 @@ module Laneshift
       end
       lanes = @lanes.transform_values { |url| { "url" => url } }
       { "origin" => name,
-        "lanes" => lanes.merge(name => { "url" => @rails_url, "capabilities" => CAPABILITIES }),
+        "lanes" => lanes.merge(name => { "url" => @rails_url, "capabilities" => [ "*" ] }), # the origin can do everything
         "routes" => routes,
         "pins" => PINS.map { |path| { "path" => path, "reason" => name } },
         "allow_force_lane" => allow_force_lane || nil, # conformance runs only; the proxy honours it from loopback
