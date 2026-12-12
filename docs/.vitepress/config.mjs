@@ -42,6 +42,7 @@ export default defineConfig({
         { text: '9. Shadow requests', link: '/features/shadow' },
         { text: '10. Doctor', link: '/features/doctor' },
         { text: '11. Sanctum token auth', link: '/features/sanctum' },
+        { text: '29. Inertia', link: '/features/inertia' },
         { text: '12. Shared rate limiting', link: '/features/rate-limit' },
         { text: '13. Tracing and JSON logs', link: '/features/tracing' },
         { text: '14. Benchmarks', link: '/features/bench' },
@@ -59,6 +60,7 @@ export default defineConfig({
         { text: '28. Storage and broadcasting', link: '/features/storage' },
         { text: '29. Fallback lane', link: '/features/fallback-lane' },
         { text: '31. Contracts and lane attributes', link: '/features/contracts' },
+        { text: '30. Livewire stays on PHP', link: '/features/livewire' },
       ]},
       { text: 'Guides', items: [
         { text: 'Migration guide', link: '/migration' },

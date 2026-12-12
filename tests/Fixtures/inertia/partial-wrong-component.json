@@ -1,0 +1,36 @@
+{
+    "name": "partial-wrong-component",
+    "component": "Users/Index",
+    "version": "v1",
+    "props": {
+        "users": [
+            1
+        ],
+        "title": "Users",
+        "stats": {
+            "$": "optional",
+            "value": {
+                "n": 9
+            }
+        }
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/users",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1",
+            "X-Inertia-Partial-Component": "Other",
+            "X-Inertia-Partial-Data": "users"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Index\",\"props\":{\"errors\":{},\"users\":[1],\"title\":\"Users\"},\"url\":\"\\/users\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}"
+    }
+}

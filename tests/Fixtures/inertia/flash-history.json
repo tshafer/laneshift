@@ -1,0 +1,37 @@
+{
+    "name": "flash-history",
+    "component": "Users/Index",
+    "version": "v1",
+    "props": {
+        "users": [
+            1
+        ]
+    },
+    "encrypt_history": true,
+    "request": {
+        "method": "GET",
+        "uri": "/users",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        },
+        "session": {
+            "flash": {
+                "toast": {
+                    "type": "ok",
+                    "text": "Saved"
+                }
+            },
+            "clear_history": true
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Index\",\"props\":{\"errors\":{},\"users\":[1]},\"url\":\"\\/users\",\"version\":\"v1\",\"sharedProps\":[\"errors\"],\"clearHistory\":true,\"encryptHistory\":true,\"flash\":{\"toast\":{\"type\":\"ok\",\"text\":\"Saved\"}}}"
+    }
+}

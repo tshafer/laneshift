@@ -80,6 +80,11 @@ class MakeLaneCommand extends Command
         $this->line('Models: '.($classes ? count($classes).' model(s) written' : 'none found; run `php artisan laneshift:models` later (it writes config laneshift.models.'.$kind.')'));
         $this->line("Next: `php artisan laneshift:export-config && php artisan laneshift:dev`, then GET ".rtrim($route, '*').'x and /__laneshift/health');
 
+        if ($pins = \Laneshift\Livewire::pins()) {
+            $clash = \Laneshift\Livewire::conflicts(new RouteMap(['routes' => [['path' => $route, 'lane' => $kind]]]), $pins);
+            $this->line($clash ? '<comment>Livewire: '.$clash[0].'</comment>' : 'Livewire: this lane serves JSON/fragments for Livewire pages; Livewire routes stay on php (docs/features/livewire.md)');
+        }
+
         return self::SUCCESS;
     }
 

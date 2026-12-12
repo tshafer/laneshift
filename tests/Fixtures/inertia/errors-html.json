@@ -1,0 +1,27 @@
+{
+    "name": "errors-html",
+    "component": "Users/Create",
+    "version": "v1",
+    "props": [],
+    "request": {
+        "method": "GET",
+        "uri": "/users/create",
+        "session": {
+            "errors": {
+                "default": {
+                    "name": [
+                        "The name field is required."
+                    ]
+                }
+            }
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "vary": "X-Inertia"
+        },
+        "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Inertia</title></head>\n<body>\n<script data-page=\"app\" type=\"application/json\">{\"component\":\"Users\\/Create\",\"props\":{\"errors\":{\"name\":\"The name field is required.\"}},\"url\":\"\\/users\\/create\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}</script><div id=\"app\"></div></body>\n</html>\n"
+    }
+}
