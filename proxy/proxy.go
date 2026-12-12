@@ -25,9 +25,13 @@ type Proxy struct {
 	Rand func() float64
 
 	// Optional pieces, set before serving.
-	AccessLog   *AccessLog
-	RedisURL    string  // overrides rate_limit.redis in the config
-	CachePrefix *string // overrides rate_limit.prefix in the config
+	AccessLog    *AccessLog
+	RedisURL     string  // overrides rate_limit.redis in the config
+	CachePrefix  *string // overrides rate_limit.prefix in the config
+	ConsoleToken string  // overrides console.token in the config
+
+	metrics  *Metrics
+	canaries sync.Map // route key -> *canaryTracker
 
 	timeouts  Timeouts
 	transport *http.Transport
@@ -40,7 +44,7 @@ type Proxy struct {
 }
 
 func NewProxy(cfg *Config) *Proxy {
-	p := &Proxy{reporter: &Reporter{}, logf: log.Printf, Rand: mrand.Float64, ctx: context.Background()}
+	p := &Proxy{metrics: NewMetrics(), reporter: &Reporter{}, logf: log.Printf, Rand: mrand.Float64, ctx: context.Background()}
 	p.cfg.Store(cfg)
 	p.SetTimeouts(DefaultTimeouts())
 	return p
@@ -99,10 +103,19 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.health(cfg, w, r)
 		return
 	}
+	if isConsolePath(r.URL.Path) && r.Header.Get("X-Laneshift-Lane") == "" {
+		p.serveConsole(cfg, w, r)
+		return
+	}
 	start := time.Now()
 	laneName, route, matched := "php", Route{}, false
 	if rt, ok := cfg.Match(r.Method, r.URL.Path); ok {
 		laneName, route, matched = rt.Lane, rt, true
+	}
+	var canary bool
+	var ct *canaryTracker
+	if matched && route.Canary != nil {
+		laneName, canary, ct = p.pickCanary(cfg, route, r)
 	}
 	reqID := r.Header.Get("X-Laneshift-Request-Id")
 	if !validRequestID(reqID) {
@@ -115,10 +128,20 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ent := AccessEntry{RequestID: reqID, TraceID: tc.TraceID, SpanID: tc.SpanID, ParentSpan: tc.Parent,
 		Method: r.Method, Path: r.URL.Path, Query: redactQuery(r.URL.RawQuery), Lane: laneName, Route: route.Pattern,
 		Remote: clientIP(r), UserAgent: r.UserAgent(), Kind: "http"}
+	done, proxied := func(int, time.Duration, bool) {}, false
 	defer func() { // deferred so aborted streams (ErrAbortHandler panics) are logged too
 		ent.TS = nowStamp(start)
 		if ent.Status == 0 {
 			ent.Status = rec.status
+		}
+		if matched {
+			p.metrics.hit(route.Key, canary, route.Canary != nil)
+		}
+		done(ent.Status, time.Since(start), ent.Kind == "http")
+		if ct != nil && proxied {
+			if why := ct.record(canary, ent.Status, route.Canary.Rollback); why != "" {
+				p.rolledBack(cfg, route, why)
+			}
 		}
 		ent.Bytes += rec.bytes
 		ent.DurationMS = float64(time.Since(start).Microseconds()) / 1000
@@ -128,6 +151,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Laneshift-Request-Id", reqID)
 	w.Header().Set("X-Laneshift-Trace-Id", tc.TraceID)
 	w.Header().Set("X-Laneshift-Lane", laneName)
+	if ct != nil {
+		if canary {
+			w.Header().Set("X-Laneshift-Canary", "canary")
+		} else {
+			w.Header().Set("X-Laneshift-Canary", "stable")
+		}
+	}
 
 	if lim := route.Limit; lim != nil || (matched && cfg.RateLimitDefault != nil) {
 		if lim == nil {
@@ -155,9 +185,24 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var cc *cacheCall
+	if matched && route.Cache != nil {
+		var hit *cacheEntry
+		cc, hit = p.cacheLookup(cfg, route, r, laneName)
+		if hit != nil {
+			p.metrics.cache(route.Key, "HIT")
+			hit.serve(w, r, "HIT")
+			return
+		}
+	}
+	done, proxied = p.metrics.begin(laneName), true
+
 	target := cfg.Lanes[laneName]
 	rewrite := func(pr *httputil.ProxyRequest) {
 		pr.SetURL(target)
+		if cc != nil && cc.eligible {
+			pr.Out.Header.Del("Accept-Encoding") // entries are stored identity-encoded
+		}
 		pr.Out.Host = pr.In.Host // original request unchanged
 		setForwarded(pr)
 		pr.Out.Header.Set("X-Laneshift-Lane", laneName)
@@ -188,6 +233,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Rewrite:   rewrite,
 		Transport: p.transport,
 		ModifyResponse: func(resp *http.Response) error {
+			tags := parseTags(resp.Header) // never reaches the client
+			if cc != nil {
+				p.cacheOnResponse(cc, route.Key, resp, tags)
+			}
 			if isEventStream(resp.Header) {
 				sse, ent.Kind = true, "sse"
 				resp.Header.Set("X-Accel-Buffering", "no") // nginx/Caddy in front must not buffer the stream
@@ -200,6 +249,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 			p.logf("lane %s: %v", laneName, err)
 			ent.Error = err.Error()
+			if cc != nil && cc.stale != nil {
+				p.metrics.cache(route.Key, "STALE")
+				cc.stale.serve(w, r, "STALE")
+				return
+			}
 			code := http.StatusBadGateway
 			if ne, ok := err.(net.Error); ok && ne.Timeout() {
 				code = http.StatusGatewayTimeout
@@ -232,7 +286,14 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
-		p.runShadow(cfg, route, rc, reqID, hdr, cw, dur)
+		p.runShadow(cfg, route, laneName, rc, reqID, hdr, cw, dur, func(diff bool) {
+			p.metrics.shadow(route.Key, diff)
+			if ct != nil {
+				if why := ct.recordShadow(canary, diff, route.Canary.Rollback); why != "" {
+					p.rolledBack(cfg, route, why)
+				}
+			}
+		})
 	}()
 }
 

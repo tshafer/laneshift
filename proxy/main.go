@@ -55,6 +55,7 @@ func main() {
 	every := flag.Duration("reload-interval", time.Second, "config change poll interval")
 	redisURL := flag.String("redis", os.Getenv("REDIS_URL"), "Redis URL for the edge rate limit (default $REDIS_URL, else rate_limit.redis in the config)")
 	prefix := flag.String("cache-prefix", "", "Laravel CACHE_PREFIX used for rate limit keys (default $CACHE_PREFIX, else rate_limit.prefix)")
+	consoleToken := flag.String("console-token", os.Getenv("LANESHIFT_CONSOLE_TOKEN"), "bearer token for /__laneshift/console (default $LANESHIFT_CONSOLE_TOKEN, else console.token in the config; empty = loopback only)")
 	accessLog := flag.String("access-log", "-", `JSON access log: "-" stdout, "off", or a file path`)
 	to := DefaultTimeouts()
 	flag.DurationVar(&to.Dial, "dial-timeout", to.Dial, "connect timeout to a lane")
@@ -70,6 +71,7 @@ func main() {
 	p := NewProxy(cfg)
 	p.SetTimeouts(to)
 	p.RedisURL = *redisURL
+	p.ConsoleToken = *consoleToken
 	if *prefix != "" {
 		p.CachePrefix = prefix
 	} else if v, ok := os.LookupEnv("CACHE_PREFIX"); ok {
