@@ -24,6 +24,9 @@ function publishMarkdown({ srcDir, outDir }) {
   fs.writeFileSync(path.join(outDir, 'llms-full.txt'), pages.map((p) => `<!-- ${url(p.rel)} -->\n${p.text.trim()}\n`).join('\n---\n\n'))
 }
 
+// sidebar group headers have no link to hang an icon on, so their (v-html) text carries the marker
+const group = (icon, label) => `<span class="ls-g" data-i="${icon}"></span>${label}`
+
 export default defineConfig({
   buildEnd: publishMarkdown,
   title: 'laneshift',
@@ -57,7 +60,7 @@ export default defineConfig({
         { text: 'Playground', link: '/playground' },
       ]},
       { text: 'Features', collapsed: false, items: [
-        { text: 'Routing and lanes', collapsed: true, items: [
+        { text: group('route-map', 'Routing and lanes'), collapsed: true, items: [
           { text: 'Route map', link: '/features/route-map' },
           { text: 'Lane scaffolding', link: '/features/scaffolding' },
           { text: 'Proxy rules', link: '/features/proxy' },
@@ -66,7 +69,7 @@ export default defineConfig({
           { text: 'make:lane and suggest', link: '/features/make-lane' },
           { text: 'Fallback lane', link: '/features/fallback-lane' },
         ]},
-        { text: 'Auth and state', collapsed: true, items: [
+        { text: group('sessions', 'Auth and state'), collapsed: true, items: [
           { text: 'Sessions, auth, CSRF', link: '/features/sessions' },
           { text: 'Sanctum token auth', link: '/features/sanctum' },
           { text: 'Cache and locks', link: '/features/cache' },
@@ -74,27 +77,27 @@ export default defineConfig({
           { text: 'Model import', link: '/features/models' },
           { text: 'Shared rate limiting', link: '/features/rate-limit' },
         ]},
-        { text: 'Safety and migration', collapsed: true, items: [
+        { text: group('shadow', 'Safety and migration'), collapsed: true, items: [
           { text: 'Shadow requests', link: '/features/shadow' },
           { text: 'Canary rollout', link: '/features/canary' },
           { text: 'Flags and maintenance', link: '/features/flags-maintenance' },
           { text: 'Docker compose', link: '/features/compose' },
         ]},
-        { text: 'Performance and observability', collapsed: true, items: [
+        { text: group('bench', 'Performance and observability'), collapsed: true, items: [
           { text: 'Benchmarks', link: '/features/bench' },
           { text: 'Tracing and JSON logs', link: '/features/tracing' },
           { text: 'Response cache', link: '/features/response-cache' },
           { text: 'Live console', link: '/features/console' },
           { text: 'SSE and WebSocket', link: '/features/streaming' },
         ]},
-        { text: 'Security and data', collapsed: true, items: [
+        { text: group('signed-urls', 'Security and data'), collapsed: true, items: [
           { text: 'Signed URLs', link: '/features/signed-urls' },
           { text: 'Crypt and Hash', link: '/features/crypt-hash' },
           { text: 'Validation', link: '/features/validation' },
           { text: 'Resources and pagination', link: '/features/resources' },
           { text: 'Storage and broadcasting', link: '/features/storage' },
         ]},
-        { text: 'Frameworks', collapsed: true, items: [
+        { text: group('compose', 'Frameworks'), collapsed: true, items: [
           { text: 'Inertia', link: '/features/inertia' },
           { text: 'Livewire stays on PHP', link: '/features/livewire' },
           { text: 'Contracts and lane attributes', link: '/features/contracts' },
