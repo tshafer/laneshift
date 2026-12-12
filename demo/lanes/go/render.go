@@ -11,6 +11,9 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -89,14 +92,39 @@ func canon(tag, q string, page int) string {
 
 func newRenderer(a *app) (*renderer, error) {
 	r := &renderer{app: a, pages: map[string]*template.Template{}}
+	layout, err := sharedLayout()
+	if err != nil {
+		return nil, err
+	}
 	for _, name := range []string{"shop_index", "shop_show", "cart", "checkout", "order"} {
-		t, err := template.New("layout").Funcs(template.FuncMap{"canon": canon}).ParseFS(tplFS, "templates/layout.html", "templates/"+name+".html")
+		t, err := template.New("layout").Funcs(template.FuncMap{"canon": canon}).Parse(layout)
+		if err != nil {
+			return nil, err
+		}
+		t, err = t.ParseFS(tplFS, "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
 		r.pages[name] = t
 	}
 	return r, nil
+}
+
+// sharedLayout is layout.html with the one shared header (site/public/shared/header.html) put where <!--lsh--> is.
+// ponytail: read from the source tree at startup; embed a copy if this lane is ever shipped without the repo.
+func sharedLayout() (string, error) {
+	_, here, _, _ := runtime.Caller(0)
+	header, err := os.ReadFile(filepath.Join(filepath.Dir(here), "../../../site/public/shared/header.html"))
+	if err != nil {
+		return "", err
+	}
+	layout, err := tplFS.ReadFile("templates/layout.html")
+	if err != nil {
+		return "", err
+	}
+	head, rest, _ := strings.Cut(string(header), "<!--acct-->")
+	_, tail, _ := strings.Cut(rest, "<!--/acct-->")
+	return strings.Replace(string(layout), "<!--lsh-->", head+`{{template "account" .}}`+tail, 1), nil
 }
 
 func (r *renderer) routes(mux *http.ServeMux) {

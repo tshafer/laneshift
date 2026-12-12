@@ -227,6 +227,7 @@ function drawPal() {
 }
 function go(c) { dlg.close(); if (!c) return toggleTheme(); if (c[1][0] === '#') location.hash = c[1]; else location.href = c[1] }
 function openPal() { pq.value = ''; sel = 0; drawPal(); dlg.showModal(); pq.focus() }
+document.documentElement.dataset.lshSearch = '' // the header's search opens this palette
 $('#cmd').addEventListener('click', openPal)
 addEventListener('keydown', e => {
   if (((e.metaKey || e.ctrlKey) && e.key === 'k') || (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName) && !dlg.open)) { e.preventDefault(); dlg.open ? dlg.close() : openPal() }

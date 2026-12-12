@@ -102,7 +102,7 @@ func users(req *laneshift.InertiaRequest) *laneshift.InertiaResponse {
 ```
 :::
 
-These are the names from ARCHITECTURE.md section 29 and may differ in small signature details until the lanes land; the behaviour does not.
+These are the names from ARCHITECTURE.md section 32 and may differ in small signature details until the lanes land; the behaviour does not.
 
 ## Not implemented
 

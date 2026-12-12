@@ -2,6 +2,6 @@
 .VPNav{display:none}
 /* the server HTML has the current page's sidebar group closed and Vue opens it on mount: show it open until then (Layout.vue sets ls-ready) */
 html:not(.ls-ready) .VPSidebarItem.collapsed.has-active>.items{display:block}
-:root{--vp-nav-height:52px}
+:root{--vp-nav-height:var(--lsh-h,52px)}
 .Layout .lsh{position:fixed;inset:0 0 auto 0}
-@media(max-width:959px){.Layout{padding-top:52px}.VPLocalNav{top:52px}}
+@media(max-width:959px){.Layout{padding-top:var(--lsh-h,52px)}.VPLocalNav{top:var(--lsh-h,52px)}}

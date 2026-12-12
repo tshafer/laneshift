@@ -38,7 +38,7 @@
   --vp-custom-block-tip-border: color-mix(in srgb, var(--signal) 30%, transparent);
   --vp-custom-block-tip-text: var(--foreground);
   --vp-custom-block-tip-code-bg: var(--vp-code-bg);
-  --vp-nav-height: 52px;
+  --vp-nav-height: var(--lsh-h, 52px);
   --vp-layout-top-height: 0px;
 }
 :root.dark { --shiki-dark-bg: var(--card); }
