@@ -1,10 +1,8 @@
 package main
 
 import (
-	"context"
 	_ "embed"
 	"encoding/json"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -58,11 +56,6 @@ func (l *logRing) last() []json.RawMessage {
 
 type round2 struct {
 	*app
-	sanctum  *laneshift.Sanctum
-	limiter  *laneshift.RateLimiter
-	features *laneshift.Features
-	maint    *laneshift.Maintenance
-	tracing  *laneshift.Tracing
 	logs     *logRing
 	downFile string
 	otlp     bool
@@ -74,26 +67,18 @@ const sanctumSchema = `CREATE TABLE IF NOT EXISTS personal_access_tokens (
   created_at datetime, updated_at datetime);
 CREATE UNIQUE INDEX IF NOT EXISTS personal_access_tokens_token_unique ON personal_access_tokens (token);`
 
-func newRound2(a *app, cfg *laneshift.Config) (*round2, func(context.Context) error, error) {
+func newRound2(a *app, logs *logRing) (*round2, error) {
 	if _, err := a.db.Exec(sanctumSchema); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	r := &round2{app: a, logs: &logRing{}, otlp: cfg.Tracing.OTLPEndpoint != ""}
-	r.sanctum = laneshift.NewSanctum(a.db)
-	r.sanctum.TokenableType = `App\Models\User`
-	r.limiter = laneshift.NewRateLimiter(a.cache)
-	r.features = laneshift.NewFeatures(a.cache, "go")
-	// storage/framework/down sits next to storage/laneshift/config.json in the Laravel app.
-	r.downFile = filepath.Join(filepath.Dir(filepath.Dir(configPath())), "framework", "down")
-	r.maint = &laneshift.Maintenance{File: r.downFile, Cache: a.cache,
-		Except: []string{"/lane/go/round2", "/lane/go/maintenance*", "/lane/go/logs", "/__laneshift/*"}}
-	logs := io.MultiWriter(os.Stdout, r.logs)
-	tr, shutdown, err := laneshift.NewTracingFromConfig(cfg, "go", logs)
-	if err != nil {
-		return nil, nil, err
-	}
-	r.tracing = tr
-	return r, shutdown, nil
+	raw := a.h.Raw()
+	raw.Sanctum.TokenableType = `App\Models\User`
+	return &round2{app: a, logs: logs, downFile: downFile(), otlp: raw.Config.Tracing.OTLPEndpoint != ""}, nil
+}
+
+// downFile is storage/framework/down, next to storage/laneshift/config.json in the Laravel app.
+func downFile() string {
+	return filepath.Join(filepath.Dir(filepath.Dir(configPath())), "framework", "down")
 }
 
 func (r *round2) routes(mux *http.ServeMux) {
@@ -103,24 +88,22 @@ func (r *round2) routes(mux *http.ServeMux) {
 	})
 
 	// (12) shared rate limit: 5 per minute per client, same counter key as Laravel's `throttle:demo`.
-	limited := r.limiter.Throttle("demo", func(req *http.Request) []laneshift.Limit {
-		return []laneshift.Limit{laneshift.PerMinute(5).By(laneshift.ClientIP(req))}
-	})
+	limited := r.h.ThrottleBy("demo", 5, nil, laneshift.ClientIP) // keyed by IP so the reset button below finds it
 	mux.Handle("GET /lane/go/rate-limit", limited(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		key := laneshift.NamedKey("demo", laneshift.ClientIP(req))
-		n, _ := r.limiter.Attempts(req.Context(), key)
-		writeJSON(w, 200, map[string]any{"lane": "go", "ok": true, "attempts": n, "redis_key": r.cache.Prefix + key,
+		n, _ := r.h.Raw().Limiter.Attempts(req.Context(), key) // no helper for reading the counter: raw
+		writeJSON(w, 200, map[string]any{"lane": "go", "ok": true, "attempts": n, "redis_key": r.h.Cache().Prefix() + key,
 			"client_ip": laneshift.ClientIP(req)})
 	})))
 	mux.HandleFunc("POST /lane/go/rate-limit/reset", r.demoPost(func(w http.ResponseWriter, req *http.Request) {
-		r.limiter.Clear(req.Context(), laneshift.NamedKey("demo", laneshift.ClientIP(req)))
+		r.h.Raw().Limiter.Clear(req.Context(), laneshift.NamedKey("demo", laneshift.ClientIP(req)))
 		writeJSON(w, 200, map[string]any{"lane": "go", "cleared": true})
 	}))
 
 	// (11) Sanctum
 	mux.HandleFunc("POST /lane/go/tokens", r.demoPost(r.createToken))
-	mux.Handle("GET /lane/go/me", r.sanctum.Middleware()(http.HandlerFunc(r.me)))
-	mux.Handle("GET /lane/go/me/export", r.sanctum.Middleware("export")(http.HandlerFunc(r.me)))
+	mux.Handle("GET /lane/go/me", r.h.Sanctum()(http.HandlerFunc(r.me)))
+	mux.Handle("GET /lane/go/me/export", r.h.Sanctum("export")(http.HandlerFunc(r.me)))
 
 	// (13) tracing
 	mux.HandleFunc("GET /lane/go/trace", r.trace)
@@ -146,11 +129,7 @@ func (r *round2) demoPost(h http.HandlerFunc) http.HandlerFunc {
 }
 
 func (r *round2) createToken(w http.ResponseWriter, req *http.Request) {
-	s := laneshift.FromContext(req.Context())
-	id, ok := int64(0), false
-	if s != nil {
-		id, ok = s.UserIDInt()
-	}
+	id, ok := r.h.Ctx(req).UserID()
 	if !ok {
 		writeJSON(w, 401, map[string]any{"lane": "go", "error": "log in to the shop first (demo@example.com / password): tokens belong to the logged-in user"})
 		return
@@ -168,7 +147,7 @@ func (r *round2) createToken(w http.ResponseWriter, req *http.Request) {
 		t := time.Now().Add(time.Duration(in.Minutes) * time.Minute)
 		exp = &t
 	}
-	plain, tok, err := r.sanctum.CreateToken(req.Context(), `App\Models\User`, strconv.FormatInt(id, 10), "go-lane-demo", in.Abilities, exp)
+	plain, tok, err := r.h.Raw().Sanctum.CreateToken(req.Context(), `App\Models\User`, strconv.FormatInt(id, 10), "go-lane-demo", in.Abilities, exp)
 	if err != nil {
 		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
 		return
@@ -178,37 +157,31 @@ func (r *round2) createToken(w http.ResponseWriter, req *http.Request) {
 }
 
 func (r *round2) me(w http.ResponseWriter, req *http.Request) {
-	t := laneshift.TokenFromContext(req.Context())
+	t := r.h.Ctx(req).Token()
 	writeJSON(w, 200, map[string]any{"lane": "go", "user_id": t.TokenableID, "token_id": t.ID, "name": t.Name, "abilities": t.Abilities,
 		"last_used_at": t.LastUsedAt, "via_session": t.Transient})
 }
 
 func (r *round2) trace(w http.ResponseWriter, req *http.Request) {
-	tc := laneshift.TraceFromContext(req.Context())
-	laneshift.LoggerFromContext(req.Context()).InfoContext(req.Context(), "trace endpoint hit", "note", "this line carries the same trace_id")
+	c := r.h.Ctx(req)
+	tc := laneshift.TraceFromContext(c)
+	c.Log().Info("trace endpoint hit", "note", "this line carries the same trace_id")
 	writeJSON(w, 200, map[string]any{"lane": "go", "request_id": tc.RequestID, "trace_id": tc.TraceID, "span_id": tc.SpanID,
 		"parent_span_id": tc.ParentSpanID, "traceparent": tc.Traceparent(), "sampled": tc.Sampled,
 		"incoming_traceparent": req.Header.Get("traceparent"), "otlp_export": r.otlp})
 }
 
-func (r *round2) who(req *http.Request) laneshift.Who {
-	w := laneshift.Who{Lane: "go"}
-	if s := laneshift.FromContext(req.Context()); s != nil && s.Authenticated() {
-		w.UserID = s.UserID
-	}
-	return w
-}
-
 func (r *round2) listFeatures(w http.ResponseWriter, req *http.Request) {
-	who := r.who(req)
+	c := r.h.Ctx(req)
+	user := c.UserIDStr()
 	out := []map[string]any{}
 	for _, name := range demoFlags {
-		fl, ok, _ := r.features.Get(req.Context(), name)
+		fl, ok, _ := r.h.Raw().Features.Get(req.Context(), name) // full flag record: raw
 		out = append(out, map[string]any{"name": name, "exists": ok, "enabled": fl.Enabled, "percentage": fl.Percentage, "users": fl.Users, "lanes": fl.Lanes,
-			"on_for_you": r.features.Enabled(req.Context(), name, who), "your_bucket": bucketOrNil(name, who.UserID),
-			"cache_key": r.cache.Prefix + laneshift.FeaturePrefix + name})
+			"on_for_you": c.Flag(name).On(), "your_bucket": bucketOrNil(name, user),
+			"cache_key": r.h.Cache().Prefix() + laneshift.FeaturePrefix + name})
 	}
-	writeJSON(w, 200, map[string]any{"lane": "go", "user_id": who.UserID, "flags": out})
+	writeJSON(w, 200, map[string]any{"lane": "go", "user_id": user, "flags": out})
 }
 
 func bucketOrNil(name, user string) any {
@@ -234,7 +207,7 @@ func (r *round2) setFeature(w http.ResponseWriter, req *http.Request) {
 		writeJSON(w, 422, map[string]any{"lane": "go", "error": "unknown flag or percentage outside 0..100", "flags": demoFlags})
 		return
 	}
-	if err := r.features.Set(req.Context(), in.Name, laneshift.Flag{Enabled: in.Enabled, Percentage: in.Percentage, Users: in.Users}); err != nil {
+	if err := r.h.Flag(in.Name).Set(laneshift.Flag{Enabled: in.Enabled, Percentage: in.Percentage, Users: in.Users}); err != nil {
 		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
 		return
 	}
@@ -242,7 +215,7 @@ func (r *round2) setFeature(w http.ResponseWriter, req *http.Request) {
 }
 
 func (r *round2) maintState(w http.ResponseWriter, req *http.Request) {
-	d, down, err := r.maint.Data(req.Context())
+	d, down, err := r.h.Raw().Maint.Data(req.Context())
 	out := map[string]any{"lane": "go", "down": down, "file": r.downFile}
 	if err != nil {
 		out["error"] = err.Error()
