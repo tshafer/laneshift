@@ -3,13 +3,14 @@
 namespace Tests\Feature;
 
 use GuzzleHttp\Cookie\CookieJar;
+use GuzzleHttp\Cookie\SetCookie;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
  * /demo/contracts, /demo/inertia and /demo/livewire under each fallback lane, against a running stack (demo/run.sh).
- * Switches the stack's fallback lane, so it needs the same opt-in as ServeAllParityTest:
- *   LANESHIFT_TEST_SERVEALL=1 LANESHIFT_TEST_BASE=http://127.0.0.1:8080 php artisan test --filter=FrameworkPages
+ * The lane is picked per visitor with the laneshift_lane cookie, so it touches nobody else:
+ *   LANESHIFT_TEST_BASE=http://127.0.0.1:8080 vendor/bin/phpunit --filter=FrameworkPages
  */
 class FrameworkPagesParityTest extends TestCase
 {
@@ -20,10 +21,10 @@ class FrameworkPagesParityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (! getenv('LANESHIFT_TEST_SERVEALL')) {
-            $this->markTestSkipped("switches the live stack's fallback lane; run with LANESHIFT_TEST_SERVEALL=1 and a private stack");
+        if (! getenv('LANESHIFT_TEST_BASE')) {
+            $this->markTestSkipped('needs a running stack (demo/run.sh): set LANESHIFT_TEST_BASE');
         }
-        $this->base = rtrim(getenv('LANESHIFT_TEST_BASE') ?: 'http://127.0.0.1:8080', '/');
+        $this->base = rtrim(getenv('LANESHIFT_TEST_BASE'), '/');
         $this->jar = new CookieJar;
     }
 
@@ -39,16 +40,11 @@ class FrameworkPagesParityTest extends TestCase
         return $m[1];
     }
 
+    /** A new visitor whose lane switch (the laneshift_lane cookie) is set to $lane. */
     private function switchTo(string $lane): void
     {
-        $this->http()->withHeaders(['X-CSRF-TOKEN' => $this->csrf(), 'Accept' => 'application/json'])->post($this->base.'/demo/serve-all', ['lane' => $lane])->throw();
-        for ($i = 0; $i < 30; $i++) { // the proxy polls Redis once a second
-            if (Http::get($this->base.'/__laneshift/fallback')->json('lane') === $lane) {
-                return;
-            }
-            usleep(200000);
-        }
-        $this->fail("proxy never switched to $lane");
+        $this->jar = new CookieJar;
+        $this->jar->setCookie(new SetCookie(['Name' => 'laneshift_lane', 'Value' => $lane, 'Domain' => parse_url($this->base, PHP_URL_HOST), 'Path' => '/']));
     }
 
     /** @return array the Inertia page object embedded in the HTML */
@@ -62,8 +58,7 @@ class FrameworkPagesParityTest extends TestCase
     public function test_pages_under_each_fallback_lane(): void
     {
         $data = [];
-        try {
-            foreach (['php', 'rust', 'go'] as $lane) {
+        foreach (['php', 'rust', 'go'] as $lane) {
                 $this->switchTo($lane);
 
                 // contracts: shell and code panels from the lane, matrix and break from PHP
@@ -116,8 +111,5 @@ class FrameworkPagesParityTest extends TestCase
                 $this->assertSame([200, 'php'], [$u->status(), $u->header('X-Laneshift-Lane')], "$lane livewire update");
                 $this->assertSame(1, json_decode($u->json('components.0.snapshot'), true)['data']['count'], "$lane count");
             }
-        } finally {
-            $this->switchTo('php');
-        }
     }
 }

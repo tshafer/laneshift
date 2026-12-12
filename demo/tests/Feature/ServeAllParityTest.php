@@ -39,7 +39,7 @@ class ServeAllParityTest extends TestCase
             ->map(fn ($f) => '/docs/'.preg_replace('#(^|/)index$#', '$1', Str::beforeLast($f->getRelativePathname(), '.html')));
         $this->assertGreaterThan(10, $docs->count(), 'docs are not built');
 
-        return $menu->merge(array_keys(ServeMatrix::PAGES))->merge(['/', '/site/', '/docs', '/login', '/shop', '/shop?q=a&page=2', '/cart', '/demo/livewire'])
+        return $menu->merge(array_keys(ServeMatrix::PAGES))->merge(['/', '/site/', '/docs', '/login', '/shop', '/shop?q=a&page=2', '/cart'])
             ->merge($docs)->merge(['/shared/header.js', '/shared/lane-switch.js', '/shared/select.js', '/checkout', '/order/1'])->unique()->values()->all();
     }
 
@@ -65,7 +65,7 @@ class ServeAllParityTest extends TestCase
         if (preg_match('#^/lane/([a-z0-9_-]+)/#', $path, $m) && in_array($m[1], $this->lanes(), true) && $m[1] !== $this->origin()) {
             return [$m[1], false];
         }
-        foreach ([...ServeMatrix::PINNED, ['/demo/livewire', 'GET', ''], ['/livewire*', 'any', '']] as [$glob, $methods]) {
+        foreach ([...ServeMatrix::PINNED, ['/livewire*', 'any', '']] as [$glob, $methods]) {
             if (in_array($methods, ['any', 'GET'], true) && Str::is($glob, $path)) {
                 return [$this->origin(), true];
             }
@@ -108,7 +108,7 @@ class ServeAllParityTest extends TestCase
         preg_match_all($re, $body, $m);
         $out = [];
         foreach ($m[1] as $u) {
-            $u = preg_replace('/[#?].*$/', '', html_entity_decode($u));
+            $u = str_replace($this->base.'/', '/', preg_replace('/[#?].*$/', '', html_entity_decode($u))); // @vite writes absolute URLs
             if ($u === '' || preg_match('#^(data:|https?:|//)#', $u)) {
                 continue;
             }
@@ -174,7 +174,7 @@ class ServeAllParityTest extends TestCase
                     // the docs' SharedHeader.vue renders #lsh and adds header.js after hydration
                     preg_match('#(shared/header|lane-switch)[\w-]*\.js|<header id="lsh"[^>]*vp-raw#', $r->body()) || $fail('no lane switch on this page');
                 }
-                if ($fixed === null) {
+                if ($fixed === null && $p !== '/demo/inertia') { // each lane renders Inertia and names itself: FrameworkPagesParityTest compares props
                     $body = $p === '/shared/demo-pages.json' ? json_encode($r->json()) : ($exported ? $this->norm($r->body()) : $r->body());
                     $lane === $this->origin() ? $baseline[$who][$path] = $body : ($baseline[$who][$path] ?? null) === $body || $fail('body differs from PHP');
                 }

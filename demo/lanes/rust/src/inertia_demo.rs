@@ -47,6 +47,7 @@ fn origin(h: &HeaderMap) -> String {
 fn out(r: InertiaResponse) -> Response {
     let mut r = r.into_response();
     r.headers_mut().insert("x-served-by", HeaderValue::from_static("rust"));
+    r.headers_mut().insert("cache-control", HeaderValue::from_static("no-cache, private")); // what PHP sends
     r
 }
 

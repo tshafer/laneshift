@@ -144,10 +144,10 @@ fn file_response(f: &Path, path: &str, req: &HeaderMap) -> Response {
 }
 
 /// The JSON PHP produced for this op at export time (demo:export-pages). Whitelisted op names only.
-fn contracts_data(query: &str) -> Response {
-    let op = query.split('&').find_map(|p| p.strip_prefix("op=")).map(percent_decode);
+fn contracts_data(uri: &Uri, req: &HeaderMap) -> Response {
+    let op = uri.query().unwrap_or("").split('&').find_map(|p| p.strip_prefix("op=")).map(percent_decode);
     match op.as_deref().filter(|o| !o.is_empty()).unwrap_or("billing.invoice.find") {
-        op @ ("billing.invoice.find" | "billing.invoice.list" | "billing.invoice.create") => file_response(&dir().join(format!("contracts.{op}.json"))),
+        op @ ("billing.invoice.find" | "billing.invoice.list" | "billing.invoice.create") => file_response(&dir().join(format!("contracts.{op}.json")), uri.path(), req),
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -162,7 +162,7 @@ pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers:
     };
     let path = uri.path();
     if path == "/demo/contracts/data" {
-        return contracts_data(uri.query().unwrap_or(""));
+        return contracts_data(&uri, &headers);
     }
     if let Some(set) = m.pages.get(path) {
         let sess = Session::load(&s.ls, &headers).await.ok().filter(|x| x.exists);

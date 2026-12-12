@@ -96,6 +96,7 @@ func (d *inertiaDemo) needSession(w http.ResponseWriter, req *laneshift.InertiaR
 func (d *inertiaDemo) page(w http.ResponseWriter, r *http.Request) {
 	t := time.Now()
 	w.Header().Set("X-Served-By", "go")
+	w.Header().Set("Cache-Control", "no-cache, private") // what PHP sends
 	req, err := d.in.Request(r)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
