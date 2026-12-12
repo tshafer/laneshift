@@ -46,6 +46,11 @@ async fn cache_typed_roundtrip_and_php_interop() {
     assert!(c.has("n").await.unwrap() && !c.has("nope").await.unwrap());
     assert!(c.forget("n").await.unwrap() && !c.has("n").await.unwrap());
     assert!(c.add("once", &1, 60).await.unwrap() && !c.add("once", &2, 60).await.unwrap());
+    assert_eq!(c.get_or("nope", 9).await.unwrap(), 9);
+    assert_eq!(c.pull::<i64>("once").await.unwrap(), Some(1));
+    assert!(!c.has("once").await.unwrap());
+    c.forever("fv", &"x").await.unwrap();
+    assert_eq!(c.get::<String>("fv").await.unwrap().as_deref(), Some("x"));
 }
 
 #[tokio::test]
@@ -129,6 +134,7 @@ async fn queue_push_and_work_dispatch_by_name() {
     });
     queue.push(&q, "thumb", &json!({"id": 5})).await.unwrap();
     queue.push(&q, "nobody", &json!({})).await.unwrap();
+    assert_eq!(queue.size(&q).await.unwrap(), 2);
     assert!(queue.work_once(&q).await.unwrap());
     assert!(queue.work_once(&q).await.unwrap(), "unknown handler fails the job (failed_jobs), it does not stop the worker");
     assert!(!queue.work_once(&q).await.unwrap());
@@ -184,6 +190,38 @@ mod web {
         let api = Router::new().route("/save", post(|_c: Csrf| async { "saved" })).route("/open", post(|| async { "ok" })).web_api(&app);
         assert_eq!(status(&api, Request::post("/save").header("cookie", &cookie).body(Body::empty()).unwrap()).await.0, 419);
         assert_eq!(status(&api, Request::post("/open").body(Body::empty()).unwrap()).await.0, 200, "web_api does not enforce csrf");
+    }
+
+    #[tokio::test]
+    async fn sanctum_token_and_abilities_through_ctx_and_layer() {
+        let path = std::env::temp_dir().join(format!("laneshift-hs-{}.sqlite", rid()));
+        std::fs::File::create(&path).unwrap();
+        let db = path.display().to_string();
+        let t = php("sanctum_seed", json!({"db": db, "users": [1, 2], "tokens": [
+            {"user": 1, "name": "ro", "abilities": ["read"]}, {"user": 2, "name": "rw", "abilities": ["read", "write"]}]}));
+        let app = app_with(json!({"redis": {"url": redis_url()}, "database": {"url": format!("sqlite://{db}")},
+            "sanctum": {"user_model": "Fixture\\User"}})).await;
+        let bearer = |i: usize| format!("Bearer {}", t[i]["plain"].as_str().unwrap());
+        let r = Router::new()
+            .route("/who", get(|c: Ctx| async move { axum::Json(json!({"uid": c.user_id(), "name": c.token().map(|t| t.name.clone()), "write": c.can("write")})) }))
+            .route("/w", post(|| async { "ok" }))
+            .web_api(&app);
+        let w = Router::new().route("/w", post(|| async { "ok" })).sanctum(&["write"]).web_api(&app);
+        let (c, j) = status(&r, Request::get("/who").header("authorization", bearer(0)).body(Body::empty()).unwrap()).await;
+        assert_eq!((c, &j["uid"], &j["name"], &j["write"]), (200, &json!(1), &json!("ro"), &json!(false)));
+        let (_, j) = status(&r, Request::get("/who").header("authorization", bearer(1)).body(Body::empty()).unwrap()).await;
+        assert_eq!((&j["uid"], &j["write"]), (&json!(2), &json!(true)));
+        let post_w = |b: Option<String>| {
+            let mut q = Request::post("/w");
+            if let Some(b) = b {
+                q = q.header("authorization", b);
+            }
+            q.body(Body::empty()).unwrap()
+        };
+        assert_eq!(status(&w, post_w(None)).await, (401, json!({"message": "Unauthenticated."})));
+        assert_eq!(status(&w, post_w(Some(bearer(0)))).await, (403, json!({"message": "Invalid ability provided."})));
+        assert_eq!(status(&w, post_w(Some(bearer(1)))).await.0, 200, "bearer requests skip csrf and carry the ability");
+        let _ = std::fs::remove_file(path);
     }
 
     #[tokio::test]

@@ -80,4 +80,30 @@ impl Store {
         self.put(key, &v, secs).await?;
         Ok(v)
     }
+
+    /// `get` with a default. raw: `cache.get(key)` then `unwrap_or`
+    pub async fn get_or<T: DeserializeOwned>(&self, key: &str, default: T) -> Result<T> {
+        Ok(self.get(key).await?.unwrap_or(default))
+    }
+    /// Get and forget. raw: `cache.get(key)` + `cache.forget(key)`
+    pub async fn pull<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+        let v = self.get(key).await?;
+        if v.is_some() {
+            self.forget(key).await?;
+        }
+        Ok(v)
+    }
+    /// No expiry (10 years; Laravel's Redis `forever` is a plain SET, ours stays inside `SETEX`).
+    pub async fn forever<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
+        self.put(key, value, 10 * 365 * 86400).await
+    }
+    /// raw: `remember` with a huge TTL
+    pub async fn remember_forever<T, F, Fut>(&self, key: &str, f: F) -> Result<T>
+    where
+        T: Serialize + DeserializeOwned,
+        F: FnOnce() -> Fut,
+        Fut: Future<Output = T>,
+    {
+        self.remember(key, 10 * 365 * 86400, f).await
+    }
 }

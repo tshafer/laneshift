@@ -50,6 +50,17 @@ fn bench(c: &mut Criterion) {
         Router::new().route("/", get(|h: axum::http::HeaderMap| async move { Session::load(&ls, &h).await.unwrap().user_id.map(|i| i.to_string()).unwrap_or_default() }))
     };
     g.bench_function("raw_in_router", |b| b.to_async(&rt).iter(|| async { raw_router.clone().oneshot(Request::get("/").body(Body::empty()).unwrap()).await.unwrap() }));
+    // the same three layers written out by hand: this is the fair raw comparison for web_api
+    let raw_stack = {
+        let ls = ls.clone();
+        Router::new()
+            .route("/", get(|h: axum::http::HeaderMap| async move { Session::load(&ls, &h).await.unwrap().user_id.map(|i| i.to_string()).unwrap_or_default() }))
+            .layer(axum::middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer))
+            .layer(axum::middleware::from_fn(laneshift::axum_support::trace_layer))
+    };
+    g.bench_function("raw_stack_in_router(trace+maintenance+session by hand)", |b| {
+        b.to_async(&rt).iter(|| async { raw_stack.clone().oneshot(Request::get("/").body(Body::empty()).unwrap()).await.unwrap() })
+    });
     g.bench_function("helper_ctx_in_router(web_api: trace+maintenance+session)", |b| {
         b.to_async(&rt).iter(|| async { router.clone().oneshot(Request::get("/").body(Body::empty()).unwrap()).await.unwrap() })
     });

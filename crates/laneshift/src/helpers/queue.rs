@@ -15,6 +15,7 @@ type Handler = Arc<dyn Fn(Job) -> Fut + Send + Sync>;
 pub(crate) type Handlers = Arc<RwLock<HashMap<String, Handler>>>;
 
 pub struct Queues {
+    ls: crate::Laneshift,
     raw: Option<crate::Queue>,
     handlers: Handlers,
 }
@@ -22,7 +23,7 @@ pub struct Queues {
 impl App {
     /// raw: `laneshift.queue()?`
     pub fn queue(&self) -> Queues {
-        Queues { raw: self.raw().queue().ok(), handlers: self.handlers.clone() }
+        Queues { ls: self.raw().clone(), raw: self.raw().queue().ok(), handlers: self.handlers.clone() }
     }
 }
 
@@ -76,6 +77,11 @@ impl Queues {
     /// Run forever, dispatching by handler name. raw: `queue.work(queue, |job| ..)`
     pub async fn work(&self, queue: &str) -> Result<()> {
         self.q()?.work(queue, self.dispatcher()).await
+    }
+    /// Pending jobs. raw: n/a (`LLEN queues:<name>`)
+    pub async fn size(&self, queue: &str) -> Result<i64> {
+        let key = format!("{}queues:{queue}", self.ls.config().redis.prefix);
+        Ok(redis::cmd("LLEN").arg(key).query_async(&mut self.ls.redis()?).await?)
     }
     /// Process at most one job. raw: `queue.work_once(..)`
     pub async fn work_once(&self, queue: &str) -> Result<bool> {
