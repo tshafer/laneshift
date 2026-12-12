@@ -11,6 +11,12 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // docs-widget demo routes: one file per widget group in routes/widgets/*.php (kept out of web.php on purpose)
+        then: function () {
+            foreach (glob(__DIR__.'/../routes/widgets/*.php') ?: [] as $f) {
+                \Illuminate\Support\Facades\Route::middleware('web')->group($f);
+            }
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(ServedBy::class);
