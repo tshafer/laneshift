@@ -1,14 +1,27 @@
 @extends('layout')
 @section('title','Resources and pagination')
 @section('content')
-<h1>API resources and pagination</h1>
-<p class="lead">The products API, paginated. <strong>Rust</strong> builds Laravel's <code>JsonResource::collection($paginator)</code> body (<code>data</code>, <code>links</code>, <code>meta</code>) by hand; <strong>PHP</strong> returns the real thing from Eloquent. Pick a paginator, page through, and watch the two stay identical.</p>
+<x-pb.page eyebrow="Lists" title="API resources and pagination" :lanes="['rust','php']" mod="pb-forms" docs="/docs/features/resources-rust" docs-label="Resources in Rust" next="/demo/storage" next-label="Storage"
+  :terms="['resource' => 'Laravel&rsquo;s standard JSON shape for a list: <code>data</code> (the items), <code>links</code> (where next/previous are) and <code>meta</code> (counts).', 'pagination' => 'Splitting a long list into pages. <code>paginate</code> knows the total; <code>simplePaginate</code> only knows if there is a next page; <code>cursorPaginate</code> remembers a bookmark instead of a page number.', 'cursor' => 'A bookmark string that says &ldquo;continue after this item&rdquo;. It is more stable than page numbers when the list changes.']">
+<x-slot:promise>The products API, paginated by Rust and by PHP at the same time. Page through and watch the two stay identical.</x-slot:promise>
+
+<x-steps>
+<li><b>Load page 1 from both</b>Choose a paginator and press the button.</li>
+<li><b>Turn the page</b>Next and Previous follow the links from the Rust answer.</li>
+<li><b>Check the badge</b>It says whether Rust and PHP produced the same body.</li>
+</x-steps>
+
+<h2>Try it</h2>
 <div class="row">paginator: <select id="kind"><option value="length">paginate (length aware)</option><option value="simple">simplePaginate</option><option value="cursor">cursorPaginate</option></select>
  per page <input id="per" type="number" value="4" min="1" max="50" style="width:4.5em" aria-label="Per page">
  <button id="go">Load page 1 from both</button> <button id="prev" class="alt" disabled>Previous</button> <button id="next" class="alt" disabled>Next</button>
  <span id="same" class="badge"></span></div>
 <div class="lanecols"><div id="rust" class="card out"></div><div id="php" class="card out"></div></div>
 <p class="mut">Compared after swapping <code>/lane/rust/</code> for <code>/lane/php/</code> in the URLs, the only thing that is allowed to differ. Cursors are Laravel's own base64 JSON, so a cursor minted by one lane works in the other.</p>
+<x-what>
+<p><strong>Rust</strong> builds Laravel&rsquo;s <code>JsonResource::collection($paginator)</code> body by hand; <strong>PHP</strong> returns the real thing from Eloquent. The comparison swaps <code>/lane/rust/</code> for <code>/lane/php/</code> in the links, the only thing allowed to differ.</p>
+</x-what>
+</x-pb.page>
 @endsection
 @push('scripts')<script>
 const v = (id) => document.getElementById(id).value;

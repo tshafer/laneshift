@@ -1,8 +1,16 @@
 @extends('layout')
 @section('title','Broadcasting: Pusher / Reverb')
 @section('content')
-<h1>Broadcasting</h1>
-<p class="lead">The <span class="badge rust">rust</span> lane calls <code>Broadcast::event</code>: it signs <code>POST /apps/{id}/events</code> exactly like Laravel's <code>PusherBroadcaster</code> (<code>body_md5</code>, HMAC-SHA256) and a Pusher-protocol server delivers it to this page over WebSocket. Log in first (<code>demo@example.com</code> / <code>password</code>): sending and channel auth use your Laravel session.</p>
+<x-pb.page eyebrow="Real time" title="Broadcasting" :lanes="['rust','php']" mod="pb-files" docs="/docs/features/broadcasting" docs-label="Broadcasting" next="/demo/storage" next-label="Storage"
+  :terms="['WebSocket' => 'A connection that stays open so the server can push messages to your browser.', 'channel' => 'A named room. <code>private-</code> and <code>presence-</code> rooms need you to be logged in.', 'event' => 'One named message sent into a channel.']">
+<x-slot:promise>Send a message from Rust and watch it arrive in this browser a moment later, with a ripple for every frame.</x-slot:promise>
+
+<x-steps>
+<li><b>Connect</b>Open the WebSocket and subscribe to a channel.</li>
+<li><b>Broadcast</b>Press Broadcast and see the signed request.</li>
+<li><b>Watch it arrive</b>The frame appears below with a ripple.</li>
+</x-steps>
+
 <p class="mut" id="mode">Receiver: this demo has no Reverb configured, so the Rust lane runs a small Pusher-protocol receiver (HTTP API + WebSocket). Set <code>REVERB_APP_ID/KEY/SECRET/HOST/PORT</code> and start <code>php artisan reverb:start</code> to send to the real thing; the request below does not change.</p>
 
 <h2>1. Connect and subscribe</h2>
@@ -24,6 +32,10 @@
 </div>
 <h2>3. Received by this browser</h2>
 <div id="frames" class="card out"><span class="mut">frames appear here</span></div>
+<x-what>
+<p>Rust signs the request like Laravel&rsquo;s <code>PusherBroadcaster</code> (<code>body_md5</code> and HMAC-SHA256). The Pusher-protocol server then delivers it to this page over the WebSocket.</p>
+</x-what>
+</x-pb.page>
 @endsection
 @push('scripts')<script>
 let ws = null, sid = null; const subs = new Set(); const csrf = document.querySelector('meta[name=csrf-token]').content;
