@@ -93,3 +93,10 @@ Route::get('/docs/{path?}', [DemoController::class, 'docs'])->where('path', '.*'
 
 // Every lane answers the health contract; the proxy aggregates it.
 Route::get('/__laneshift/health', fn () => response()->json(['ok' => true, 'lane' => 'php']));
+
+// Proxy features (round 3): canary rollback demo with the proxy console embedded.
+Route::prefix('demo/canary-live')->group(function () {
+    Route::get('/', [\App\Http\Controllers\ProxyDemoController::class, 'canary'])->name('demo.canary-live');
+    Route::get('/state', [\App\Http\Controllers\ProxyDemoController::class, 'canaryState']);
+    Route::post('/percent', [\App\Http\Controllers\ProxyDemoController::class, 'canarySet']);
+});

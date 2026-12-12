@@ -111,6 +111,7 @@ type canaryTracker struct {
 	percent    int  // effective
 	live       bool // percent comes from the Redis hash
 	localRB    bool // rolled back by this proxy and not (yet) confirmed by Redis
+	rbSeq      int  // bumped when a rollback happens and again when it is persisted; older fetches are stale
 	rolledBack string
 	reason     string
 	updatedAt  string
@@ -157,9 +158,12 @@ func (ct *canaryTracker) effective() int {
 }
 
 // apply installs the Redis hash (empty = no live state: the config percent applies).
-func (ct *canaryTracker) apply(h map[string]string) {
+func (ct *canaryTracker) apply(h map[string]string, seq int) {
 	ct.mu.Lock()
 	defer ct.mu.Unlock()
+	if seq != ct.rbSeq {
+		return // read before a rollback was decided or written: it would resurrect the old percent
+	}
 	ct.fetched = ct.nowT()
 	if n, err := strconv.Atoi(strings.TrimSpace(h["percent"])); err == nil && n >= 0 && n <= 100 {
 		if n != ct.percent {
@@ -173,6 +177,18 @@ func (ct *canaryTracker) apply(h map[string]string) {
 	if !ct.localRB { // a rollback Redis never stored (outage, flush) stays until the config changes
 		ct.percent, ct.rolledBack, ct.reason = ct.cfgPercent, "", ""
 	}
+}
+
+func (ct *canaryTracker) seq() int {
+	ct.mu.Lock()
+	defer ct.mu.Unlock()
+	return ct.rbSeq
+}
+
+func (ct *canaryTracker) persisted() {
+	ct.mu.Lock()
+	ct.rbSeq++
+	ct.mu.Unlock()
 }
 
 func (ct *canaryTracker) due(every time.Duration) bool {
@@ -277,6 +293,7 @@ func (ct *canaryTracker) rollbackLocked(rb *Rollback) string {
 	}
 	now := ct.nowT().UTC().Format(time.RFC3339)
 	ct.percent, ct.localRB = 0, true
+	ct.rbSeq++
 	ct.rolledBack, ct.reason, ct.updatedAt = now, reason, now
 	ct.resetWindowLocked()
 	return reason
@@ -341,6 +358,7 @@ func (p *Proxy) pickCanary(cfg *Config, rt Route, r *http.Request) (lane string,
 	ct.seen(rt.Canary)
 	if lm := p.limiter(cfg); lm != nil && ct.due(canaryRefresh) {
 		first := ct.fetchedZero()
+		seq := ct.seq()
 		fetch := func() {
 			defer ct.doneFetch()
 			ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
@@ -358,7 +376,7 @@ func (p *Proxy) pickCanary(cfg *Config, rt Route, r *http.Request) (lane string,
 					h[k] = s
 				}
 			}
-			ct.apply(h)
+			ct.apply(h, seq)
 		}
 		if first {
 			fetch() // the very first request waits so a live 0% is honoured from the start
@@ -406,5 +424,6 @@ func (p *Proxy) rolledBack(cfg *Config, rt Route, reason string) {
 		if err != nil {
 			p.logf("canary rollback not persisted: %v", err)
 		}
+		p.canaryTracker(rt).persisted()
 	}()
 }

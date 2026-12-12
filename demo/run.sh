@@ -83,6 +83,9 @@ cat <<EOF
   Models          $B/demo/models
   Shadow diffs    $B/demo/shadow
   Edge (SSE, WS) $B/demo/edge
+  Canary rollout  $B/demo/canary
+  Response cache  $B/demo/rcache
+  Live console    $B/__laneshift/console
   Benchmarks      $B/demo/bench
   Doctor          $B/demo/doctor
   Docs            $B/docs/

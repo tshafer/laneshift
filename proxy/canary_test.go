@@ -413,3 +413,24 @@ func laravelRedis(t *testing.T, redisURL string) func(args ...string) []byte {
 		return out
 	}
 }
+
+// A Redis read that started before a rollback was decided must not bring the old percent back.
+func TestCanaryStaleFetchCannotUndoRollback(t *testing.T) {
+	ct := &canaryTracker{key: "k"}
+	ct.apply(map[string]string{"percent": "50"}, ct.seq())
+	stale := ct.seq() // a fetch starts here...
+	ct.mu.Lock()
+	ct.percent, ct.localRB = 0, true // ...the rollback lands...
+	ct.rbSeq++
+	ct.mu.Unlock()
+	ct.apply(map[string]string{"percent": "50"}, stale) // ...then the old answer arrives
+	if ct.effective() != 0 {
+		t.Fatalf("percent = %d, stale fetch undid the rollback", ct.effective())
+	}
+	ct.persisted()
+	ct.apply(map[string]string{"percent": "0", "rolled_back_at": "now"}, stale) // still stale after persist
+	ct.apply(map[string]string{"percent": "30"}, ct.seq())                      // an operator's new percent is honoured
+	if ct.effective() != 30 {
+		t.Fatalf("percent = %d, want 30", ct.effective())
+	}
+}

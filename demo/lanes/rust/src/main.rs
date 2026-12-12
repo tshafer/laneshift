@@ -101,6 +101,7 @@ async fn main() {
         .route("/lane/rust/trace", get(lab::trace_info))
         .route("/lane/rust/flags", get(lab::flags))
         .route("/lane/rust/ping", get(ping))
+        .route("/demo/canary-live/hit", get(canary_hit)) // stable lane of the canary demo (round 3, proxy)
         .route("/lane/rust/sse", get(sse))
         .route("/lane/rust/ws", get(ws))
         .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer));
@@ -283,6 +284,10 @@ fn hdr(h: &HeaderMap, name: &str) -> Option<String> {
 }
 
 /// Echoes the ids the proxy attached, proving they reached the lane.
+async fn canary_hit() -> Response {
+    reply(200, json!({"lane": "rust", "ok": true}))
+}
+
 async fn ping(headers: HeaderMap) -> Response {
     reply(200, json!({"lane": "rust", "pong": true, "request_id": hdr(&headers, "x-laneshift-request-id"),
         "traceparent": hdr(&headers, "traceparent"), "forwarded_for": hdr(&headers, "x-forwarded-for")}))

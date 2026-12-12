@@ -11,6 +11,12 @@ return [
         ['path' => '/search*', 'lane' => 'rust'],
         // Edge rate limit, enforced by the proxy against the same Redis keys Laravel's RateLimiter uses
         // (5 requests per 20 s per client IP). See the "Edge" demo page.
+        // Canary (§21): Rust is stable, Go is the canary. The percent is changed live from the Canary demo page
+        // (Redis wins over this value); the proxy rolls back by itself when Go's error rate crosses the limit.
+        ['path' => '/demo/canary-live/hit', 'lane' => 'rust', 'methods' => ['GET'], 'canary' => [
+            'percent' => 20, 'lane' => 'go', 'sticky' => 'none',
+            'rollback' => ['max_error_rate' => 0.3, 'min_requests' => 10, 'window_seconds' => 60],
+        ]],
         ['path' => '/lane/rust/ping', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]],
         ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'POST']],
         ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
