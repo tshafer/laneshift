@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>laneshift: serve Laravel routes from Rust or Go</title>
+<meta name="description" content="Move hot Laravel routes to Rust or Go behind one domain. PHP keeps everything else.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 8h16M4 16h24M4 24h16' stroke='%23d9622b' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8h16M4 16h24M4 24h16" stroke="var(--copper)" stroke-width="4" stroke-linecap="round"/></svg>laneshift</a>
+  <nav aria-label="Primary">
+    <a href="#how">How</a><a href="#code">Code</a><a href="#features">Features</a><a href="#shadow">Shadow</a><a href="#faq">FAQ</a>
+    <a href="/docs">Docs</a><a href="/demo">Demo</a>
+  </nav>
+  <button id="theme" class="icon" aria-label="Toggle light/dark theme">◐</button>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <p class="eyebrow">Laravel package · Rust · Go · PHP</p>
+  <h1>Keep Laravel. <span class="grad">Move the hot routes</span> to Rust or Go.</h1>
+  <p class="lead">laneshift puts a thin proxy in front of your app. Pick routes, pick a lane. Rust or Go serves them with your sessions, auth, cache and queues. PHP handles the rest. One domain, no rewrite.</p>
+  <div class="steps">
+    <div class="cmd"><span>1</span><code>composer require tomshafer/laneshift</code><button class="copy" aria-label="Copy command 1">Copy</button></div>
+    <div class="cmd"><span>2</span><code>php artisan laneshift:install</code><button class="copy" aria-label="Copy command 2">Copy</button></div>
+    <div class="cmd"><span>3</span><code>php artisan laneshift:proxy</code><button class="copy" aria-label="Copy command 3">Copy</button></div>
+  </div>
+  <p class="cta"><a class="btn primary" href="/docs">Read the docs</a><a class="btn" href="/demo">Open the demo</a><a class="btn" href="https://github.com/tshafer/laneshift">GitHub</a></p>
+</section>
+
+<section id="how">
+  <h2>One domain, three lanes</h2>
+  <p class="sub">Every request hits the proxy first. The route map decides which lane answers. First match wins; PHP is the fallback.</p>
+  <figure>
+  <svg class="diagram" viewBox="0 0 760 320" role="img" aria-label="Clients send requests to the laneshift proxy, which routes /search to Rust, /export to Go and everything else to PHP">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <g class="box"><rect x="10" y="125" width="120" height="70" rx="12"/><text x="70" y="165" text-anchor="middle">Browser</text></g>
+    <g class="box proxy"><rect x="230" y="105" width="150" height="110" rx="14"/><text x="305" y="155" text-anchor="middle" class="b">proxy</text><text x="305" y="178" text-anchor="middle" class="s">route map</text></g>
+    <path d="M130 160H230" class="wire" marker-end="url(#ar)"/>
+    <path d="M380 135C430 135 440 60 500 60H540" class="wire rust" marker-end="url(#ar)"/>
+    <path d="M380 160H540" class="wire go" marker-end="url(#ar)"/>
+    <path d="M380 185C430 185 440 260 500 260H540" class="wire php" marker-end="url(#ar)"/>
+    <text x="455" y="50" class="s">/search*</text><text x="455" y="152" class="s">/export/*</text><text x="440" y="285" class="s">everything else</text>
+    <g class="lane rust"><rect x="540" y="30" width="200" height="60" rx="12"/><text x="640" y="66" text-anchor="middle">Rust lane :7001</text></g>
+    <g class="lane go"><rect x="540" y="130" width="200" height="60" rx="12"/><text x="640" y="166" text-anchor="middle">Go lane :7002</text></g>
+    <g class="lane php"><rect x="540" y="230" width="200" height="60" rx="12"/><text x="640" y="266" text-anchor="middle">PHP / Laravel</text></g>
+  </svg>
+  <figcaption>All three lanes read the same session store, cache, and queue.</figcaption>
+  </figure>
+</section>
+
+<section id="code">
+  <h2>Same app, pick your language</h2>
+  <p class="sub">The route map lives in <code>config/laneshift.php</code>. Lane handlers use small helper libraries that speak Laravel's formats. (Snippets are illustrative; see the docs for exact signatures.)</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="rust">Rust</button>
+    <button role="tab" aria-selected="false" data-tab="go">Go</button>
+    <button role="tab" aria-selected="false" data-tab="php">PHP</button>
+  </div>
+  <pre data-pane="rust" role="tabpanel"><code>// lanes/rust: GET /search
+async fn search(req: Request) -&gt; impl IntoResponse {
+    let session = Session::load(&amp;req).await?;   // Laravel cookie + Redis/DB session
+    let Some(user_id) = session.user_id else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let hits = cache.remember("search:hot", 60, || query_index(&amp;req)).await?;
+    Json(hits).into_response()
+}</code></pre>
+  <pre data-pane="go" role="tabpanel" hidden><code>// lanes/go: POST /export/csv
+func export(w http.ResponseWriter, r *http.Request) {
+    s, err := laneshift.LoadSession(r)       // same cookie, same store
+    if err != nil || !laneshift.VerifyCSRF(r, s) {
+        http.Error(w, "forbidden", http.StatusForbidden)
+        return
+    }
+    queue.Push("exports", "ExportReady", "notify", map[string]any{"user": s.UserID}, 0)
+    streamCSV(w, s.UserID)
+}</code></pre>
+  <pre data-pane="php" role="tabpanel" hidden><code>// config/laneshift.php
+return [
+  'lanes' =&gt; [
+    'rust' =&gt; ['url' =&gt; 'http://127.0.0.1:7001'],
+    'go'   =&gt; ['url' =&gt; 'http://127.0.0.1:7002'],
+  ],
+  'routes' =&gt; [
+    ['path' =&gt; '/search*',    'lane' =&gt; 'rust'],
+    ['path' =&gt; '/export/*',   'lane' =&gt; 'go', 'methods' =&gt; ['GET', 'POST']],
+    ['path' =&gt; '/api/v2/*',   'lane' =&gt; 'rust', 'shadow' =&gt; true],
+  ],
+];</code></pre>
+</section>
+
+<section id="features">
+  <h2>Ten things it handles</h2>
+  <ul class="grid" id="feat"></ul>
+</section>
+
+<section id="shadow">
+  <h2>Migrate without holding your breath</h2>
+  <p class="sub">Mark a route <code>shadow: true</code>. Users get the new lane's answer; the proxy quietly replays a sample of GET/HEAD requests against PHP and compares.</p>
+  <ol class="flow">
+    <li><b>Sample</b>Proxy picks a share of requests (<code>shadow.sample</code>).</li>
+    <li><b>Replay</b>The same request goes to the PHP lane in the background.</li>
+    <li><b>Diff</b>Status, normalized JSON body, and latency are compared.</li>
+    <li><b>Report</b>Lines land in <code>shadow.jsonl</code>; <code>laneshift:shadow:report</code> summarizes.</li>
+  </ol>
+  <p class="note">Flip the route to the new lane for good once the diff report stays clean.</p>
+</section>
+
+<section id="compare">
+  <h2>Lanes at a glance</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th></th><th>PHP</th><th>Rust</th><th>Go</th></tr></thead>
+    <tbody>
+      <tr><th>Best for</th><td>Everything you already have</td><td>CPU-heavy, latency-sensitive paths</td><td>Fast I/O, streaming, simple concurrency</td></tr>
+      <tr><th>Sessions, auth, CSRF</th><td>Native</td><td>Shared via crate</td><td>Shared via module</td></tr>
+      <tr><th>Cache, locks, queues</th><td>Native</td><td>Same Redis keys</td><td>Same Redis keys</td></tr>
+      <tr><th>Eloquent models</th><td>Native</td><td>Generated structs (sqlx)</td><td>Generated structs (db tags)</td></tr>
+      <tr><th>Learning curve for a PHP team</th><td>None</td><td>Steeper</td><td>Gentle</td></tr>
+      <tr><th>Measured throughput</th><td colspan="3" class="todo">TODO: measured numbers go here (hardware, workload, methodology). Nothing is claimed until we have run it.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="faq">
+  <h2>FAQ</h2>
+  <details><summary>Do I have to rewrite my app?</summary><p>No. Only the routes you list move. Everything else stays in Laravel.</p></details>
+  <details><summary>How do users stay logged in across lanes?</summary><p>Lanes decrypt the same Laravel cookie using your <code>APP_KEY</code> and read the same Redis or database session.</p></details>
+  <details><summary>Which proxy do I need?</summary><p>Use the bundled <code>laneshift-proxy</code> Go binary, or run <code>laneshift:proxy</code> to generate Caddy, Nginx or Traefik rules.</p></details>
+  <details><summary>Can Rust and Go lanes enqueue jobs?</summary><p>Yes. They push Laravel-format payloads onto the Redis queue and can consume jobs addressed to them.</p></details>
+  <details><summary>How do I check my setup?</summary><p>Run <code>php artisan laneshift:doctor</code>. It validates config, sessions, tables, lane health and proxy sync, and exits non-zero on failure.</p></details>
+</section>
+</main>
+
+<footer>
+  <div><b>laneshift</b> <span>MIT-style open source, early stage.</span></div>
+  <nav><a href="https://github.com/tshafer/laneshift">GitHub</a><a href="/docs">Docs</a><a href="/demo">Demo</a></nav>
+</footer>
+</body>
+</html>
