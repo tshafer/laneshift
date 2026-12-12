@@ -23,7 +23,7 @@ class InertiaDemoController extends Controller
 
         return Inertia::render('Demo/Items', [
             'lane' => 'php',
-            'base' => '/demo/inertia',
+            'base' => $this->base($request),
             'items' => $items,
             'total' => count($items),
             'server_time' => fn () => now()->toIso8601String(),
@@ -41,7 +41,13 @@ class InertiaDemoController extends Controller
         Cache::put(self::KEY, json_encode(array_slice($items, -20)), 300);
         Inertia::flash('toast', "Added {$data['name']} (php lane)");
 
-        return redirect('/demo/inertia');
+        return redirect($this->base($request));
+    }
+
+    /** /lane/php/inertia is the same page, lane-prefixed like the Rust and Go ones. */
+    private function base(Request $request): string
+    {
+        return str_starts_with($request->path(), 'lane/php/') ? '/lane/php/inertia' : '/demo/inertia';
     }
 
     /** Lanes cannot create a session; they send visitors here once, then back. */

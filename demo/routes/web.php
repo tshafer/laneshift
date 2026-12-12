@@ -173,7 +173,9 @@ Route::get('/__laneshift/health', fn () => response()->json(['ok' => true, 'lane
 // Proxy features (round 3): canary rollback demo with the proxy console embedded.
 Route::prefix('demo/canary-live')->group(function () {
     Route::get('/', [\App\Http\Controllers\ProxyDemoController::class, 'canary'])->name('demo.canary-live');
-    Route::get('/hit', fn () => response()->json(['lane' => 'php', 'ok' => true]));
+    Route::get('/hit', fn () => \App\Http\Controllers\LaneParityController::canaryFailing()
+        ? response()->json(['lane' => 'php', 'ok' => false, 'error' => 'induced failure'], 500)
+        : response()->json(['lane' => 'php', 'ok' => true]));
     Route::get('/state', [\App\Http\Controllers\ProxyDemoController::class, 'canaryState']);
     Route::post('/percent', [\App\Http\Controllers\ProxyDemoController::class, 'canarySet']);
 });
