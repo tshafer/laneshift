@@ -14,6 +14,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/quick-start' },
       { text: 'Reference', link: '/reference/commands' },
+      { text: 'Playground', link: '/playground' },
     ],
     search: { provider: 'local' },
     sidebar: [
@@ -21,6 +22,7 @@ export default defineConfig({
         { text: 'Introduction', link: '/' },
         { text: 'Quick start', link: '/quick-start' },
         { text: 'Concepts', link: '/concepts' },
+        { text: 'Playground', link: '/playground' },
       ]},
       { text: 'Features', items: [
         { text: '1. Route map', link: '/features/route-map' },
