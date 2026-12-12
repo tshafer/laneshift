@@ -73,8 +73,7 @@ async fn page(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Respon
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
     let url = uri.path_and_query().map(|p| p.as_str()).unwrap_or(BASE);
-    let req = InertiaRequest::new("GET", url, headers).with_origin(&origin(&Default::default()));
-    let req = InertiaRequest { headers: req.headers.clone(), ..req };
+    let req = InertiaRequest::new("GET", url, headers.clone()).with_origin(&origin(&headers));
     if !session.exists {
         return need_session(&req);
     }
@@ -134,7 +133,7 @@ async fn store(State(s): State<AppState>, method: Method, uri: Uri, headers: Hea
         Ok(x) => x,
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
-    let req = InertiaRequest::new(method.as_str(), uri.path(), headers.clone()).with_session(st.clone());
+    let req = InertiaRequest::new(method.as_str(), uri.path(), headers.clone()).with_origin(&origin(&headers)).with_session(st.clone());
     if !session.exists {
         return need_session(&req);
     }
