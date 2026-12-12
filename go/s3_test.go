@@ -457,3 +457,34 @@ func TestUploadFromMultipart(t *testing.T) {
 		t.Errorf("s3 upload: %v %q completed=%d", err, p2, f.completed)
 	}
 }
+
+// The client's Content-Type must not reach the stored object: a spoofed text/html or an HTML body under a
+// harmless name would otherwise be served as a page from a public bucket.
+func TestUploadIgnoresClientContentType(t *testing.T) {
+	ctx := context.Background()
+	d, f, _ := s3Disk(t, "")
+	cases := []struct{ name, claimed, body, want string }{
+		{"evil.html", "text/html", "<script>alert(1)</script>", "application/octet-stream"},
+		{"a.svg", "image/svg+xml", "<svg onload=alert(1)/>", "application/octet-stream"},
+		{"pic.png", "text/html", "\x89PNG\r\n\x1a\n....", "image/png"},                         // claimed type is ignored, extension decides
+		{"notes.txt", "text/html", "<html><body>hi</body></html>", "application/octet-stream"}, // HTML bytes under a benign name
+		{"data.bin", "image/png", "plain bytes", "application/octet-stream"},
+	}
+	for _, c := range cases {
+		p, err := Upload{Disk: d, Dir: "u"}.FromMultipart(ctx, multipartReq(t, "f", c.name, c.claimed, []byte(c.body)), "f")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := f.ctypes[p]
+		if !strings.HasPrefix(got, c.want) {
+			t.Errorf("%s (claimed %s): stored as %q, want %q", c.name, c.claimed, got, c.want)
+		}
+	}
+	allow := Upload{Disk: d, AllowedExtensions: []string{"png", "jpg"}}
+	if _, err := allow.FromMultipart(ctx, multipartReq(t, "f", "x.html", "image/png", []byte("x")), "f"); err != ErrExtensionNotAllowed {
+		t.Errorf("allowlist: %v", err)
+	}
+	if _, err := allow.FromMultipart(ctx, multipartReq(t, "f", "x.PNG", "image/png", []byte("x")), "f"); err != nil {
+		t.Errorf("allowlist (case-insensitive): %v", err)
+	}
+}
