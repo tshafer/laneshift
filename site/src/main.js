@@ -1,5 +1,6 @@
 import './style.css'
 import { initNav } from './nav.js'
+import { icon, FEATURE_ICON } from './art.js'
 
 const $ = (s, r = document) => r.querySelector(s)
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
@@ -47,7 +48,7 @@ const ROUND2 = {
   18: ['Flags and maintenance', 'php artisan down and shared feature flags with percentage rollouts, honoured by every lane.'],
   19: ['Docker compose', 'laneshift:compose writes a compose file and Dockerfiles for PHP, Rust, Go and the proxy.'],
 }
-const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
+const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${FEATURE_ICON[n] ? icon(FEATURE_ICON[n]) : ''}<h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
 $('#feat').innerHTML = FEATURES.map((f, i) => cell(i + 1, ...f)).join('')
 $('#feat2').innerHTML = Array.from({ length: 9 }, (_, i) => ROUND2[11 + i] ? cell(11 + i, ...ROUND2[11 + i]) : cell(11 + i, 'Reserved', 'Not assigned in ARCHITECTURE.md.', true)).join('')
 
