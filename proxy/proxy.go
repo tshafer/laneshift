@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log"
 	mrand "math/rand"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"sync"
@@ -21,20 +23,74 @@ type Proxy struct {
 	wg       sync.WaitGroup // in-flight shadow replays (for tests / graceful drain)
 	// Rand returns a float in [0,1); replaceable in tests.
 	Rand func() float64
+
+	// Optional pieces, set before serving.
+	AccessLog   *AccessLog
+	RedisURL    string  // overrides rate_limit.redis in the config
+	CachePrefix *string // overrides rate_limit.prefix in the config
+
+	timeouts  Timeouts
+	transport *http.Transport
+	ctx       context.Context // cancelled on shutdown: closes upgraded tunnels
+
+	lmu      sync.Mutex
+	lim      *Limiter
+	limKey   string
+	limError error
 }
 
 func NewProxy(cfg *Config) *Proxy {
-	p := &Proxy{reporter: &Reporter{}, logf: log.Printf, Rand: mrand.Float64}
+	p := &Proxy{reporter: &Reporter{}, logf: log.Printf, Rand: mrand.Float64, ctx: context.Background()}
 	p.cfg.Store(cfg)
+	p.SetTimeouts(DefaultTimeouts())
 	return p
 }
 
 func (p *Proxy) SetConfig(c *Config) { p.cfg.Store(c) }
 
+// SetTimeouts must be called before the proxy serves traffic.
+func (p *Proxy) SetTimeouts(t Timeouts) { p.timeouts = t; p.transport = newTransport(t) }
+
+// SetBaseContext ties upgraded tunnels to ctx (cancel = close them, for shutdown).
+func (p *Proxy) SetBaseContext(ctx context.Context) { p.ctx = ctx }
+func (p *Proxy) baseCtx() context.Context           { return p.ctx }
+
 func newRequestID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// limiter returns the shared Redis limiter, or nil when no Redis is configured.
+func (p *Proxy) limiter(cfg *Config) *Limiter {
+	url := p.RedisURL
+	if url == "" {
+		url = cfg.RateLimitRedis
+	}
+	if url == "" {
+		return nil
+	}
+	prefix := ""
+	switch {
+	case p.CachePrefix != nil:
+		prefix = *p.CachePrefix
+	case cfg.RateLimitPrefix != nil:
+		prefix = *cfg.RateLimitPrefix
+	}
+	key := url + "\x00" + prefix
+	p.lmu.Lock()
+	defer p.lmu.Unlock()
+	if p.limKey == key {
+		return p.lim
+	}
+	p.limKey, p.lim = key, nil
+	rdb, err := ParseRedisURL(url)
+	if err != nil {
+		p.logf("rate limit disabled: %v", err)
+		return nil
+	}
+	p.lim = NewLimiter(rdb, prefix)
+	return p.lim
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -43,42 +99,129 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.health(cfg, w, r)
 		return
 	}
+	start := time.Now()
 	laneName, route, matched := "php", Route{}, false
 	if rt, ok := cfg.Match(r.Method, r.URL.Path); ok {
 		laneName, route, matched = rt.Lane, rt, true
 	}
 	reqID := r.Header.Get("X-Laneshift-Request-Id")
-	if reqID == "" {
+	if !validRequestID(reqID) {
 		reqID = newRequestID()
 	}
+	tc := newTrace(r.Header)
+
+	rec := &recorder{ResponseWriter: w}
+	w = rec
+	ent := AccessEntry{RequestID: reqID, TraceID: tc.TraceID, SpanID: tc.SpanID, ParentSpan: tc.Parent,
+		Method: r.Method, Path: r.URL.Path, Query: redactQuery(r.URL.RawQuery), Lane: laneName, Route: route.Pattern,
+		Remote: clientIP(r), UserAgent: r.UserAgent(), Kind: "http"}
+	defer func() { // deferred so aborted streams (ErrAbortHandler panics) are logged too
+		ent.TS = nowStamp(start)
+		if ent.Status == 0 {
+			ent.Status = rec.status
+		}
+		ent.Bytes += rec.bytes
+		ent.DurationMS = float64(time.Since(start).Microseconds()) / 1000
+		p.AccessLog.Write(ent)
+	}()
+
 	w.Header().Set("X-Laneshift-Request-Id", reqID)
+	w.Header().Set("X-Laneshift-Trace-Id", tc.TraceID)
 	w.Header().Set("X-Laneshift-Lane", laneName)
 
+	if lim := route.Limit; lim != nil || (matched && cfg.RateLimitDefault != nil) {
+		if lim == nil {
+			lim = cfg.RateLimitDefault
+		}
+		if l := p.limiter(cfg); l != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 750*time.Millisecond)
+			d, err := l.Hit(ctx, lim, ent.Remote)
+			cancel()
+			switch {
+			case err != nil: // fail open: a Redis outage must not take the site down
+				p.logf("rate limit: %v (allowing request)", err)
+				ent.Error = "rate limit unavailable: " + err.Error()
+			case !d.Allowed:
+				d.setHeaders(w.Header())
+				w.Header().Set("X-Served-By", "proxy")
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusTooManyRequests)
+				fmt.Fprintf(w, `{"message":"Too Many Attempts.","lane":"proxy","retry_after":%d}`+"\n", d.RetryAfter)
+				ent.RateLimited = true
+				return
+			default:
+				d.setHeaders(w.Header())
+			}
+		}
+	}
+
 	target := cfg.Lanes[laneName]
-	rp := &httputil.ReverseProxy{
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(target)
-			pr.Out.Host = pr.In.Host // original request unchanged
+	rewrite := func(pr *httputil.ProxyRequest) {
+		pr.SetURL(target)
+		pr.Out.Host = pr.In.Host // original request unchanged
+		setForwarded(pr)
+		pr.Out.Header.Set("X-Laneshift-Lane", laneName)
+		pr.Out.Header.Set("X-Laneshift-Request-Id", reqID)
+		pr.Out.Header.Set("Traceparent", tc.Header())
+	}
+
+	if isUpgrade(r) {
+		ent.Kind = "websocket"
+		res := p.tunnel(w, r, target, func(pr *httputil.ProxyRequest) {
 			setForwarded(pr)
 			pr.Out.Header.Set("X-Laneshift-Lane", laneName)
 			pr.Out.Header.Set("X-Laneshift-Request-Id", reqID)
+			pr.Out.Header.Set("Traceparent", tc.Header())
+		})
+		ent.Status, ent.Bytes = res.status, res.bytesToClient
+		if res.err != nil {
+			ent.Error = res.err.Error()
+			if res.status >= 500 {
+				p.logf("lane %s upgrade: %v", laneName, res.err)
+			}
+		}
+		return
+	}
+
+	sse := wantsSSE(r)
+	rp := &httputil.ReverseProxy{
+		Rewrite:   rewrite,
+		Transport: p.transport,
+		ModifyResponse: func(resp *http.Response) error {
+			if isEventStream(resp.Header) {
+				sse, ent.Kind = true, "sse"
+				resp.Header.Set("X-Accel-Buffering", "no") // nginx/Caddy in front must not buffer the stream
+				if p.timeouts.StreamIdle > 0 {
+					resp.Body = newIdleBody(resp.Body, p.timeouts.StreamIdle)
+				}
+			}
+			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 			p.logf("lane %s: %v", laneName, err)
-			http.Error(w, "laneshift: lane "+laneName+" unavailable", http.StatusBadGateway)
+			ent.Error = err.Error()
+			code := http.StatusBadGateway
+			if ne, ok := err.(net.Error); ok && ne.Timeout() {
+				code = http.StatusGatewayTimeout
+			}
+			http.Error(w, "laneshift: lane "+laneName+" unavailable", code)
 		},
 	}
+	if sse {
+		rp.FlushInterval = -1 // flush every write; never hold an event back
+	}
 
-	shadow := matched && route.Shadow && laneName != "php" &&
+	shadow := matched && route.Shadow && laneName != "php" && !sse &&
 		(r.Method == http.MethodGet || r.Method == http.MethodHead) &&
 		cfg.ShadowReport != "" && p.Rand() < cfg.ShadowSample
 	if !shadow {
 		rp.ServeHTTP(w, r)
 		return
 	}
+	ent.Shadow = true
 	hdr := r.Header.Clone()
+	hdr.Set("Traceparent", traceContext{TraceID: tc.TraceID, SpanID: randHex(8), Flags: tc.Flags}.Header()) // same trace, own span
 	cw := &capture{ResponseWriter: w}
-	start := time.Now()
 	rp.ServeHTTP(cw, r)
 	dur := time.Since(start)
 	if cw.status == 0 {
