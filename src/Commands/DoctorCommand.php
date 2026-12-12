@@ -52,12 +52,24 @@ class DoctorCommand extends Command
             foreach ($map->lanes() as $name => $lane) {
                 $this->check(...$this->health($name, $lane['url']));
             }
-            $this->syncChecks($map);
             $this->livewireChecks($map);
+            $this->syncChecks($map);
         }
         $this->line($this->failures ? "<error>{$this->failures} check(s) failed</error>" : '<info>All good</info>');
 
         return $this->failures ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function livewireChecks(RouteMap $map): void
+    {
+        if (! $pins = Livewire::pins()) {
+            return;
+        }
+        $bad = Livewire::conflicts($map, $pins);
+        $this->check(! $bad, 'Livewire routes stay on php ('.count($pins).' pinned)', implode('; ', $bad));
+        if (($map->config['fallback_lane'] ?? 'php') !== 'php' && ! $bad) {
+            $this->line('<info>i</info> fallback_lane is '.$map->config['fallback_lane'].'; Livewire routes are pinned to php and not affected');
+        }
     }
 
     private function health(string $name, string $url): array
@@ -84,18 +96,6 @@ class DoctorCommand extends Command
                 $this->check(file_get_contents($path) === Generator::generate($target, $map, config('laneshift.proxy.listen')),
                     "$target rules in sync", "$path is stale; run `php artisan laneshift:proxy $target --write`");
             }
-        }
-    }
-
-    private function livewireChecks(RouteMap $map): void
-    {
-        if (! $pins = Livewire::pins()) {
-            return;
-        }
-        $bad = Livewire::conflicts($map, $pins);
-        $this->check(! $bad, 'Livewire routes stay on php ('.count($pins).' pinned)', implode('; ', $bad));
-        if (($map->config['fallback_lane'] ?? 'php') !== 'php' && ! $bad) {
-            $this->line('<info>i</info> fallback_lane is '.$map->config['fallback_lane'].'; Livewire routes are pinned to php and not affected');
         }
     }
 
