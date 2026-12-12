@@ -1,6 +1,7 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
 mod contracts;
 mod contracts_impl;
+mod info;
 mod lab;
 mod media;
 mod models;
@@ -47,6 +48,7 @@ pub(crate) fn fail(e: impl std::fmt::Display) -> Response {
 
 #[tokio::main]
 async fn main() {
+    info::boot();
     // HELPER: one line boots config (LANESHIFT_CONFIG, SESSION_*), Redis and the DB from the env Laravel reads.
     let app = boot().await.expect("boot (LANESHIFT_CONFIG, REDIS_URL, DATABASE_URL, APP_KEY)");
     let ls = app.raw().clone();
@@ -88,6 +90,7 @@ async fn main() {
     let hot = Router::new()
         .route("/search", get(search))
         .route("/lane/rust/search", get(search))
+        .route("/lane/rust/info", get(info::info))
         .route("/lane/rust/shop", get(render::shop))
         .route("/lane/rust/shop/{slug}", get(render::show))
         .route("/lane/rust/cart", get(render::cart))

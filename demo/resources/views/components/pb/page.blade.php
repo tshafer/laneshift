@@ -2,7 +2,7 @@
 {{-- Polish B page frame. Same markup and classes as <x-demo-page> (hero, plain-words glossary, slot, docs/next), but the glossary
      takes its own definitions: terms = ['word' => 'plain-language meaning, HTML allowed'].
      Optional: mod = a /demo/pb/<mod>.js motion module for this page. --}}
-@php $ls = is_array($lanes) ? $lanes : array_filter(array_map('trim', explode(',', $lanes))); @endphp
+@php $ls = is_array($lanes) ? $lanes : array_filter(array_map('trim', explode(',', $lanes))); $ls = \App\Support\DemoMenu::lanesFor('/'.request()->path()) ?? $ls; @endphp
 <link rel="stylesheet" href="/demo/pb/pb.css">
 @push('scripts')<script src="/demo/pb/pb.js"></script>@if ($mod)<script src="/demo/pb/{{ $mod }}.js"></script>@endif @endpush
 <div class="ui-page">
