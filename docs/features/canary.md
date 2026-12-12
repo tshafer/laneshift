@@ -46,3 +46,12 @@ side := r.Header.Get("X-Laneshift-Canary")
 :::
 
 Both sides must answer the route's path, since the canary lane receives the original request unchanged. Demo: `/demo/canary`.
+
+## How the proxy decides
+
+- **Route key.** `md5("METHODS|path")`: the route's methods upper-case, sorted, joined with `,`, then `|` and the path pattern as written in config (`GET,POST|/products*`). A route without `methods` has an empty method part (`|/products*`), so give canary routes explicit `methods` and every tool computes the same key.
+- **Sticky `session`** uses the raw `laravel_session` cookie, then any `*_session` cookie, then the client IP. `none` picks at random per request.
+- **Rollback.** Rates are fractions (`0.05` = 5%). Only requests the canary lane answered count; the defaults are `min_requests: 20` and `window_seconds: 60`. A rollback writes `percent=0`, `rolled_back_at`, `reason` and `updated_at`, logs an event (shown in the console) and holds even while an older Redis read is still in flight. To re-arm, write a new percent and delete `rolled_back_at` and `reason` (what `laneshift:canary set` does).
+- Redis unreachable: the proxy keeps the last state it knew and never blocks a request on it.
+
+Live demo with a slider, an induced failure and the console embedded: `/demo/canary-live`.

@@ -87,8 +87,8 @@ td.route small{color:var(--mut);font-weight:400;margin-left:6px}
 .events div:last-child{border:0}
 .events time{color:var(--mut);flex:none}
 .events .t-rollback{color:var(--bad)}
-.toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);transition:transform .35s ease;background:var(--bad);color:#150403;padding:10px 16px;border-radius:2px;font-weight:600;z-index:9;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.toast.on{transform:translate(-50%,0)}
+.toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-200%);opacity:0;pointer-events:none;transition:transform .35s ease,opacity .35s ease;background:var(--bad);color:#150403;padding:10px 16px;border-radius:2px;font-weight:600;z-index:9;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.on{transform:translate(-50%,0);opacity:1}
 @media (prefers-reduced-motion:reduce){.toast,.split i,.bar i{transition:none}}
 .foot{margin-top:34px;color:var(--mut);font-size:12px;display:flex;gap:18px;flex-wrap:wrap}
 kbd{border:1px solid var(--edge);padding:0 5px;border-radius:2px;color:var(--fg)}

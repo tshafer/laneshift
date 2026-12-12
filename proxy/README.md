@@ -20,3 +20,9 @@ Route-map reverse proxy with shadow requests (see ARCHITECTURE.md §1, §9).
 - **Rate limit**: `rate_limit` on a route or a top-level default; same Redis keys as Laravel's `RateLimiter` (§11). Fails open if Redis is down.
 - **Bench**: `go run ./cmd/bench --base http://127.0.0.1:8080 --config ../demo/storage/laneshift/config.json --direct --out ../docs/bench/results.json`. Every proxied row is verified against `X-Laneshift-Lane`; a wrong lane or non-2xx aborts instead of publishing numbers.
 - Tests: `go test -race ./...` (Redis tests start a private `redis-server` and skip if it is not installed).
+
+## Round 3 (ARCHITECTURE.md §21-23)
+
+- **Canary** (`canary` on a route): `crc32(key) % percent` bucketing, live percent in the Redis hash `<prefix>laneshift:canary:<md5("METHODS|path")>`, automatic rollback on 5xx (or shadow diff) rate. Rates are fractions. Route key: methods upper-case, sorted, joined by `,`; give routes explicit `methods` so PHP computes the same key. Docs: `docs/features/canary.md`.
+- **Response cache** (`cache` on a route, plus optional `stale` seconds): entries and tag sets in Redis, `X-Laneshift-Cache-Tags` from lanes, `ForgetTag` (atomic Lua) exported as `Limiter.ForgetTag`. Bypasses requests with `Authorization` or a session cookie and answers with `Set-Cookie` or an uncovered `Vary`. Docs: `docs/features/response-cache.md`.
+- **Console**: `/__laneshift/console`, `/stats`, `/stream`. Loopback only without a token (and refused behind forwarding headers); with `console.token` / `--console-token` / `$LANESHIFT_CONSOLE_TOKEN` a bearer token is required from everyone. Docs: `docs/features/console.md`.
