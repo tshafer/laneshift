@@ -89,8 +89,8 @@ func (d *inertiaDemo) items(r *http.Request) []map[string]any {
 }
 
 // Lanes cannot create a session: send the visitor through PHP once (it sets the cookie and comes back).
-func (d *inertiaDemo) needSession(w http.ResponseWriter, req *laneshift.InertiaRequest) {
-	d.in.Send(w, req, d.in.Location("/demo/inertia/start?to="+url.QueryEscape(req.URL), req))
+func (d *inertiaDemo) needSession(w http.ResponseWriter, req *laneshift.InertiaRequest, back string) {
+	d.in.Send(w, req, d.in.Location("/demo/inertia/start?to="+url.QueryEscape(back), req))
 }
 
 func (d *inertiaDemo) page(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +102,7 @@ func (d *inertiaDemo) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Session == nil || req.Session.ID == "" {
-		d.needSession(w, req)
+		d.needSession(w, req, req.URL)
 		return
 	}
 	all := d.items(r)
@@ -142,7 +142,7 @@ func (d *inertiaDemo) store(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Session == nil || req.Session.ID == "" {
-		d.needSession(w, req)
+		d.needSession(w, req, inertiaBase) // a POST URL cannot be revisited
 		return
 	}
 	if !d.a.h.Raw().Sessions.VerifyCSRF(r, laneshift.FromContext(r.Context())) {

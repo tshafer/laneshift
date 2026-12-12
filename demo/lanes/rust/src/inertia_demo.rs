@@ -62,8 +62,8 @@ async fn auth_user(s: &AppState, session: &Session) -> J {
 }
 
 /// Lanes cannot create a session: send the visitor through PHP once (it sets the cookie and comes back).
-fn need_session(req: &InertiaRequest) -> Response {
-    let to = format!("/demo/inertia/start?to={}", req.url.replace('?', "%3F").replace('&', "%26"));
+fn need_session(req: &InertiaRequest, back: &str) -> Response {
+    let to = format!("/demo/inertia/start?to={}", back.replace('?', "%3F").replace('&', "%26"));
     out(inertia().finish(req, inertia().location(req, &to)))
 }
 
@@ -76,7 +76,7 @@ async fn page(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Respon
     let url = uri.path_and_query().map(|p| p.as_str()).unwrap_or(BASE);
     let req = InertiaRequest::new("GET", url, headers.clone()).with_origin(&origin(&headers));
     if !session.exists {
-        return need_session(&req);
+        return need_session(&req, &req.url);
     }
     let user = auth_user(&s, &session).await;
     let all = items(&s).await;
@@ -136,7 +136,7 @@ async fn store(State(s): State<AppState>, method: Method, uri: Uri, headers: Hea
     };
     let req = InertiaRequest::new(method.as_str(), uri.path(), headers.clone()).with_origin(&origin(&headers)).with_session(st.clone());
     if !session.exists {
-        return need_session(&req);
+        return need_session(&req, BASE); // a POST URL cannot be revisited
     }
     if !verify_csrf(&s.ls, &headers, None, &session) {
         return (StatusCode::from_u16(419).unwrap(), "CSRF token mismatch.").into_response();

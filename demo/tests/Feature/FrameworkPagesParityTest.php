@@ -98,6 +98,11 @@ class FrameworkPagesParityTest extends TestCase
                 $this->assertSame($lane, $r->header('X-Laneshift-Lane'), "$lane add item lane");
                 $this->assertContains($name, array_column($r->json('props.items'), 'name'), "$lane item saved");
 
+                if ($lane !== 'php') { // a POST without a session goes back to the page, never to the POST URL (405)
+                    $r = Http::withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => $page['version']])->post($this->base.$base.'/items', ['name' => 'no session', 'qty' => 1]);
+                    $this->assertStringEndsWith('/demo/inertia/start?to='.$base, urldecode($r->header('X-Inertia-Location')), "$lane add without session");
+                }
+
                 // livewire: shell from the lane, the component's update answered by PHP
                 $r = $this->http()->get($this->base.'/demo/livewire');
                 $this->assertSame([200, $lane], [$r->status(), $r->header('X-Laneshift-Lane')], "$lane livewire");
