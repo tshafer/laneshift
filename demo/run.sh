@@ -17,9 +17,21 @@ need cargo "https://rustup.rs"
 php -r 'exit(extension_loaded("redis") ? 0 : 1);' || { echo "missing the PHP redis extension (pecl install redis)"; exit 1; }
 
 PIDS=()
-cleanup() { echo; echo "stopping…"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; [ -f "$RUN/redis.pid" ] && kill "$(cat "$RUN/redis.pid")" 2>/dev/null || true; }
-trap cleanup EXIT INT TERM
-start() { local name=$1; shift; "$@" >"$RUN/$name.log" 2>&1 & PIDS+=($!); echo "  started $name (pid $!, log demo/.run/$name.log)"; }
+# Each service is its own process group (set -m in start), so stopping it also takes its children (php -S workers).
+cleanup() {
+  trap - EXIT; trap '' INT TERM HUP
+  echo; echo "stopping…"
+  for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -TERM -- "-$p" 2>/dev/null || true; done
+  [ -f "$RUN/redis.pid" ] && kill "$(cat "$RUN/redis.pid")" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6; do
+    local alive=; for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -0 -- "-$p" 2>/dev/null && alive=1; done
+    [ -z "$alive" ] && return; sleep 0.5
+  done
+  for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -KILL -- "-$p" 2>/dev/null || true; done
+}
+trap cleanup EXIT
+trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
+start() { local name=$1; shift; set -m; "$@" </dev/null >"$RUN/$name.log" 2>&1 & PIDS+=($!); set +m; echo "  started $name (pid $!, log demo/.run/$name.log)"; }
 
 say "Redis (private instance on port $REDIS_PORT, your own Redis on 6379 is not touched)"
 redis-cli -p "$REDIS_PORT" ping >/dev/null 2>&1 || { redis-server --port "$REDIS_PORT" --dir "$RUN" --pidfile "$RUN/redis.pid" --save "" --appendonly no --daemonize yes >/dev/null; sleep 0.5; }

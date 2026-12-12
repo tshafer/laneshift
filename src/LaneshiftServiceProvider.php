@@ -2,6 +2,7 @@
 
 namespace Laneshift;
 
+use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Support\ServiceProvider;
 use Laneshift\Commands\CacheForgetCommand;
 use Laneshift\Commands\CanaryCommand;
@@ -42,6 +43,9 @@ class LaneshiftServiceProvider extends ServiceProvider
                 report($e); // a broken contract must not take the whole app down; laneshift:contracts:generate/doctor print it
             }
         }
+        if ($this->app['config']->get('laneshift.health_route', true)) {
+            $this->healthRoute();
+        }
         if (! $this->app->runningInConsole()) {
             return;
         }
@@ -52,5 +56,15 @@ class LaneshiftServiceProvider extends ServiceProvider
             MakeLaneCommand::class, SuggestCommand::class, FlagsCommand::class, ComposeCommand::class,
             CanaryCommand::class, CacheForgetCommand::class, TopCommand::class, RoutesCommand::class, \Laneshift\Commands\MatrixCommand::class, ContractsGenerateCommand::class, ContractsDiffCommand::class, ContractsTestCommand::class, \Laneshift\Commands\FallbackCommand::class,
         ]);
+    }
+
+    /** The PHP lane's health check, same shape as the lanes'. A route the app defines itself replaces it. */
+    private function healthRoute(): void
+    {
+        // lanes answer health while the app is down, so PHP does too
+        PreventRequestsDuringMaintenance::except(Maintenance::HEALTH);
+        if (! $this->app->routesAreCached()) {
+            $this->app['router']->get(Maintenance::HEALTH, fn () => ['ok' => true, 'lane' => 'php', 'maintenance' => Maintenance::payload() !== null]);
+        }
     }
 }
