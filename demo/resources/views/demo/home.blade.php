@@ -50,6 +50,7 @@
  ['/demo/rcache','Response cache','The proxy caches a route; one PHP action invalidates it by tag.','php'],
  ['/demo/console','Live console','Lane latency, route hits, canary and cache state, in the browser and as laneshift:top.','php'],
  ['/demo/storage','Storage, broadcasting, cache tags','Local and S3 disks with signed URLs, multipart uploads, Pusher/Reverb events and auth, response-cache tags, from the Go lane.','go'],
+ ['/demo/livewire','Livewire stays on PHP','A real Livewire v3 counter next to a Rust-lane product list: the proxy pins /livewire/update to PHP while the API call moves, with the trace to prove it.','php'],
  ['/demo/bench','Benchmarks','The same endpoint in PHP, Rust and Go through the proxy, measured on this machine.','go'],
  ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.','php'],
  ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.','php'],
