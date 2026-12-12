@@ -18,6 +18,19 @@ Needs `php`, `composer`, `go`, `cargo`, `node`/`npm`, `redis-server` (the PHP `r
 is not on your PATH, `./run.sh` looks in DBngin (`/Users/Shared/DBngin/redis/*/bin`) and otherwise tells you what to install.
 Overrides: `PORT=9090` (the proxy, default 8080), `PHP_PORT=8123` (Laravel, default 8000; the next free port is used
 if it is taken), `REDIS_PORT` (private Redis, default 6390). Every URL is printed when the stack is up; Ctrl-C stops it all.
+### https://laneshift.test with Paddock
+
+```bash
+./paddock.sh        # registers: paddock proxy laneshift 8080 --secure --command "PORT={port} ./run.sh"
+open https://laneshift.test/
+```
+
+Paddock starts `./run.sh` on the first visit (the first run compiles Rust and Go, so give it a few minutes; the page
+Paddock shows meanwhile refreshes itself) and stops it when idle. `run.sh` honours `PORT`, so Paddock chooses the port.
+Behind Paddock the visitor's scheme and host reach Laravel: `laneshift-proxy` keeps `X-Forwarded-Proto/Host` from a
+loopback peer (and discards them from anyone else), so URLs, redirects and the session cookie (`Secure`, `SameSite=Lax`)
+are correct over https. No `APP_URL` or `SESSION_DOMAIN` change is needed; leave `SESSION_DOMAIN` unset.
+
 Demo login: `demo@example.com` / `password`. `./run.sh` wraps `demo/run.sh`, which does the actual building.
 
 Run selected routes of an existing Laravel app in **Rust** or **Go**, behind one domain.

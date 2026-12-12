@@ -1,0 +1,25 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"testing"
+)
+
+func fwd(remote string) http.Header {
+	in := &http.Request{Method: "GET", URL: &url.URL{Path: "/"}, Host: "laneshift.test", RemoteAddr: remote,
+		Header: http.Header{"X-Forwarded-Proto": {"https"}, "X-Forwarded-Host": {"laneshift.test"}}}
+	pr := &httputil.ProxyRequest{In: in, Out: in.Clone(in.Context())}
+	setForwarded(pr)
+	return pr.Out.Header
+}
+
+func TestForwardedProtoTrustedOnlyFromLoopback(t *testing.T) {
+	if h := fwd("127.0.0.1:5555"); h.Get("X-Forwarded-Proto") != "https" || h.Get("X-Forwarded-Host") != "laneshift.test" {
+		t.Errorf("loopback front should be trusted: %v", h)
+	}
+	if h := fwd("203.0.113.9:5555"); h.Get("X-Forwarded-Proto") != "http" || h.Get("X-Forwarded-Host") != "laneshift.test" && h.Get("X-Forwarded-Host") != "" {
+		t.Errorf("remote client must not set scheme: %v", h)
+	}
+}

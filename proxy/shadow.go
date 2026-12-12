@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -218,8 +219,19 @@ func redactQuery(raw string) string {
 // and sets X-Forwarded-For/Host/Proto from the real connection. Used by both
 // the primary and shadow paths so they stay identical.
 func setForwarded(pr *httputil.ProxyRequest) {
+	proto, host := pr.In.Header.Get("X-Forwarded-Proto"), pr.In.Header.Get("X-Forwarded-Host")
 	pr.Out.Header.Del("X-Forwarded-For")
 	pr.Out.Header.Del("Forwarded")
 	pr.Out.Header.Del("X-Real-Ip")
 	pr.SetXForwarded()
+	// A TLS-terminating front on this machine (Paddock, Caddy, a dev tunnel) is trusted for the
+	// scheme and host the visitor used; anyone else's X-Forwarded-Proto/Host is still discarded.
+	if ip, _, err := net.SplitHostPort(pr.In.RemoteAddr); err == nil && net.ParseIP(ip).IsLoopback() {
+		if proto == "http" || proto == "https" {
+			pr.Out.Header.Set("X-Forwarded-Proto", proto)
+		}
+		if host != "" {
+			pr.Out.Header.Set("X-Forwarded-Host", host)
+		}
+	}
 }
