@@ -3,7 +3,7 @@ use crate::models::Product;
 use axum::{
     extract::{Path, Query, State},
     http::{header, HeaderMap, HeaderValue, StatusCode, Uri},
-    response::{Html, IntoResponse, Redirect, Response},
+    response::{Html, IntoResponse, Response},
 };
 use laneshift::{Session, Value};
 use maud::{html, Markup, PreEscaped};
@@ -142,7 +142,7 @@ fn footer(c: &Ctx) -> Markup {
                 span id="sb-last" class="push" aria-live="polite" { span class="mut" { "no lane calls yet" } }
                 span class="hide-s" { kbd { "t" } " theme" }
             }
-            div class="cmp" id="cmp" hidden data-path=(c.sw) {
+            div class="cmp" id="cmp" hidden data-path=(e(&c.sw)) {
                 div class="cmp-head" { b { "Same page, three lanes" } " " span class="mut" { "fetched 3 warm-up + 20 timed times per lane from this browser; dev machine, includes proxy hop; no caching" } }
                 div class="cmp-body" id="cmp-body" { span class="mut" { "press Compare" } }
             }
@@ -162,7 +162,7 @@ async fn begin(s: &crate::AppState, headers: &HeaderMap, uri: &Uri, booted: bool
     if !sess.exists && !booted {
         let next = uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
         let enc: String = url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
-        return Err(Redirect::to(&format!("/lane/boot?next={enc}")).into_response());
+        return Err((StatusCode::FOUND, [(header::LOCATION, format!("/lane/boot?next={enc}"))]).into_response());
     }
     let email = match sess.user_id {
         Some(id) => sqlx::query_scalar::<_, String>("SELECT email FROM users WHERE id = ?1").bind(id).fetch_optional(&s.pool).await.ok().flatten(),
@@ -232,8 +232,8 @@ pub async fn shop(State(s): State<crate::AppState>, headers: HeaderMap, uri: Uri
             p class="mut" { "Showing " @if !q.is_empty() { "“" (e(&q)) "”" } " " @if !tag.is_empty() { "tagged " (e(&tag)) } " · " a href={(P) "/shop"} { "clear" } }
         }
         form method="get" action={(P) "/shop"} class="row" role="search" {
-            @if !tag.is_empty() { input type="hidden" name="tag" value=(tag); }
-            input name="q" value=(q) placeholder="Search products" aria-label="Search products"; button class="alt" { "Search" }
+            @if !tag.is_empty() { input type="hidden" name="tag" value=(e(&tag)); }
+            input name="q" value=(e(&q)) placeholder="Search products" aria-label="Search products"; button class="alt" { "Search" }
         }
         div class="grid" {
             @for p in &products {

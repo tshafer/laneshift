@@ -30,6 +30,7 @@ class LaneParityTest extends TestCase
 
     public static function normalize(string $html): string
     {
+        $html = preg_replace(['#\s+#', '#> <#', '# >#', '# />#'], [' ', '><', '>', '>'], $html);
         $html = preg_replace('#(name="csrf-token" content=|name="_token" value=)"[^"]*"#', '$1"X"', $html);
         $html = preg_replace('#/lane/(php|rust|go)/#', '/lane/L/', $html);
         $html = preg_replace('#class="(badge|pill) (php|rust|go)"#', 'class="$1 L"', $html);
@@ -39,9 +40,8 @@ class LaneParityTest extends TestCase
         $html = preg_replace('#Rendered by (Laravel|Rust|Go)#', 'Rendered by L', $html);
         $html = preg_replace('#data-lane="[a-z]+" href="/lane/L/#', 'href="/lane/L/', $html);
         $html = str_replace(['&#39;', '&#x27;'], '&#039;', $html);
-        $html = preg_replace('#\s+#', ' ', $html);
 
-        return trim(preg_replace(['#> <#', '# >#'], ['><', '>'], $html));
+        return trim($html);
     }
 
     public function test_pages_render_identically_in_every_lane(): void
