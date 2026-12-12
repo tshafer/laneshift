@@ -29,6 +29,7 @@ app, err := rails.Open("storage/laneshift/config.json") // module .../adapters/r
 
 s, err := app.Session(r)            // ErrNoSession for guests
 ok := app.VerifyCSRF(r, s)          // true for GET/HEAD
+http.ListenAndServe(addr, rails.MethodOverride(mux)) // if Rails forms use method: :put/:patch/:delete
 id, ok, err := app.UserID(r, rails.Auth{
     // Devise: return encrypted_password[0, 29] for the user
     DeviseScope: "user", DeviseSalt: saltFor,
@@ -46,7 +47,7 @@ let rails = laneshift_rails::Rails::open("storage/laneshift/config.json").await?
 
 let session = rails.session(&headers).await?;                 // None for guests
 let ok = rails.verify_csrf(&method, uri.path(), &headers,
-    CsrfParams { authenticity_token, method_override }, session.as_ref()); // you parse the form
+    authenticity_token, session.as_ref()); // you parse the form
 let user = rails.rails_user(&headers, |session_id| async move { /* SELECT user_id */ }).await?;
 let user = rails.devise_user(&session, "user", |id| async move { /* salt */ }).await?;
 rails.cache_read(key).await?; rails.cache_write(key, &value, ttl).await?;

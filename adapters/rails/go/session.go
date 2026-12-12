@@ -113,6 +113,26 @@ func numbers(v any) any {
 
 func secureEqual(a, b []byte) bool { return subtle.ConstantTimeCompare(a, b) == 1 }
 
+// MethodOverride is Rack::MethodOverride: a POST with `_method` (or
+// X-HTTP-Method-Override) of put, patch or delete becomes that method. Wrap your
+// router with it, so that routing and VerifyCSRF see the same method: Rails'
+// `form_with method: :delete` then reaches your DELETE handler.
+func MethodOverride(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			_, m := bodyParams(r)
+			if m == "" {
+				m = r.Header.Get("X-HTTP-Method-Override")
+			}
+			switch m = strings.ToUpper(m); m {
+			case http.MethodPut, http.MethodPatch, http.MethodDelete:
+				r.Method = m
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // VerifyCSRF mirrors ActionController's verified_request?: GET and HEAD pass;
 // anything else needs a matching Origin and authenticity token.
 func (a *App) VerifyCSRF(r *http.Request, s *Session) bool {
@@ -126,16 +146,7 @@ func (a *App) VerifyCSRF(r *http.Request, s *Session) bool {
 	if !ok || len(real) != 32 {
 		return false
 	}
-	param, override := bodyParams(r)
-	method := r.Method
-	if method == http.MethodPost { // Rack::MethodOverride
-		if override == "" {
-			override = r.Header.Get("X-HTTP-Method-Override")
-		}
-		if override != "" {
-			method = override
-		}
-	}
+	param, _ := bodyParams(r)
 	for _, encoded := range []string{param, r.Header.Get("X-CSRF-Token")} {
 		t, ok := decodeToken(encoded)
 		switch {
@@ -153,7 +164,7 @@ func (a *App) VerifyCSRF(r *http.Request, s *Session) bool {
 				return true
 			}
 			if a.Cfg.CSRF.PerForm &&
-				secureEqual(u, tokenHMAC(real, strings.TrimSuffix(r.URL.EscapedPath(), "/")+"#"+strings.ToLower(method))) {
+				secureEqual(u, tokenHMAC(real, strings.TrimSuffix(r.URL.EscapedPath(), "/")+"#"+strings.ToLower(r.Method))) {
 				return true
 			}
 		}

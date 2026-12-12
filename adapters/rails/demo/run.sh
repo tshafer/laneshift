@@ -1,46 +1,77 @@
 #!/usr/bin/env bash
-# Rails + Rust lane + Go lane behind laneshift-proxy. Needs ruby >= 3.2, go, cargo and a running Redis.
+# The whole demo with one command: Rails + Rust lane + Go lane behind laneshift-proxy.
 #   ./run.sh          serve on http://127.0.0.1:3920 until Ctrl-C
 #   ./run.sh smoke    start everything, run smoke.rb against the proxy, stop
 # SESSION_STORE=cache keeps sessions in Redis. REDIS_URL defaults to redis://127.0.0.1:6379/0.
+# Ports: PORT RAILS_PORT RUST_PORT GO_PORT.
 set -euo pipefail
 cd "$(dirname "$0")"
+die() { echo "run.sh: $*" >&2; exit 1; }
+listening() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null; }
+
+# Rails 8.1 needs Ruby >= 3.2. If the Ruby on PATH is older (macOS, an old rvm default), use Homebrew's.
+new_enough() { ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.2"))' 2>/dev/null; }
+if ! new_enough; then
+  unset GEM_HOME GEM_PATH RUBYOPT RUBYLIB BUNDLE_GEMFILE
+  for dir in /opt/homebrew/opt/ruby/bin /usr/local/opt/ruby/bin; do
+    [ -x "$dir/ruby" ] && PATH="$dir:$PATH" && break
+  done
+  hash -r
+  new_enough || die "need Ruby >= 3.2 (brew install ruby, or switch with rbenv/rvm)"
+fi
+for tool in bundle go cargo; do command -v "$tool" >/dev/null || die "'$tool' is not on PATH"; done
+
 RAILS_PORT=${RAILS_PORT:-3917} RUST_PORT=${RUST_PORT:-3918} GO_PORT=${GO_PORT:-3919} PORT=${PORT:-3920}
 export LANESHIFT_RAILS_URL=http://127.0.0.1:$RAILS_PORT
 export LANESHIFT_RUST_URL=http://127.0.0.1:$RUST_PORT LANESHIFT_GO_URL=http://127.0.0.1:$GO_PORT
 export LANESHIFT_CONFIG="$PWD/storage/laneshift/config.json" DEMO_DB="$PWD/storage/development.sqlite3"
+export REDIS_URL=${REDIS_URL:-redis://127.0.0.1:6379/0}
 export BUNDLE_PATH=vendor/bundle
 
 for p in "$RAILS_PORT" "$RUST_PORT" "$GO_PORT" "$PORT"; do
-  if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then echo "port $p is taken" >&2; exit 1; fi
+  listening 127.0.0.1 "$p" && die "port $p is taken (is the demo already running? or set PORT/RAILS_PORT/RUST_PORT/GO_PORT)"
 done
 
+pids=()
+trap 'kill ${pids[@]+"${pids[@]}"} 2>/dev/null || true' EXIT
 mkdir -p storage tmp
-bundle install --quiet
-bin/rails db:schema:load db:seed
-bin/rails laneshift:export
+
+echo "[1/4] gems";  bundle install --quiet
+
+redis_ok() { bundle exec ruby -e 'require "redis"; Redis.new(url: ENV["REDIS_URL"]).ping' 2>/dev/null; }
+if ! redis_ok; then
+  [[ $REDIS_URL =~ ^redis://(127\.0\.0\.1|localhost):([0-9]+) ]] && command -v redis-server >/dev/null ||
+    die "no Redis at $REDIS_URL (brew install redis && brew services start redis, or docker run -p 6379:6379 redis:7)"
+  redis-server --port "${BASH_REMATCH[2]}" --bind 127.0.0.1 --save '' >tmp/redis.log 2>&1 & pids+=($!)
+  for _ in $(seq 50); do redis_ok && break; sleep 0.2; done
+  redis_ok || die "could not start Redis; see demo/tmp/redis.log"
+fi
+
+echo "[2/4] database and route map"
+bin/rails db:schema:load db:seed >tmp/setup.log
+bin/rails laneshift:export >>tmp/setup.log
+echo "[3/4] building the Go lane, Rust lane and proxy (first run takes a few minutes)"
 (cd go && go build -o go-lane .)
 (cd rust && cargo build --quiet)
 (cd ../../../proxy && go build -o "$OLDPWD/tmp/laneshift-proxy" .)
 
-pids=()
-trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
+echo "[4/4] starting"
 bundle exec puma -b "tcp://127.0.0.1:$RAILS_PORT" config.ru >tmp/rails.log 2>&1 & pids+=($!)
 LISTEN=127.0.0.1:$RUST_PORT rust/target/debug/rust-lane >tmp/rust.log 2>&1 & pids+=($!)
 LISTEN=127.0.0.1:$GO_PORT go/go-lane >tmp/go.log 2>&1 & pids+=($!)
 tmp/laneshift-proxy --listen "127.0.0.1:$PORT" --config "$LANESHIFT_CONFIG" --access-log off >tmp/proxy.log 2>&1 & pids+=($!)
 
 for p in "$RAILS_PORT" "$RUST_PORT" "$GO_PORT" "$PORT"; do
-  for _ in $(seq 100); do
-    (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null && continue 2
+  for _ in $(seq 150); do
+    listening 127.0.0.1 "$p" && continue 2
     sleep 0.2
   done
-  echo "nothing came up on port $p; see demo/tmp/*.log" >&2; exit 1
+  die "nothing came up on port $p; see demo/tmp/*.log"
 done
 
 if [ "${1:-}" = smoke ]; then
   ruby smoke.rb "http://127.0.0.1:$PORT"
 else
-  echo "http://127.0.0.1:$PORT  (ada@example.com / correct-horse-demo)"
+  printf '\n  open  http://127.0.0.1:%s\n  sign in is filled in (ada@example.com). Ctrl-C stops everything.\n\n' "$PORT"
   wait
 fi
