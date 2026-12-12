@@ -32,4 +32,20 @@ class ConfigTest < Minitest::Test
     assert_equal '{"ok":true,"lane":"rails"}', app.call("PATH_INFO" => "/__laneshift/health")[2].join
     assert_equal 404, app.call("PATH_INFO" => "/")[0]
   end
+
+  def test_the_lane_name_is_data
+    was = Laneshift.config.name
+    Laneshift.config.name = "billing"
+    out = Laneshift.config.proxy_config
+    assert_equal "billing", out["origin"]
+    assert_equal [ "*" ], out.dig("lanes", "billing", "capabilities")
+    seen = nil
+    app = Laneshift::Health.new(->(env) { seen = env["HTTP_X_REQUEST_ID"]; [ 200, {}, [] ] })
+    assert_equal "billing", JSON.parse(app.call("PATH_INFO" => "/__laneshift/health")[2].join)["lane"]
+    app.call("PATH_INFO" => "/", "HTTP_X_LANESHIFT_REQUEST_ID" => "abc", "HTTP_TRACEPARENT" => "junk\n")
+    assert_equal "abc", seen
+    assert_raises(Laneshift::Error) { Laneshift.config.name = "Not A Slug" }
+  ensure
+    Laneshift.config.name = was
+  end
 end

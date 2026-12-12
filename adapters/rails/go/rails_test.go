@@ -29,6 +29,7 @@ type vector struct {
 		Raw  []byte
 		JSON json.RawMessage
 	} `json:"cache"`
+	Expired []byte `json:"expired_entry"`
 }
 
 type request struct {
@@ -228,6 +229,9 @@ func TestCacheStoreSession(t *testing.T) {
 
 func TestCacheEntries(t *testing.T) {
 	a, v := vectors(t, "cookie")
+	if got, found, err := a.decodeEntry(v.Expired); found || err != nil || len(v.Expired) == 0 {
+		t.Errorf("expired entry: got=%v found=%v err=%v", got, found, err)
+	}
 	for name, want := range v.Cache {
 		got, found, err := a.decodeEntry(want.Raw)
 		if err != nil || !found {
