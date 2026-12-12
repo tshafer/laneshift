@@ -57,7 +57,8 @@ whatever the fallback is; their pages say `pinned to PHP: needs artisan` where a
 | `/demo/serve-all` | POST | yes | no | no | writes the fallback override through Laneshift\Fallback |
 | `/shop*` | any | yes | no | no | Blade + Eloquent paginator; lane renderers (ws4-render-rust/go) are not on main yet |
 | `/cart*` | any | yes | no | no | session write and Blade; same |
-| `/checkout` | POST | yes | no | no | dispatches a Laravel job |
+| `/checkout` | any | yes | no | no | review page; placing the order writes the database and the session |
+| `/order/*` | GET | yes | no | no | Blade; same |
 | `/login` | any | yes | no | no | validation, flash and auth guard |
 | `/logout` | POST | yes | no | no | auth guard |
 | `/shared/*` | GET | yes | no | no | the shared header, menu and art-token assets every page loads; PHP serves them from site/public so a fallback lane can never unstyle the site |

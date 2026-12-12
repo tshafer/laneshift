@@ -51,7 +51,7 @@ class LaneParityTest extends TestCase
         preg_match('#name="csrf-token" content="([^"]+)"#', $shop, $t);
         preg_match('#/shop/([a-z0-9-]+)"#', $shop, $slug);
         preg_match('#href="/shop\?tag=([^"]+)"#', $shop, $tag);
-        $pages = ['/shop', '/shop?page=2', '/shop?q=lamp', '/shop?tag='.($tag[1] ?? 'x'), '/shop?tag='.($tag[1] ?? 'x').'&q=o', '/shop/'.$slug[1], '/cart'];
+        $pages = ['/shop', '/shop?page=2', '/shop?q=lamp', '/shop?tag='.($tag[1] ?? 'x'), '/shop?tag='.($tag[1] ?? 'x').'&q=o', '/shop/'.$slug[1], '/cart', '/checkout', '/order/1'];
 
         $check = function (string $page) use ($jar) {
             $out = [];
@@ -74,6 +74,7 @@ class LaneParityTest extends TestCase
         Http::withOptions(['cookies' => $jar])->withHeaders(['Referer' => $this->base.'/lane/php/shop'])->asForm()->withoutRedirecting()->post($this->base.'/cart/add', ['_token' => $t[1], 'product_id' => 1]);
         Http::withOptions(['cookies' => $jar])->withHeaders(['Referer' => $this->base.'/lane/php/shop'])->asForm()->withoutRedirecting()->post($this->base.'/cart/add', ['_token' => $t[1], 'product_id' => 2]);
         $check('/cart');
+        $check('/checkout');
         $check('/shop');
     }
 }
