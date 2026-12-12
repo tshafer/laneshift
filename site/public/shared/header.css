@@ -24,3 +24,4 @@
 .lsh-nav .lsh-gh-m{display:none}
 @media(max-width:699px){.lsh-search span,.lsh-search kbd{display:none}.lsh-in{gap:2px;padding-inline:12px}.lsh-nav a{padding:0 9px}.lsh-brand span{display:none}.lsh-gh{display:none}.lsh-nav .lsh-gh-m{display:flex}}
 @media(min-width:1100px){.lsh-in{padding-inline:24px}}
+@media(max-width:699px){.lsh-nav a[data-s=home],.lsh-nav a[data-s=features]{display:none}} /* phones: keep Docs, Demo and Shop in view */
