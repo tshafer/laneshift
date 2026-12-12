@@ -481,3 +481,10 @@ func TestInertiaSessionRedisRoundTrip(t *testing.T) {
 	}
 	_ = httptest.NewRecorder
 }
+
+func TestInertiaRawMessageCannotBreakOutOfTheScript(t *testing.T) {
+	got := EncodePHPJSON(map[string]any{"a": json.RawMessage(`{"x":"</script><b>"}`), "bad": json.RawMessage(`{nope`)}, true)
+	if strings.Contains(got, "<") || strings.Contains(got, ">") || !strings.Contains(got, `"bad":null`) {
+		t.Fatalf("unsafe: %s", got)
+	}
+}

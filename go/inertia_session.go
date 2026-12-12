@@ -392,8 +392,14 @@ func (m *SessionManager) store(ctx context.Context, id string, a *Array, isJSON,
 	if err != nil {
 		return err
 	}
-	// KeepTTL: like Laravel, the lifetime is refreshed by the PHP lane, not by us.
-	return m.Redis.Set(ctx, m.Prefix+id, b, redis.KeepTTL).Err()
+	// XX: never resurrect a session that logout/expiry deleted since we read it. KeepTTL: like Laravel, the
+	// lifetime is refreshed by the PHP lane, not by us. (The read-modify-write itself is not atomic, as in
+	// Laravel's own handler; a concurrent PHP save in that window wins or loses whole.)
+	ok, err := m.Redis.SetXX(ctx, m.Prefix+id, b, redis.KeepTTL).Result()
+	if err == nil && !ok {
+		return errors.New("laneshift: session vanished while updating it")
+	}
+	return err
 }
 
 // mutate is read-modify-write (not atomic, same as Laravel's own handler).

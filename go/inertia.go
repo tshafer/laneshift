@@ -1002,6 +1002,15 @@ func inertiaJSON(b *strings.Builder, v any, hexTag bool) {
 	case float64:
 		b.WriteString(phpFloat(x))
 	case json.RawMessage:
+		// A raw fragment is written as-is, so it must be valid JSON and, inside the HTML shell, free of < and >
+		// (only legal inside strings, where \u003C is equivalent): otherwise "</script>" would end the page script.
+		if !json.Valid(x) {
+			b.WriteString("null")
+			break
+		}
+		if hexTag {
+			x = bytes.ReplaceAll(bytes.ReplaceAll(x, []byte("<"), []byte(`\u003C`)), []byte(">"), []byte(`\u003E`))
+		}
 		b.Write(x)
 	case *omap:
 		b.WriteByte('{')

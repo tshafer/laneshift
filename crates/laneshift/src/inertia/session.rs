@@ -250,6 +250,8 @@ async fn update(ls: &Laneshift, id: &str, f: impl FnOnce(&mut Arr) -> bool) -> R
     if double {
         out = php::serialize(&Value::Str(out));
     }
-    let _: () = redis::cmd("SET").arg(&key).arg(out).arg("EX").arg(cfg.session.lifetime * 60).query_async(&mut c).await?;
-    Ok(())
+    // XX: never resurrect a session that logout/expiry deleted since we read it (the read-modify-write is not
+    // atomic, as in Laravel's own handler).
+    let set: Option<String> = redis::cmd("SET").arg(&key).arg(out).arg("XX").arg("EX").arg(cfg.session.lifetime * 60).query_async(&mut c).await?;
+    set.map(|_| ()).ok_or_else(|| Error::Config("session vanished while updating it".into()))
 }
