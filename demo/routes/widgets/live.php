@@ -1,6 +1,7 @@
 <?php
 // Docs widgets that show the real stack: the PHP side of the Inertia echo, the fallback probe, and the two artisan-only
 // generators (suggest, models). The Rust and Go lanes serve /lane/{rust,go}/widgets/inertia and /demo/widgets/probe too.
+use App\Http\Controllers\Widgets\GenerateController;
 use App\Http\Controllers\Widgets\InertiaWidget;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
@@ -9,6 +10,15 @@ use Laneshift\Models\Generator;
 
 // No web group: the handler swaps in its own array session and writes nothing.
 Route::post('/lane/php/widgets/inertia', fn (\Illuminate\Http\Request $r) => InertiaWidget::run($r))->withoutMiddleware('web')->middleware('throttle:120,1,widgets-inertia');
+
+// The generator widgets: pure package generators, read-only, no session.
+Route::post('/lane/php/widgets/compose', [GenerateController::class, 'compose'])->withoutMiddleware('web')->middleware('throttle:120,1,widgets-compose');
+Route::post('/lane/php/widgets/proxy', [GenerateController::class, 'proxy'])->withoutMiddleware('web')->middleware('throttle:240,1,widgets-proxy');
+Route::get('/lane/php/widgets/contracts', [GenerateController::class, 'contracts'])->withoutMiddleware('web')->middleware('throttle:60,1,widgets-contracts');
+Route::post('/lane/php/widgets/make-lane', [GenerateController::class, 'makeLane'])->withoutMiddleware('web')->middleware('throttle:60,1,widgets-make-lane');
+
+Route::post('/lane/php/widgets/flags', [GenerateController::class, 'flags'])->withoutMiddleware('web')->middleware('throttle:240,1,widgets-flags');
+Route::post('/lane/php/widgets/maintenance', [GenerateController::class, 'maintenance'])->withoutMiddleware('web')->middleware('throttle:240,1,widgets-maintenance');
 
 // Matched by no route in config/laneshift.php, so the fallback lane answers it. ?down=1 makes a Rust or Go lane answer 503.
 Route::get('/demo/widgets/probe', fn () => response()->json(['lane' => 'php', 'ok' => true]))->withoutMiddleware('web');

@@ -130,3 +130,6 @@ Code: `app/Http/Controllers/LaneParityController.php`, routes `routes/widgets/la
 `POST /lane/{php,rust,go}/widgets/inertia` (runs the posted request through that lane's Inertia engine, writes nothing) and
 `GET /demo/widgets/probe` (matched by no route, so the fallback lane answers; `?down=1` makes rust/go answer 503).
 `GET /lane/php/widgets/{suggest,models}` are PHP only: they are artisan commands.
+
+The other `/lane/php/widgets/*` routes (compose, proxy, contracts, make-lane, suggest, models, flags, maintenance) are PHP-only on
+purpose: they run the package's artisan generators and reference classes, which only exist in PHP.
