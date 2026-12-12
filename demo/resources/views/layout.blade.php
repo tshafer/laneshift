@@ -37,6 +37,7 @@
     <span>ttfb <b class="ms" id="sb-ttfb">…</b></span>
     <span class="hide-s">load <b class="ms" id="sb-load">…</b></span>
     <span id="sb-last" class="push" aria-live="polite"><span class="mut">no lane calls yet</span></span>
+    @include('demo.serve-all')
     <span class="hide-s"><kbd>t</kbd> theme</span>
   </div>
 </footer>

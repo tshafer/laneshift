@@ -1,7 +1,7 @@
 @extends('layout')
 @section('title','One shop, three lanes')
 @section('content')
-@php $routes = config('laneshift.routes'); @endphp
+@php $routes = config('laneshift.routes'); $fb = config('laneshift.fallback_lane', 'php'); @endphp
 <section class="hero">
   <div>
     <p class="prompt"><b>$</b> php artisan laneshift:proxy</p>
@@ -17,7 +17,7 @@
       @foreach ($routes as $i => $r)
         <tr class="{{ $r['lane'] }}" data-i="{{ $i }}"><td class="n">{{ $i + 1 }}</td><td><code>{{ $r['path'] }}</code></td><td class="mut">{{ implode(',', $r['methods'] ?? ['*']) }}{{ ($r['shadow'] ?? false) ? ' · shadow' : '' }}</td><td><span class="badge {{ $r['lane'] }}">{{ $r['lane'] }}</span></td></tr>
       @endforeach
-        <tr class="php" data-i="fallback"><td class="n">∗</td><td><code>everything else</code></td><td class="mut">*</td><td><span class="badge php">php</span></td></tr>
+        <tr class="{{ $fb }}" data-i="fallback"><td class="n">∗</td><td><code>everything else</code></td><td class="mut">*</td><td><span class="badge {{ $fb }}">{{ $fb }}</span></td></tr>
       </tbody></table>
       <div class="pipe" id="pipe" aria-hidden="true"><svg preserveAspectRatio="none"></svg></div>
     </div>

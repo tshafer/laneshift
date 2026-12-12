@@ -115,14 +115,20 @@ class DemoController extends Controller
         return view('demo.models', ['generated' => $generated]);
     }
 
+    /** The page is a static shell any lane can serve; the report and the CLI output come from shadowData (pinned to PHP). */
     public function shadow()
+    {
+        return view('demo.shadow', ['path' => config('laneshift.shadow.report')]);
+    }
+
+    public function shadowData()
     {
         $path = config('laneshift.shadow.report');
         $lines = File::exists($path) ? array_slice(file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), -200) : [];
         $rows = array_values(array_filter(array_map(fn ($l) => json_decode($l, true), $lines)));
         $rows = array_reverse($rows);
 
-        return view('demo.shadow', [
+        return view('demo.shadow-data', [
             'rows' => array_slice($rows, 0, 40),
             'total' => count($rows),
             'status_ok' => count(array_filter($rows, fn ($r) => $r['status_match'] ?? false)),

@@ -108,6 +108,7 @@ func main() {
 	r3, err := newRound3(a, cfg, laneshift.NewResponseCacheFromConfig(rdb, cfg), r2.demoPost, port)
 	must(err)
 	r3.routes(mux)
+	newPages(a).routes(mux) // fallback lane: exported pages + static pass-through (pages.go)
 	// request id + traceparent outermost; maintenance mode after sessions so it can read cookies only it owns.
 	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: r2.tracing.Middleware(a.sessions.Middleware(r2.maint.Middleware(mux)))}
 	go func() {

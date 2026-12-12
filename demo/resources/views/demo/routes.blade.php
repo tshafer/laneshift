@@ -1,6 +1,7 @@
 @extends('layout')
 @section('title','Route map')
 @section('content')
+@include('demo.partials.pin-note')
 <h1>Route map</h1>
 <p class="lead">From <code>config/laneshift.php</code>. First match wins, PHP is the fallback. The proxy reads the exported JSON and sends each request to its lane.</p>
 <div class="card"><table><tr><th>Path</th><th>Lane</th><th>Methods</th><th>Shadow</th></tr>

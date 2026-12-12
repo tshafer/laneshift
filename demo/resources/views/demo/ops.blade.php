@@ -1,6 +1,7 @@
 @extends('layout')
 @section('title','Ops: maintenance, flags, suggest, compose')
 @section('content')
+@include('demo.partials.pin-note')
 <h1>Ops</h1>
 <p class="lead">Four round-2 tools. Maintenance mode and feature flags are <em>shared</em>: PHP writes them, the Rust and Go lanes read the same file and the same Redis key.</p>
 

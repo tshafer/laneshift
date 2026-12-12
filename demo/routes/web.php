@@ -91,5 +91,8 @@ Route::get('/site/{path?}', [DemoController::class, 'site'])->where('path', '.*'
 // The built documentation site (docs/.vitepress/dist), served from the same origin.
 Route::get('/docs/{path?}', [DemoController::class, 'docs'])->where('path', '.*');
 
+// Fallback lane switch, session boot for lanes, shadow report fragment (ARCHITECTURE §29).
+require __DIR__.'/serve.php';
+
 // Every lane answers the health contract; the proxy aggregates it.
 Route::get('/__laneshift/health', fn () => response()->json(['ok' => true, 'lane' => 'php']));

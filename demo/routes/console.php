@@ -2,6 +2,8 @@
 
 use Illuminate\Support\Facades\Artisan;
 
+require __DIR__.'/serve-console.php';
+
 Artisan::command('demo:ping', fn () => $this->info('pong'))->purpose('Sanity check');
 
 // laneshift:export-config plus the keys the package's exporter does not carry yet (rate_limit).
