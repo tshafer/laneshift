@@ -1,4 +1,5 @@
 /* Mega-menu: content is data, behaviour is ~80 lines. Docs links are the pages that exist under docs/ (vitepress, cleanUrls). */
+import { emblem, NAV_ICON } from './art.js'
 const D = '../docs/'
 const ICONS = {
   route: 'M3 5h5l4 5h5M3 10h5M3 15h5l4-5', proxy: 'M2 10h5M13 10h5M7 5h6v10H7z', health: 'M2 10h4l2-5 3 10 2-5h5',
@@ -11,7 +12,7 @@ const ICONS = {
   book: 'M4 3h9a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3zM4 14a3 3 0 0 1 3-3h9', bolt: 'M11 2L4 11h5l-1 7 7-9h-5z',
   nodes: 'M5 5h3v3H5zM12 12h3v3h-3zM6.5 8v4.5H12', code: 'M7 6l-4 4 4 4M13 6l4 4-4 4', swap: 'M3 7h12l-3-3M17 13H5l3 3', warn: 'M10 3l8 14H2zM10 8v4M10 14.5v.5',
 }
-const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="./art/icons.svg#ls-${NAV_ICON[n]}"/></svg>`
 const item = ([i, t, d, h, lane]) => `<a class="mm-card" href="${h}"${lane ? ` style="--c:var(--lane-${lane})"` : ''}>${ic(i)}<span><b>${t}</b><small>${d}</small></span></a>`
 const group = (label, items) => `<div class="mm-group"><p class="mm-label">${label}</p>${items.map(item).join('')}</div>`
 
@@ -42,11 +43,6 @@ const DOCS = `<div class="mm-cols docs">${
 <div class="mm-feat static"><svg viewBox="0 0 260 150" aria-hidden="true">${cube(130, 20, 20, 'var(--signal)')}${cube(88, 70, 20, 'var(--lane-rust)', .9)}${cube(172, 70, 20, 'var(--lane-go)', .9)}<path class="flow" d="M130 62v10M104 90h-4M156 90h4" stroke="var(--signal)" fill="none"/></svg>
 <b>Start in two commands</b><code>composer require dply-io/laneshift</code><code>php artisan laneshift:install</code><a class="mm-go" href="${D}quick-start">Quick start <i aria-hidden="true">→</i></a></div>`
 
-const emblem = {
-  rust: `<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--lane-rust)">${[0, 45, 90, 135].map(r => `<rect x="27" y="6" width="10" height="52" rx="2" transform="rotate(${r} 32 32)" opacity=".85"/>`).join('')}</g><circle cx="32" cy="32" r="15" fill="var(--popover)" stroke="var(--lane-rust)" stroke-width="3"/><path d="M12 50c-5-2-7-8-4-12M52 50c5-2 7-8 4-12" stroke="var(--lane-rust)" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="27" cy="30" r="2.5" fill="var(--lane-rust)"/><circle cx="37" cy="30" r="2.5" fill="var(--lane-rust)"/></svg>`,
-  go: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 52V30a18 18 0 0 1 36 0v22z" fill="var(--lane-go)" fill-opacity=".85"/><circle cx="25" cy="30" r="7" fill="var(--popover)"/><circle cx="39" cy="30" r="7" fill="var(--popover)"/><circle cx="26" cy="31" r="3" fill="var(--lane-go)"/><circle cx="40" cy="31" r="3" fill="var(--lane-go)"/><path d="M28 41h8" stroke="var(--popover)" stroke-width="3" stroke-linecap="round"/><path d="M14 52h36" stroke="var(--lane-go)" stroke-width="3"/></svg>`,
-  php: `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="30" rx="18" ry="16" fill="var(--lane-php)" fill-opacity=".85"/><ellipse cx="12" cy="30" rx="7" ry="12" fill="var(--lane-php)" fill-opacity=".5"/><ellipse cx="52" cy="30" rx="7" ry="12" fill="var(--lane-php)" fill-opacity=".5"/><path d="M32 34v14c0 6 8 6 8 0" stroke="var(--lane-php)" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="25" cy="26" r="2.5" fill="var(--popover)"/><circle cx="39" cy="26" r="2.5" fill="var(--popover)"/></svg>`,
-}
 const LANES = [
   ['rust', 'Rust', 'CPU-bound and latency-sensitive: search, parsing, serialization.', 'Session::load(&amp;req)?', D + 'reference/rust'],
   ['go', 'Go', 'I/O-heavy and streaming: exports, fan-out, webhooks.', 'LoadSession(r)', D + 'reference/go'],

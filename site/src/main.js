@@ -1,5 +1,7 @@
 import './style.css'
 import { initNav } from './nav.js'
+import { icon, FEATURE_ICON } from './art.js'
+import { tile, scene, platform } from './iso.js'
 
 const $ = (s, r = document) => r.querySelector(s)
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
@@ -47,7 +49,7 @@ const ROUND2 = {
   18: ['Flags and maintenance', 'php artisan down and shared feature flags with percentage rollouts, honoured by every lane.'],
   19: ['Docker compose', 'laneshift:compose writes a compose file and Dockerfiles for PHP, Rust, Go and the proxy.'],
 }
-const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
+const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div>${FEATURE_ICON[n] ? icon(FEATURE_ICON[n]) : ''}<h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
 $('#feat').innerHTML = FEATURES.map((f, i) => cell(i + 1, ...f)).join('')
 $('#feat2').innerHTML = Object.keys(ROUND2).map(Number).sort((a, b) => a - b).map(n => cell(n, ...ROUND2[n])).join('')
 
@@ -78,30 +80,56 @@ function route(rules, method, path) {
   return { hit: null, trace }
 }
 
-/* ---------- hero router ---------- */
-const DEMO_MAP = parseMap(`/search* rust
-/export/* go GET,POST
-/api/v2/* rust shadow`).rules
-const STREAM = [['GET', '/search?q=lamp'], ['GET', '/shop'], ['GET', '/export/orders.csv'], ['POST', '/cart/add'], ['GET', '/api/v2/products'], ['GET', '/search?q=desk'], ['POST', '/export/orders'], ['GET', '/login'], ['GET', '/api/v2/products?page=2']]
-const rtEl = $('#rt'), pk = $('#packets'), NS = 'http://www.w3.org/2000/svg'
-const COLOR = { rust: 'var(--lane-rust)', go: 'var(--lane-go)', php: 'var(--lane-php)' }
-let routed = 0
-function fly(pathId, color, dash) {
-  const path = $(pathId); if (!path) return
-  const len = path.getTotalLength(), c = document.createElementNS(NS, 'circle')
-  c.setAttribute('r', 4); c.setAttribute('class', 'packet'); c.style.fill = dash ? 'none' : color; c.style.color = color
-  if (dash) { c.style.stroke = color; c.style.strokeWidth = 1.5 }
-  pk.appendChild(c)
-  const t0 = performance.now(), D = 560
-  const step = t => { const k = Math.min(1, (t - t0) / D), pt = path.getPointAtLength(k * len); c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y); k < 1 ? requestAnimationFrame(step) : c.remove() }
-  requestAnimationFrame(step)
+/* ---------- hero platform: each tile is a route; click cycles its lane, the route map below follows ---------- */
+const TILES = [
+  ['/search', '/search', '/search*'], ['/export', '/export/orders', '/export/*', 'GET'], ['/api/v2/products', '/api/v2/products', '/api/v2/*'], ['/webhooks', '/webhooks/stripe', '/webhooks/*', 'POST'],
+  ['/shop', '/shop/desk-lamp', '/shop/*'], ['/login', '/login', '/login', 'POST'], ['/cart', '/cart/add', '/cart*', 'POST'], ['/lane/rust/ping', '/lane/rust/ping', '/lane/rust/ping'],
+].map(([label, sample, pattern, method = 'GET'], i) => ({ label, sample, pattern, method, i, lane: 'php', gx: .3 + (i % 2) * 3.1, gy: .4 + Math.floor(i / 2) * 1.3 }))
+const platEl = $('#plat'), tip = $('#ptip'), rtEl = $('#rt'), NEXT = { php: 'rust', rust: 'go', go: 'php' }
+const tileOpts = t => ({ gx: t.gx, gy: t.gy, w: 2.6, d: 1, s: 50, ox: 254, oy: 20, label: t.label, lane: t.lane, attrs: ` data-i="${t.i}" tabindex="0" role="button" aria-label="${t.label}: ${t.lane} lane. Press to move to ${NEXT[t.lane]}" style="--n:${t.i}"` })
+platEl.innerHTML = platform({ cols: 5.9, rows: 5.6, s: 50, ox: 254, oy: 20, thick: 14 }) + scene(TILES.map(tileOpts))
+if (!reduced) { platEl.classList.add('pre'); new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { platEl.classList.remove('pre'); platEl.classList.add('build'); setTimeout(() => platEl.classList.remove('build'), 1800); o.disconnect() } }, { threshold: .2 }).observe(platEl) }
+const tileEl = t => platEl.querySelector(`.tile[data-i="${t.i}"]`)
+function setLane(t, lane, pop) {
+  if (t.lane === lane) return
+  t.lane = lane
+  const old = tileEl(t), tmp = document.createElementNS(NS, 'g'); tmp.innerHTML = tile({ ...tileOpts(t), cls: pop && !reduced ? 'pop' : '' })
+  old.replaceWith(tmp.firstChild)
 }
+const NS = 'http://www.w3.org/2000/svg'
+function syncTiles(pop) { // map text -> tile lanes
+  const { rules } = parseMap($('#map').value)
+  for (const t of TILES) { const { hit } = route(rules, t.method, t.sample); setLane(t, hit ? hit.lane : 'php', pop) }
+}
+function cycle(t) { // tile -> map text
+  const el = $('#map'), next = NEXT[t.lane], lines = el.value.split('\n')
+  const at = lines.findIndex(l => l.replace(/#.*/, '').trim().split(/\s+/)[0] === t.pattern)
+  if (next === 'php') { if (at >= 0) lines.splice(at, 1) } else {
+    const tail = t.method === 'POST' ? '  POST' : ''
+    if (at >= 0) lines[at] = lines[at].replace(/^(\s*\S+\s+)(rust|go|php)/, `$1${next}`)
+    else lines.push(`${t.pattern}  ${next}${tail}`)
+  }
+  el.value = lines.join('\n').replace(/\n+$/, ''); el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+platEl.addEventListener('click', e => { const g = e.target.closest('.tile'); if (g) cycle(TILES[g.dataset.i]) })
+platEl.addEventListener('keydown', e => { const g = e.target.closest('.tile'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); cycle(TILES[g.dataset.i]) } })
+function showTip(g) {
+  const t = TILES[g.dataset.i], { rules } = parseMap($('#map').value), { hit } = route(rules, t.method, t.sample)
+  tip.innerHTML = `<b>${esc(t.method)} ${esc(t.sample)}</b><span class="tag ${t.lane}">${t.lane}</span><small>${hit ? `${esc(hit.path)}${hit.methods ? ' [' + hit.methods.join(',') + ']' : ''}${hit.shadow ? ' shadow' : ''} · line ${hit.line}` : 'no rule · PHP fallback'}</small><em>click: ${t.lane} → ${NEXT[t.lane]}</em>`
+  const r = g.getBoundingClientRect(), w = $('#plat-wrap').getBoundingClientRect()
+  tip.hidden = false; tip.style.left = Math.min(Math.max(r.left - w.left + r.width / 2, 100), w.width - 100) + 'px'; tip.style.top = (r.top - w.top - 6) + 'px'
+}
+platEl.addEventListener('pointerover', e => { const g = e.target.closest('.tile'); g ? showTip(g) : (tip.hidden = true) })
+platEl.addEventListener('pointerleave', () => (tip.hidden = true))
+platEl.addEventListener('focusin', e => { const g = e.target.closest('.tile'); if (g) showTip(g) }); platEl.addEventListener('focusout', () => (tip.hidden = true))
+
+// ambient traffic: a request lands on its tile (port flashes, tile lifts) and is logged below
+const STREAM = [['GET', '/search?q=lamp'], ['GET', '/shop/desk-lamp'], ['GET', '/export/orders'], ['POST', '/cart/add'], ['GET', '/api/v2/products'], ['GET', '/search?q=desk'], ['POST', '/webhooks/stripe'], ['POST', '/login']]
+let routed = 0
 function tick(i) {
-  const [m, p] = STREAM[i % STREAM.length], { hit } = route(DEMO_MAP, m, p), lane = hit ? hit.lane : 'php'
-  $$('.node', $('#router')).forEach(n => n.classList.remove('on'))
-  $('#n-' + lane).classList.add('on')
-  fly('#p-in', 'var(--signal)')
-  setTimeout(() => { fly('#p-' + lane, COLOR[lane]); if (hit && hit.shadow && ['GET', 'HEAD'].includes(m)) fly('#p-php', COLOR.php, true) }, 520)
+  const [m, p] = STREAM[i % STREAM.length], { rules } = parseMap($('#map').value), { hit } = route(rules, m, p), lane = hit ? hit.lane : 'php'
+  const t = TILES.find(x => x.method === m && x.sample.split('?')[0].startsWith(x.pattern.replace('*', '')) && p.startsWith(x.pattern.replace('*', '')))
+  if (t) { const g = tileEl(t); g.classList.remove('hit'); void g.getBoundingClientRect(); g.classList.add('hit'); setTimeout(() => g.classList.remove('hit'), 1100) }
   const li = document.createElement('li'); li.className = 'new'
   li.innerHTML = `<span class="dot ${lane}"></span><span class="m">${m}</span><span>${esc(p)}</span><span class="tag ${lane}">${lane}</span><b>${hit && hit.shadow ? '<span class="tag shadow">+php</span>' : ''}</b>`
   rtEl.prepend(li); setTimeout(() => li.classList.remove('new'), 900)
@@ -109,10 +137,10 @@ function tick(i) {
   $('#rt-count').textContent = `${++routed} routed`
 }
 if (reduced) { for (let i = 4; i >= 0; i--) tick(i) } else {
-  let i = 0, timer, vis = true
-  const loop = () => { if (vis && !document.hidden) tick(i++); timer = setTimeout(loop, 1500) }
+  let i = 0, vis = true
+  const loop = () => { if (vis && !document.hidden) tick(i++); setTimeout(loop, 1700) }
   new IntersectionObserver(e => (vis = e[0].isIntersecting)).observe($('#router'))
-  tick(i++); timer = setTimeout(loop, 1500)
+  tick(i++); setTimeout(loop, 1700)
 }
 
 /* ---------- playground ---------- */
@@ -136,6 +164,7 @@ function render() {
   + trace.filter(t => !t.hit && t.okPath && !t.okM).map(t => `<li class="skip2"><span></span><span>${esc(t.r.path)} matched path, not method ${m}</span><span></span></li>`).join('')
 }
 ;[mapEl, pathEl, methEl].forEach(e => e.addEventListener('input', render)); render()
+mapEl.addEventListener('input', () => syncTiles(true)); syncTiles(false)
 
 /* ---------- code tabs ---------- */
 const tabs = $$('[role=tab]', $('#codebox'))
