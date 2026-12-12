@@ -2,6 +2,7 @@
 import DefaultTheme from 'vitepress/theme'
 import { useData, useRoute } from 'vitepress'
 import { nextTick, onMounted, watch } from 'vue'
+import ArtHero from './ArtHero.vue'
 
 const { isDark } = useData()
 const route = useRoute()
@@ -31,5 +32,7 @@ watch(() => route.path, () => nextTick(() => setTimeout(tagTabs, 50)))
 </script>
 
 <template>
-  <DefaultTheme.Layout />
+  <DefaultTheme.Layout>
+    <template #doc-before><ArtHero /></template>
+  </DefaultTheme.Layout>
 </template>

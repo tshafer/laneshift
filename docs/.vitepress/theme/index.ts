@@ -3,8 +3,11 @@ import type { Theme } from 'vitepress'
 import Layout from './Layout.vue'
 import RouteHero from './RouteHero.vue'
 import BenchResults from './BenchResults.vue'
+import IconGallery from './IconGallery.vue'
 import './tokens.css'
 import './console.css'
+import './art/art.css'
+import './art/sidebar.gen.css'
 
 export default {
   extends: DefaultTheme,
@@ -12,5 +15,6 @@ export default {
   enhanceApp({ app }) {
     app.component('RouteHero', RouteHero)
     app.component('BenchResults', BenchResults)
+    app.component('IconGallery', IconGallery)
   },
 } satisfies Theme
