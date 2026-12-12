@@ -124,7 +124,12 @@ fn footer(c: &Ctx) -> Markup {
                 div class="cmp-head" { b { "Same page, three lanes" } " " span class="mut" { "fetched 3 warm-up + 20 timed times per lane from this browser; dev machine, includes proxy hop; no caching" } }
                 div class="cmp-body" id="cmp-body" { span class="mut" { "press Compare" } }
             }
-            (PreEscaped(r##"<div class="sb-explain" id="sb-explain" hidden>
+            (PreEscaped(EXPLAIN))
+        }
+    }
+}
+
+const EXPLAIN: &str = r#"<div class="sb-explain" id="sb-explain" hidden>
     <b>Reading the bar</b>
     <dl>
       <dt><span class="badge php">lane</span> built this page</dt><dd>Which lane rendered the HTML you are looking at. Use <i>switch to</i> to render the same page with another lane.</dd>
@@ -133,10 +138,7 @@ fn footer(c: &Ctx) -> Markup {
       <dt>php 17 <i>(14)</i> 33 <i>(22)</i> …</dt><dd>Your last 5 loads of this page with that lane, oldest first. The big number is the first byte; the small one in brackets is how long the lane itself spent rendering (the <code>Server-Timing: render</code> header). The gap between them is the network and the proxy. A dash means that lane has not been tried yet: click its pill.</dd>
       <dt>last call</dt><dd>The most recent API request this page made: which lane answered it and how long it took.</dd>
     </dl>
-  </div>"##))
-        }
-    }
-}
+  </div>"#;
 
 struct Req {
     started: Instant,

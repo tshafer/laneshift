@@ -12,12 +12,16 @@ class DemoMenu
         $cfg = config('demo-pages');
         $docs = realpath(base_path('../docs')) ?: '';
         $pages = [];
+        $proven = self::proven();
         foreach ($cfg['pages'] as $p) {
             $g = $p['guard'] ?? null; // pages that land later are listed only once their route / class exists
             if ($g && ! (isset($g['route']) ? Route::has($g['route']) : class_exists($g['class']))) {
                 continue;
             }
             unset($p['guard']);
+            if (isset($proven[$p['key']])) {
+                $p['lanes'] = $proven[$p['key']];   // what scripts/verify-lanes.sh proved against the live stack, not what a person typed
+            }
             if (isset($p['docs']) && ! is_file("$docs/{$p['docs']}.md") && ! is_file("$docs/{$p['docs']}/index.md")) {
                 unset($p['docs']);
             }
@@ -34,6 +38,26 @@ class DemoMenu
             'pages' => $pages,
             'serveAll' => class_exists('App\Http\Controllers\ServeAllController'),
         ];
+    }
+
+    /** @return array<string,list<string>> page key => lanes whose checks all passed; written by `scripts/verify-lanes.sh --write-lanes` */
+    public static function proven(): array
+    {
+        $f = config_path('demo-lanes.json');
+
+        return is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : [];
+    }
+
+    /** Lane badges for the page at this path (or key), for the page header. */
+    public static function lanesFor(string $path, ?string $key = null): ?array
+    {
+        foreach (self::data()['pages'] as $p) {
+            if (($key && $p['key'] === $key) || $p['href'] === $path) {
+                return $p['lanes'];
+            }
+        }
+
+        return null;
     }
 
     /** @return array<string,string> symbol key => inner svg of site/public/art/demo-iso.svg (built by scripts/art/demo-iso.mjs) */

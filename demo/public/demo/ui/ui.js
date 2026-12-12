@@ -93,7 +93,7 @@
     if (typeof el === 'string') el = $(el); if (!el) return;
     let pretty = r.body; try { pretty = JSON.stringify(JSON.parse(r.body), null, 2); } catch (_) {}
     if (pretty.length > 6000) pretty = pretty.slice(0, 6000) + '\n…';
-    const h = r.headers || {}, chips = [['x-served-by', 'served-by'], ['server-timing', 'server-timing'], ['x-laneshift-request-id', 'request-id'], ['retry-after', 'retry-after'], ['content-type', 'type']]
+    const h = r.headers || {}, chips = [['x-laneshift-lane', 'lane'], ['server-timing', 'server-timing'], ['x-laneshift-request-id', 'request-id'], ['retry-after', 'retry-after'], ['content-type', 'type']]
       .filter(([k]) => h[k]).map(([k, n]) => `<span>${n}: <b>${esc(h[k].slice(0, 44))}</b></span>`).join('');
     el.innerHTML = `<div class="who">${badge(r.lane)} <span class="badge ${r.ok ? 'ok' : 'bad'}">HTTP ${r.status}</span> <span class="ms">${r.ms.toFixed(1)} ms</span><span class="mut">round trip</span> ${extra}</div>${chips ? `<div class="hdrs">${chips}</div>` : ''}<details class="raw"${pretty.length < 700 ? ' open' : ''}><summary>raw response</summary><pre></pre></details>`;
     $('pre', el).textContent = pretty; LS.count($('.ms', el), r.ms);

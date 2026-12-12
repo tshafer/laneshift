@@ -6,7 +6,6 @@ package main
 
 import (
 	"net/http"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -102,16 +101,6 @@ func (p *parity) updateProduct(w http.ResponseWriter, r *http.Request) {
 
 // info: lane, runtime, uptime, maintenance, flags and the proxy's request ids. Console, ops, doctor, route map
 // and the livewire sibling list query it per lane (health stays at /__laneshift/health).
-func (p *parity) info(w http.ResponseWriter, r *http.Request) {
-	_, down, _ := p.h.Raw().Maint.Data(r.Context())
-	flags := map[string]bool{}
-	for _, n := range demoFlags {
-		flags[n] = p.h.Ctx(r).Flag(n).On()
-	}
-	writeJSON(w, 200, map[string]any{"lane": "go", "ok": true, "runtime": runtime.Version(), "uptime_seconds": int(time.Since(started).Seconds()),
-		"down": down, "flags": flags, "request_id": r.Header.Get("X-Laneshift-Request-Id"), "forwarded_for": r.Header.Get("X-Forwarded-For"), "path": r.URL.Path})
-}
-
 func (p *parity) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /lane/go/search", p.search)
 	mux.HandleFunc("GET /search", p.search)
@@ -119,6 +108,5 @@ func (p *parity) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v2/products", p.apiProducts)
 	mux.HandleFunc("GET /lane/go/rcache/catalog", p.catalog)
 	mux.HandleFunc("POST /lane/go/rcache/product", p.demoPost(p.updateProduct))
-	mux.HandleFunc("GET /lane/go/info", p.info)
 	mux.HandleFunc("GET /lane/go/flags", p.listFeatures)
 }

@@ -18,5 +18,6 @@
 <x-what title="Why it exists">
 <p>With three lanes and a proxy, “it does not work” can mean many things. The doctor checks the shared pieces (the app key, the session store) and then asks each lane for its health, so the first failing line points at the cause.</p>
 </x-what>
+<x-lane-views id="lv" path="" title="Ask every lane" />
 </x-demo-page>
 @endsection

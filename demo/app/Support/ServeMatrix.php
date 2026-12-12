@@ -21,7 +21,6 @@ class ServeMatrix
         '/demo/queue' => ['DemoController@queue', 'static shell, JS calls /lane/*/queue and /demo/events'],
         '/demo/models' => ['DemoController@models', 'generated model files, read at export time'],
         '/demo/shadow' => ['DemoController@shadow', 'static shell; the report table is a PHP-pinned fragment (/demo/shadow/data)'],
-        '/demo/storage' => ['DemoController@storage', 'static shell (user id substituted)'],
         '/demo/edge' => ['DemoController@edge', 'static shell, JS calls /demo/edge/* and the lanes'],
         '/demo/rcache' => ['Round3Controller@rcache', 'static shell'],
         '/demo/console' => ['Round3Controller@console', 'static shell'],
