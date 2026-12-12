@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DemoController;
+use App\Http\Controllers\InertiaDemoController;
+use App\Http\Middleware\HandleInertiaDemo;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\Round3Controller;
 use App\Http\Controllers\MediaController;
@@ -162,4 +164,11 @@ Route::prefix('demo/canary-live')->group(function () {
     Route::get('/hit', fn () => response()->json(['lane' => 'php', 'ok' => true]));
     Route::get('/state', [\App\Http\Controllers\ProxyDemoController::class, 'canaryState']);
     Route::post('/percent', [\App\Http\Controllers\ProxyDemoController::class, 'canarySet']);
+});
+
+// Inertia (feature 29): the same page served by PHP here, and by the Rust and Go lanes at /lane/{rust,go}/inertia.
+Route::middleware(HandleInertiaDemo::class)->prefix('demo/inertia')->group(function () {
+    Route::get('/', [InertiaDemoController::class, 'index'])->name('demo.inertia');
+    Route::post('/items', [InertiaDemoController::class, 'store']);
+    Route::get('/start', [InertiaDemoController::class, 'start']);
 });

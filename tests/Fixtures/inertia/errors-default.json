@@ -1,0 +1,39 @@
+{
+    "name": "errors-default",
+    "component": "Users/Create",
+    "version": "v1",
+    "props": [],
+    "request": {
+        "method": "GET",
+        "uri": "/users/create",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        },
+        "session": {
+            "errors": {
+                "default": {
+                    "name": [
+                        "The name field is required.",
+                        "Too short."
+                    ],
+                    "email": [
+                        "Bad email."
+                    ]
+                }
+            },
+            "old": {
+                "name": ""
+            }
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Create\",\"props\":{\"errors\":{\"name\":\"The name field is required.\",\"email\":\"Bad email.\"}},\"url\":\"\\/users\\/create\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}"
+    }
+}

@@ -42,6 +42,7 @@ export default defineConfig({
         { text: '9. Shadow requests', link: '/features/shadow' },
         { text: '10. Doctor', link: '/features/doctor' },
         { text: '11. Sanctum token auth', link: '/features/sanctum' },
+        { text: '29. Inertia', link: '/features/inertia' },
         { text: '12. Shared rate limiting', link: '/features/rate-limit' },
         { text: '13. Tracing and JSON logs', link: '/features/tracing' },
         { text: '14. Benchmarks', link: '/features/bench' },

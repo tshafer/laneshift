@@ -1,0 +1,20 @@
+{
+    "name": "location-plain",
+    "respond": {
+        "location": "https://example.com/away"
+    },
+    "version": "v1",
+    "request": {
+        "method": "GET",
+        "uri": "/go"
+    },
+    "response": {
+        "status": 302,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "location": "https://example.com/away",
+            "vary": "X-Inertia"
+        },
+        "body": "<!DOCTYPE html>\n<html>\n    <head>\n        <meta charset=\"UTF-8\" />\n        <meta http-equiv=\"refresh\" content=\"0;url='https://example.com/away'\" />\n\n        <title>Redirecting to https://example.com/away</title>\n    </head>\n    <body>\n        Redirecting to <a href=\"https://example.com/away\">https://example.com/away</a>.\n    </body>\n</html>"
+    }
+}

@@ -1,0 +1,46 @@
+{
+    "name": "partial-merge-reset",
+    "component": "Feed",
+    "version": "v1",
+    "props": {
+        "posts": {
+            "$": "merge",
+            "value": [
+                1,
+                2
+            ]
+        },
+        "older": {
+            "$": "merge",
+            "value": [
+                3
+            ]
+        },
+        "other": {
+            "$": "merge",
+            "value": [
+                4
+            ]
+        }
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/feed",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1",
+            "X-Inertia-Partial-Component": "Feed",
+            "X-Inertia-Partial-Data": "posts,older",
+            "X-Inertia-Reset": "older"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Feed\",\"props\":{\"errors\":{},\"posts\":[1,2],\"older\":[3]},\"url\":\"\\/feed\",\"version\":\"v1\",\"sharedProps\":[\"errors\"],\"mergeProps\":[\"posts\"]}"
+    }
+}

@@ -1,0 +1,35 @@
+{
+    "name": "first-load-html",
+    "component": "Users/Index",
+    "version": "v1",
+    "props": {
+        "users": [
+            {
+                "id": 1,
+                "name": "Ann <b>é</b>"
+            },
+            {
+                "id": 2,
+                "name": "Bo/Bo"
+            }
+        ],
+        "title": "Users",
+        "count": 2,
+        "filters": {
+            "q": "",
+            "page": 1
+        }
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/users?page=1"
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "vary": "X-Inertia"
+        },
+        "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Inertia</title></head>\n<body>\n<script data-page=\"app\" type=\"application/json\">{\"component\":\"Users\\/Index\",\"props\":{\"errors\":{},\"users\":[{\"id\":1,\"name\":\"Ann \\u003Cb\\u003E\\u00e9\\u003C\\/b\\u003E\"},{\"id\":2,\"name\":\"Bo\\/Bo\"}],\"title\":\"Users\",\"count\":2,\"filters\":{\"q\":\"\",\"page\":1}},\"url\":\"\\/users?page=1\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}</script><div id=\"app\"></div></body>\n</html>\n"
+    }
+}

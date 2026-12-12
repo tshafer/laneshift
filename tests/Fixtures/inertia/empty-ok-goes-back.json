@@ -1,0 +1,24 @@
+{
+    "name": "empty-ok-goes-back",
+    "respond": {
+        "empty": true
+    },
+    "version": "v1",
+    "request": {
+        "method": "POST",
+        "uri": "/users",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1",
+            "Referer": "http://localhost/users"
+        }
+    },
+    "response": {
+        "status": 302,
+        "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "location": "http://localhost/users"
+        },
+        "body": "<!DOCTYPE html>\n<html>\n    <head>\n        <meta charset=\"UTF-8\" />\n        <meta http-equiv=\"refresh\" content=\"0;url='http://localhost/users'\" />\n\n        <title>Redirecting to http://localhost/users</title>\n    </head>\n    <body>\n        Redirecting to <a href=\"http://localhost/users\">http://localhost/users</a>.\n    </body>\n</html>"
+    }
+}

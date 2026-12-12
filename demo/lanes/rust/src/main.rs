@@ -1,4 +1,5 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
+mod inertia_demo;
 mod lab;
 mod media;
 mod models;
@@ -137,6 +138,7 @@ async fn main() {
         .route("/lane/rust/lab", get(lab::page))
         .route("/lane/rust/maintenance", get(lab::maintenance_status))
         .route("/lane/rust/logs", get(lab::logs))
+        .merge(inertia_demo::routes())
         .layer(middleware::from_fn(laneshift::axum_support::trace_layer))
         .merge(hot)
         .merge(guarded)
