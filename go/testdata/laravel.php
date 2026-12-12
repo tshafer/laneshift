@@ -41,6 +41,34 @@ function cacheRepo(array $cmd, $container): Repository {
     return new Repository(new RedisStore($redis, $cmd['cache_prefix'], 'default'));
 }
 
+class SanctumUser extends \Illuminate\Database\Eloquent\Model {
+    use \Laravel\Sanctum\HasApiTokens;
+    protected $table = 'users';
+    protected $guarded = [];
+}
+function sanctumBoot(array $cmd, $container) {
+    $container->instance('config', new \Illuminate\Config\Repository(['sanctum' => ['token_prefix' => $cmd['prefix'] ?? '']]));
+    $container->instance('date', new \Illuminate\Support\DateFactory);
+    \Illuminate\Support\Facades\Facade::setFacadeApplication($container);
+    touch($cmd['sqlite']); // the sqlite connector resolves existing paths without needing base_path()
+    $cap = new Capsule;
+    $cap->addConnection(['driver' => 'sqlite', 'database' => $cmd['sqlite']]);
+    $cap->setAsGlobal();
+    $cap->bootEloquent();
+    $schema = $cap->schema();
+    if (! $schema->hasTable('users')) {
+        $schema->create('users', function ($t) { $t->id(); $t->string('name'); $t->timestamps(); });
+        SanctumUser::create(['name' => 'Ada']);
+    }
+    if (! $schema->hasTable('personal_access_tokens')) {
+        $schema->create('personal_access_tokens', function ($t) {
+            $t->id(); $t->morphs('tokenable'); $t->text('name'); $t->string('token', 64)->unique();
+            $t->text('abilities')->nullable(); $t->timestamp('last_used_at')->nullable();
+            $t->timestamp('expires_at')->nullable()->index(); $t->timestamps();
+        });
+    }
+}
+
 $out = [];
 switch ($cmd['op']) {
 case 'make_session':
@@ -159,6 +187,26 @@ case 'rl_signature': // ThrottleRequests::resolveRequestSignature for a user / a
         $req->setRouteResolver(fn () => $route);
     }
     $out = ['signature' => $m->invoke($mw, $req)];
+    break;
+// ---- round 2: Sanctum ----
+case 'sanctum_issue':
+case 'sanctum_find':
+    sanctumBoot($cmd, $container);
+    if ($cmd['op'] === 'sanctum_issue') {
+        $user = SanctumUser::first();
+        $exp = isset($cmd['expires_in']) ? \Illuminate\Support\Carbon::now()->addSeconds($cmd['expires_in']) : null;
+        $nt = $user->createToken($cmd['name'], $cmd['abilities'] ?? ['*'], $exp);
+        $out = ['token' => $nt->plainTextToken, 'id' => $nt->accessToken->getKey()];
+    } else {
+        $t = \Laravel\Sanctum\PersonalAccessToken::findToken($cmd['token']);
+        $out = ['found' => $t !== null];
+        if ($t) {
+            $out += ['id' => $t->getKey(), 'name' => $t->name, 'tokenable_id' => $t->tokenable_id,
+                'tokenable_type' => $t->tokenable_type, 'abilities' => $t->abilities,
+                'can' => array_map(fn ($a) => $t->can($a), $cmd['check'] ?? []),
+                'last_used_at' => $t->last_used_at?->toDateTimeString(), 'expires_at' => $t->expires_at?->toDateTimeString()];
+        }
+    }
     break;
 }
 echo json_encode($out ?: new \stdClass, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);

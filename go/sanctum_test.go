@@ -1,0 +1,222 @@
+package laneshift
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// sanctumDB creates the real Sanctum + users schema through Laravel's schema builder
+// (the first PHP call does it) and opens the same sqlite file from Go.
+func sanctumDB(t *testing.T) (*sql.DB, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "sanctum.sqlite")
+	// Bootstraps the schema as a side effect.
+	php(t, map[string]any{"op": "sanctum_find", "sqlite": path, "token": "0|nothing"})
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { db.Close() })
+	return db, path
+}
+
+func issue(t *testing.T, path string, extra map[string]any) string {
+	t.Helper()
+	cmd := map[string]any{"op": "sanctum_issue", "sqlite": path, "name": "cli"}
+	for k, v := range extra {
+		cmd[k] = v
+	}
+	return php(t, cmd)["token"].(string)
+}
+
+func bearer(tok string) *http.Request {
+	r := httptest.NewRequest("GET", "/api/me", nil)
+	if tok != "" {
+		r.Header.Set("Authorization", "Bearer "+tok)
+	}
+	return r
+}
+
+func TestSanctumAuthenticatesTokenIssuedByLaravel(t *testing.T) {
+	db, path := sanctumDB(t)
+	tok := issue(t, path, map[string]any{"abilities": []string{"read", "export:csv"}})
+	s := NewSanctum(db)
+
+	at, err := s.Authenticate(bearer(tok))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at.Name != "cli" || at.TokenableID != "1" || !strings.HasSuffix(at.TokenableType, "SanctumUser") {
+		t.Fatalf("token %+v", at)
+	}
+	if !at.Can("read") || !at.Can("export:csv") || at.Can("write") || at.Can("*") || !at.Cant("write") {
+		t.Fatalf("abilities %v", at.Abilities)
+	}
+	// last_used_at was written the way Sanctum writes it: real Laravel reads it back.
+	got := php(t, map[string]any{"op": "sanctum_find", "sqlite": path, "token": tok, "check": []string{"read", "nope"}})
+	if got["found"] != true || got["last_used_at"] == nil {
+		t.Fatalf("laravel view after go auth: %v", got)
+	}
+	if lu, _ := time.Parse("2006-01-02 15:04:05", got["last_used_at"].(string)); time.Since(lu) > time.Minute {
+		t.Fatalf("last_used_at stale: %v", got["last_used_at"])
+	}
+}
+
+func TestSanctumWildcardAbilityIsDefault(t *testing.T) {
+	db, path := sanctumDB(t)
+	tok := issue(t, path, nil) // createToken default ['*']
+	at, err := NewSanctum(db).Authenticate(bearer(tok))
+	if err != nil || !at.Can("anything") {
+		t.Fatalf("%+v %v", at, err)
+	}
+}
+
+func TestSanctumTokenIssuedByGoIsAcceptedByLaravel(t *testing.T) {
+	db, path := sanctumDB(t)
+	s := NewSanctum(db)
+	plain, created, err := s.CreateToken(context.Background(), `App\Models\User`, "1", "from-go", []string{"read"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Format: <id>|<40 random><8 hex crc32b>
+	parts := strings.SplitN(plain, "|", 2)
+	if len(parts) != 2 || len(parts[1]) != 48 {
+		t.Fatalf("token shape %q", plain)
+	}
+	got := php(t, map[string]any{"op": "sanctum_find", "sqlite": path, "token": plain, "check": []string{"read", "write"}})
+	if got["found"] != true || got["name"] != "from-go" || got["tokenable_type"] != `App\Models\User` {
+		t.Fatalf("laravel: %v", got)
+	}
+	can := got["can"].([]any)
+	if can[0] != true || can[1] != false {
+		t.Fatalf("can %v", can)
+	}
+	if got["id"].(float64) != float64(created.ID) {
+		t.Fatalf("id %v vs %d", got["id"], created.ID)
+	}
+	// and Go accepts its own token, bare-hash lookup included
+	if _, err := s.Authenticate(bearer(plain)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Authenticate(bearer(parts[1])); err != nil {
+		t.Fatalf("token without id: %v", err)
+	}
+	// Revoked tokens stop working in Laravel too.
+	if err := s.Revoke(context.Background(), created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Authenticate(bearer(plain)); err != ErrUnauthenticated {
+		t.Fatalf("revoked token: %v", err)
+	}
+	if php(t, map[string]any{"op": "sanctum_find", "sqlite": path, "token": plain})["found"] != false {
+		t.Fatal("laravel still finds a revoked token")
+	}
+}
+
+func TestSanctumRejects(t *testing.T) {
+	db, path := sanctumDB(t)
+	good := issue(t, path, nil)
+	expired := issue(t, path, map[string]any{"expires_in": -60})
+	future := issue(t, path, map[string]any{"expires_in": 3600})
+	s := NewSanctum(db)
+	id, plain, _ := strings.Cut(good, "|")
+
+	cases := map[string]struct {
+		req *http.Request
+		ok  bool
+	}{
+		"none":              {bearer(""), false},
+		"garbage":           {bearer("garbage"), false},
+		"wrong secret":      {bearer(id + "|" + plain[:len(plain)-1] + "x"), false},
+		"other id":          {bearer("999|" + plain), false},
+		"swapped id":        {bearer("2|" + plain), false},
+		"non-digit id":      {bearer("abc|" + plain), false},
+		"empty secret":      {bearer(id + "|"), false},
+		"comma in header":   {bearer(good + ",x"), false},
+		"expired expiresAt": {bearer(expired), false},
+		"future expiresAt":  {bearer(future), true},
+		"good":              {bearer(good), true},
+	}
+	for name, c := range cases {
+		_, err := s.Authenticate(c.req)
+		if (err == nil) != c.ok {
+			t.Errorf("%s: err=%v want ok=%v", name, err, c.ok)
+		}
+	}
+	// Basic auth is not a bearer token.
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("Authorization", "Basic "+good)
+	if _, err := s.Authenticate(r); err == nil {
+		t.Error("basic scheme accepted")
+	}
+}
+
+func TestSanctumExpirationConfig(t *testing.T) {
+	db, path := sanctumDB(t)
+	tok := issue(t, path, nil)
+	s := NewSanctum(db)
+	s.Expiration = 60 * time.Minute
+	if _, err := s.Authenticate(bearer(tok)); err != nil {
+		t.Fatal(err)
+	}
+	s.Now = func() time.Time { return time.Now().Add(61 * time.Minute) } // created_at is older than sanctum.expiration
+	if _, err := s.Authenticate(bearer(tok)); err != ErrUnauthenticated {
+		t.Fatalf("aged-out token accepted: %v", err)
+	}
+	// TokenableType acts as Sanctum's provider check.
+	s2 := NewSanctum(db)
+	s2.TokenableType = `App\Models\Admin`
+	if _, err := s2.Authenticate(bearer(tok)); err != ErrUnauthenticated {
+		t.Fatalf("wrong tokenable type accepted: %v", err)
+	}
+}
+
+func TestSanctumMiddleware(t *testing.T) {
+	db, path := sanctumDB(t)
+	reader := issue(t, path, map[string]any{"abilities": []string{"read"}})
+	s := NewSanctum(db)
+	h := s.Middleware("read")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tk := TokenFromContext(r.Context())
+		w.Write([]byte(tk.TokenableID))
+	}))
+	do := func(tok string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, bearer(tok))
+		return rec
+	}
+	if rec := do(""); rec.Code != 401 || !strings.Contains(rec.Body.String(), "Unauthenticated.") || rec.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("guest: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(reader); rec.Code != 200 || rec.Body.String() != "1" {
+		t.Fatalf("reader: %d %s", rec.Code, rec.Body)
+	}
+	w := s.Middleware("write")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	rec := httptest.NewRecorder()
+	w.ServeHTTP(rec, bearer(reader))
+	if rec.Code != 403 || !strings.Contains(rec.Body.String(), "Invalid ability provided.") {
+		t.Fatalf("ability: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A logged-in Laravel session is accepted before any bearer token (Sanctum's stateful guard).
+func TestSanctumSessionFallback(t *testing.T) {
+	flush(t)
+	db, _ := sanctumDB(t)
+	out := makeSession(t, "redis", "", "php", 42)
+	s := NewSanctum(db)
+	s.Sessions = sessionManager(t, "redis", "")
+	at, err := s.Authenticate(reqWithCookie("GET", "/", out["cookie"].(string)))
+	if err != nil || !at.Transient || at.TokenableID != "42" || !at.Can("whatever") {
+		t.Fatalf("%+v %v", at, err)
+	}
+	if _, err := s.Authenticate(bearer("")); err != ErrUnauthenticated {
+		t.Fatalf("guest accepted: %v", err)
+	}
+}
