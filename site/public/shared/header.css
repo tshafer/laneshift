@@ -15,6 +15,11 @@
 .lsh-nav a[aria-current]::after{content:'';position:absolute;left:11px;right:11px;bottom:-1px;height:2px;background:var(--signal);box-shadow:0 0 10px var(--signal)}
 .lsh-sp{flex:1}
 .lsh-tools{display:flex;align-items:center;gap:6px}
+.lsh-acct,.lsh-acct form{display:contents}
+.lsh .logout{flex:none;white-space:nowrap}
+.lsh .who-am-i{display:none}
+@media(min-width:1100px){.lsh .who-am-i{display:inline}}
+.lsh-nav a[data-s=demo]{gap:6px}
 .lsh-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;min-width:32px;padding:0 8px;color:var(--muted-foreground);background:none;border:1px solid transparent;border-radius:2px;cursor:pointer;transition:color .15s,border-color .15s}
 .lsh-btn:hover{color:var(--foreground);border-color:var(--edge)}
 .lsh-search{border-color:var(--border);background:var(--card)}
