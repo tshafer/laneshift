@@ -2,6 +2,7 @@
 import rust from '../public/art/emblems/rust.svg?raw'
 import go from '../public/art/emblems/go.svg?raw'
 import php from '../public/art/emblems/php.svg?raw'
+import './iso.css'
 import './art.css'
 
 export const emblem = { rust, go, php }
