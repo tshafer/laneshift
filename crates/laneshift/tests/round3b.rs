@@ -596,6 +596,8 @@ async fn forget_tag_deletes_every_tagged_entry_and_the_index() {
     let prefix = format!("t{}_", rid());
     let l = ls(json!({"redis": {"url": redis_url(), "prefix": prefix}})).await;
     let rc = l.response_cache().unwrap();
+    // keys live under the connection prefix plus the Laravel cache prefix, as PHP and the proxy write them
+    let prefix = l.config().cache_key("");
     let client = redis::Client::open(redis_url()).unwrap();
     let mut c = client.get_multiplexed_async_connection().await.unwrap();
     use redis::AsyncCommands;
