@@ -12,12 +12,17 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="nav"><div class="wrap">
+<header class="nav" id="nav"><div class="wrap">
   <a class="brand" href="#top"><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8h16M4 16h24M4 24h16" stroke="currentColor" stroke-width="4" stroke-linecap="square" fill="none"/></svg>laneshift</a>
-  <a class="l" href="#playground">Playground</a><a class="l" href="#how">How</a><a class="l" href="#code">Code</a><a class="l" href="#features">Features</a><a class="l" href="#shadow">Shadow</a><a class="l" href="#faq">FAQ</a><a class="l" href="../docs/">Docs</a>
+  <nav class="mm" id="mm" aria-label="Main"><ul class="mm-list" id="mm-list">
+    <li><a class="mm-top" href="#features">Features</a></li><li><a class="mm-top" href="#lanes">Lanes</a></li><li><a class="mm-top" href="../docs/">Docs</a></li><li><a class="mm-top" href="../demo/home">Demo</a></li><li><a class="mm-top" href="#bench">Benchmarks</a></li>
+  </ul></nav>
   <button class="cmdbtn" id="cmd" aria-haspopup="dialog" aria-label="Open command bar"><span>Jump to…</span><kbd>⌘K</kbd></button>
   <button class="iconbtn" id="theme" aria-label="Toggle light and dark theme">◐</button>
+  <a class="btn nav-cta" href="https://github.com/tshafer/laneshift">GitHub ↗</a>
+  <button class="iconbtn burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mm-list"><svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 1h16M0 6h16M0 11h16" stroke="currentColor" stroke-width="1.5"/></svg></button>
 </div></header>
+<div class="mm-scrim" id="mm-scrim"></div>
 
 <dialog class="palette" id="palette" aria-label="Command bar">
   <input id="pq" type="text" placeholder="Jump to a section…" autocomplete="off" role="combobox" aria-controls="plist" aria-expanded="true">
