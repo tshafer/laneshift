@@ -6,6 +6,7 @@
   "scripts": { "start": "node ace serve", "typecheck": "tsc --noEmit" },
   "imports": {
     "#models/*": "./app/models/*.js",
+    "#app/*": "./app/*.js",
     "#exceptions/*": "./app/exceptions/*.js",
     "#middleware/*": "./app/middleware/*.js",
     "#start/*": "./start/*.js",

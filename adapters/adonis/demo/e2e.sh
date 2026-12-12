@@ -1,39 +1,15 @@
 #!/usr/bin/env bash
 # End to end: log in on AdonisJS through laneshift-proxy, then check that the Rust and Go
-# lanes recognise the user, check CSRF and share the cache. Once per session driver.
-# Needs node 24+, go, cargo, curl and a redis on 127.0.0.1:6379 (only db 14, prefix
-# ls-adonis-demo:). Run `npm install` here first. Stops only the processes it started.
+# lanes recognise the user, render the console, check CSRF and share the cache. Once per
+# session driver. Same needs as run.sh (redis db 14, prefix ls-adonis-demo:, ports
+# 18620-18623). Stops only the processes it started.
 set -euo pipefail
 cd "$(dirname "$0")"
-. ./env.sh
-PROXY_PORT=18620
-PROXY=http://127.0.0.1:$PROXY_PORT
-WORK=$(mktemp -d)
-PIDS=()
+. ./stack.sh
 fails=0
 
-stop() {
-  for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; done
-  wait 2>/dev/null || true
-  PIDS=()
-}
-trap 'stop; rm -rf "$WORK"' EXIT
-
-for port in $PROXY_PORT 18621 18622 18623; do
-  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-    echo "port $port is in use; not starting" >&2
-    exit 1
-  fi
-done
-
-(cd ../../../proxy && go build -o "$WORK/proxy" .)
-(cd lanes/go && go build -o "$WORK/go-lane" .)
-(cd lanes/rust && cargo build -q)
-
-mkdir -p tmp
+prepare
 rm -f tmp/db.sqlite3
-node ace migration:run >/dev/null
-node ace laneshift:export-config
 
 check() { # name, expected, actual
   if [[ "$3" == *"$2"* ]]; then
@@ -49,33 +25,19 @@ for driver in cookie redis database; do
   echo "SESSION_DRIVER=$driver"
   export SESSION_DRIVER=$driver
   rm -f "$WORK/jar"
+  start_stack
 
-  node --import=@poppinss/ts-exec bin/server.ts >"$WORK/node.log" 2>&1 &
-  PIDS+=($!)
-  (cd lanes/go && exec "$WORK/go-lane") >"$WORK/go.log" 2>&1 &
-  PIDS+=($!)
-  (cd lanes/rust && exec ./target/debug/demo-rust-lane) >"$WORK/rust.log" 2>&1 &
-  PIDS+=($!)
-  # The proxy refuses to start while its fallback lane (AdonisJS) is down.
-  for port in 18621 18622 18623; do
-    for _ in $(seq 150); do
-      curl -sf -m 1 "http://127.0.0.1:$port/__laneshift/health" >/dev/null 2>&1 && break
-      node -e 'setTimeout(()=>{},200)'
-    done
-  done
-  "$WORK/proxy" --listen 127.0.0.1:$PROXY_PORT --config tmp/laneshift/config.json --access-log off >"$WORK/proxy.log" 2>&1 &
-  PIDS+=($!)
-
-  for _ in $(seq 100); do
-    curl -sf -m 1 $PROXY/__laneshift/health >/dev/null 2>&1 && break
-    node -e 'setTimeout(()=>{},200)'
-  done
   check "every lane healthy" '"ok":true' "$(curl -sS -m 5 $PROXY/__laneshift/health || true)"
-  [ "$fails" = 0 ] || { tail -20 "$WORK"/*.log; exit 1; }
 
   check "guest is rejected by rust" '[401]' "$(req $PROXY/rust/whoami)"
   check "guest is rejected by go" '[401]' "$(req $PROXY/go/whoami)"
+  check "guest sees the login page" 'Sign in</button>' "$(req $PROXY/)"
+  check "guest console goes to login (node)" '[302]' "$(req -o /dev/null $PROXY/node/console)"
+  check "guest console goes to login (rust)" '[303]' "$(req -o /dev/null $PROXY/rust/console)"
+  check "guest console goes to login (go)" '[303]' "$(req -o /dev/null $PROXY/go/console)"
 
+  token=$(req $PROXY/ | sed -n 's/.*name="_csrf" value="\([^"]*\)".*/\1/p' | head -1)
+  check "wrong password goes back to the form" 'did not match' "$(req -L $PROXY/login --data-urlencode "_csrf=$token" -d email=demo@example.com -d password=nope)"
   token=$(req $PROXY/ | sed -n 's/.*name="_csrf" value="\([^"]*\)".*/\1/p' | head -1)
   check "log in on adonis" '[302]' "$(req -o /dev/null $PROXY/login --data-urlencode "_csrf=$token" -d email=demo@example.com -d password=secret-password)"
 
@@ -87,6 +49,16 @@ for driver in cookie redis database; do
   done
   check "rust knows user 1" '"userId":"1"' "$(req $PROXY/rust/whoami)"
   check "go knows user 1" '"userId":"1"' "$(req $PROXY/go/whoami)"
+
+  for lane in node rust go; do
+    page=$(req $PROXY/$lane/console)
+    check "$lane renders the console" "data-lane=\"$lane\"" "$page"
+    check "$lane console shows the user" 'id="email">demo@example.com</dd>' "$page"
+    check "$lane console shows the store" "<dd>$driver</dd>" "$page"
+    [[ "$page" != *'{{'* ]] || check "$lane console has no unfilled placeholders" 'none' '{{'
+  done
+  check "rust whoami has the email" '"email":"demo@example.com"' "$(req $PROXY/rust/whoami)"
+  check "go whoami has the email" '"email":"demo@example.com"' "$(req $PROXY/go/whoami)"
 
   xsrf=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$WORK/jar")
   for lane in rust go; do
@@ -112,7 +84,10 @@ for driver in cookie redis database; do
   check "go sees the tag deletion" '"value":null' "$(req $PROXY/go/cache/tagged)"
 
   cp "$WORK/jar" "$WORK/before-logout"
-  check "log out on adonis" '[302]' "$(req -o /dev/null $PROXY/logout --data-urlencode "_csrf=$token")"
+  minter=rust
+  [ $driver = redis ] && minter=go
+  token=$(req $PROXY/$minter/console | sed -n 's/.*name="_csrf" value="\([^"]*\)".*/\1/p' | head -1)
+  check "adonis accepts the token $minter minted" '[302]' "$(req -o /dev/null $PROXY/logout --data-urlencode "_csrf=$token")"
   check "rust sees the logout" '[401]' "$(req $PROXY/rust/whoami)"
   check "go sees the logout" '[401]' "$(req $PROXY/go/whoami)"
   # A stateful store forgets the old id; the cookie store cannot revoke a copied cookie.
