@@ -195,3 +195,36 @@ func TestMaintenanceLifecycleAndCacheDriver(t *testing.T) {
 		t.Fatalf("corrupt file must fail closed, got %d", rec.Code)
 	}
 }
+
+// Exclusions cannot be reached through dot-segments, encoded slashes, the query string or the Host header.
+func TestMaintenanceExclusionsCannotBeSmuggled(t *testing.T) {
+	file := laravelDown(t, downPayload(nil))
+	h := (&Maintenance{File: file, Except: []string{"*/health*"}}).Middleware(okHandler)
+	code := func(target, host string) int {
+		req := httptest.NewRequest("GET", target, nil)
+		if host != "" {
+			req.Host = host
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code("/api/ping/../../admin", "") != 503 {
+		t.Error("dot-segments reached an excluded prefix")
+	}
+	if code("/api/ping/..%2f..%2fadmin", "") != 503 || code("/api%2Fping", "") != 503 {
+		t.Error("encoded slashes qualified for exclusion")
+	}
+	if code("/admin?next=/healthz", "") != 503 || code("/admin?x=http://a/healthz", "") != 503 {
+		t.Error("query string qualified for exclusion")
+	}
+	if code("/admin", "evil.test/healthz") != 503 {
+		t.Error("Host header qualified for exclusion")
+	}
+	if code("/healthz", "") != 200 || code("/api/ping", "") != 200 {
+		t.Error("legitimate exclusions broke")
+	}
+	if code("/x/../healthz", "") != 200 {
+		t.Error("canonical form of an excluded path should be excluded")
+	}
+}

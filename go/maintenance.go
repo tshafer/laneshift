@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -177,26 +178,50 @@ func ValidBypassCookie(value, secret string, now time.Time) bool {
 	return hmac.Equal([]byte(macFor(p.ExpiresAt.String(), secret)), []byte(p.MAC)) && exp >= now.Unix()
 }
 
-func requestPath(r *http.Request) string { // Request::path(): "/" for root, otherwise trimmed
-	p := strings.Trim(r.URL.Path, "/")
+// requestPath is Request::path() on the canonical path: dot-segments are resolved (the same way the
+// router will resolve them) so "/api/ping/../admin" can never ride on an "api/ping*" exclusion.
+func requestPath(r *http.Request) string {
+	p := strings.Trim(path.Clean("/"+r.URL.Path), "/")
 	if p == "" {
 		return "/"
 	}
 	return p
 }
 
+// hasEncodedSlash is true for %2f / %5c in the raw path, which routers and PHP decode differently;
+// such requests never qualify for an exclusion.
+func hasEncodedSlash(r *http.Request) bool {
+	raw := strings.ToLower(r.URL.EscapedPath())
+	return strings.Contains(raw, "%2f") || strings.Contains(raw, "%5c")
+}
+
 func (m *Maintenance) excluded(r *http.Request, d *MaintenanceData) bool {
-	full := "http://" + r.Host + r.URL.RequestURI()
-	if r.TLS != nil {
-		full = "https://" + r.Host + r.URL.RequestURI()
+	if hasEncodedSlash(r) {
+		return false
 	}
-	path := requestPath(r)
+	p := requestPath(r)
+	// Patterns that name a scheme (Laravel's fullUrlIs) match scheme://host + path; the query string is
+	// attacker-controlled and never takes part. Host is only meaningful for such patterns.
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	full := scheme + "://" + r.Host + "/" + strings.TrimPrefix(p, "/")
+	if p == "/" {
+		full = scheme + "://" + r.Host + "/"
+	}
 	for _, list := range [][]string{m.Except, d.Except} {
 		for _, e := range list {
+			if strings.Contains(e, "://") {
+				if GlobMatch(e, full) {
+					return true
+				}
+				continue
+			}
 			if e != "/" {
 				e = strings.Trim(e, "/")
 			}
-			if GlobMatch(e, path) || GlobMatch(e, full) {
+			if GlobMatch(e, p) {
 				return true
 			}
 		}
