@@ -137,10 +137,16 @@ Date format = Carbon `toFormattedDateString()` = `%b %-d, %Y` (English short mon
 per line: <div class="card">{qty} × {name} — ${price}</div>
 empty:    <p class="mut">Empty. <a href="P/shop">Go shopping.</a></p>
 non-empty, after the lines:
-<div class="row"><form method="post" action="/checkout"><input type="hidden" name="_token" value="T" autocomplete="off"><button>Check out (queues a Laravel job)</button></form>
+<div class="row"><a class="btn" href="P/checkout">Check out</a>
 <form method="post" action="/cart/clear"><input type="hidden" name="_token" value="T" autocomplete="off"><button class="alt">Clear</button></form></div>
 ```
 Products in the cart that no longer exist are skipped (same as `whereIn`).
+
+### `/checkout` (title `Checkout`) and `/order/{id}` (title `Order`)
+
+Markup: `shop/checkout.blade.php` and `shop/order.blade.php`. Money is added in integer cents. The order page is only a
+shell: `public/demo/checkout.js` polls `/lane/php/orders/{id}/timeline`. `POST /checkout` is always PHP; it reads the
+lane from the Referer, pushes `fulfil_order` to that lane's queue and redirects to that lane's order page.
 
 ## What the parity test normalizes
 Whitespace runs -> one space, no space between `>` and `<` or before `>`; CSRF values (`name="csrf-token" content`,

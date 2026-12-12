@@ -8,7 +8,7 @@
 @empty <p class="mut">Empty. <a href="{{ App\Support\Lane::url('/shop') }}">Go shopping.</a></p>
 @endforelse
 @if (count($lines))
-<div class="row"><form method="post" action="/checkout">@csrf<button>Check out (queues a Laravel job)</button></form>
+<div class="row"><a class="btn" href="{{ App\Support\Lane::url('/checkout') }}">Check out</a>
 <form method="post" action="/cart/clear">@csrf<button class="alt">Clear</button></form></div>
 @endif
 @endsection
