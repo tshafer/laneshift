@@ -17,6 +17,9 @@ import (
 type Hash struct {
 	// Cost is the bcrypt cost for Make and NeedsRehash (HASH_COST, default 12).
 	Cost int
+	// MaxCost bounds the bcrypt cost Check will verify (0 means 14). Check refuses anything above,
+	// so a hash someone controls cannot make the server burn 2^cost rounds.
+	MaxCost int
 }
 
 // NewHash reads HASH_COST (default 12).
@@ -53,16 +56,30 @@ func (h *Hash) Make(plain string) (string, error) {
 func (h *Hash) Check(plain, hashed string) bool {
 	switch {
 	case strings.HasPrefix(hashed, "$2y$"), strings.HasPrefix(hashed, "$2a$"), strings.HasPrefix(hashed, "$2b$"), strings.HasPrefix(hashed, "$2x$"):
+		if c, err := bcrypt.Cost([]byte(hashed)); err != nil || c > h.maxCost() {
+			return false
+		}
 		return bcrypt.CompareHashAndPassword([]byte(hashed), bcryptSecret(plain)) == nil
 	case strings.HasPrefix(hashed, "$argon2id$"):
 		p, salt, sum, err := parseArgon2(hashed)
 		if err != nil {
 			return false
 		}
+		// bound memory, time, lanes and digest size taken from the hash (Laravel's defaults are 65536/4/1)
+		if p.m > 256*1024 || p.t > 10 || p.p > 16 || p.m == 0 || p.t == 0 || p.p == 0 || len(sum) < 16 || len(sum) > 64 {
+			return false
+		}
 		got := argon2.IDKey([]byte(plain), salt, p.t, p.m, p.p, uint32(len(sum)))
 		return subtle.ConstantTimeCompare(got, sum) == 1
 	}
 	return false
+}
+
+func (h *Hash) maxCost() int {
+	if h.MaxCost > 0 {
+		return h.MaxCost
+	}
+	return 14
 }
 
 // NeedsRehash is Hash::needsRehash for the bcrypt driver: true unless hashed is bcrypt at Cost.

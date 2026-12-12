@@ -73,3 +73,19 @@ func TestHashCostFromEnv(t *testing.T) {
 		t.Fatal("default cost")
 	}
 }
+
+func TestCheckBoundsHashParameters(t *testing.T) {
+	h := NewHash()
+	// cost 31 and absurd argon2 parameters are refused without doing the work
+	if h.Check("x", "$2y$31$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234") {
+		t.Fatal("cost 31 accepted")
+	}
+	if h.Check("x", "$argon2id$v=19$m=4294967295,t=1,p=1$c29tZXNhbHRzb21lc2FsdA$c29tZWhhc2hzb21laGFzaHNvbWVoYXNoMTIzNDU2") {
+		t.Fatal("huge argon2 memory accepted")
+	}
+	low := &Hash{Cost: 4}
+	m, _ := low.Make("pw")
+	if !low.Check("pw", m) {
+		t.Fatal("normal hash must still verify")
+	}
+}
