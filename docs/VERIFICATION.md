@@ -1,44 +1,37 @@
 # Verification
 
-Run on branch `tshafer/ws3-verify` (main with rounds 1 and 2), macOS arm64, PHP 8.5.8, Go 1.26.4, Rust 1.96, Node 26, Redis 7.0.0 (DBngin).
-Re-run the live checks any time: `PORT=8190 PHP_PORT=8091 ./run.sh`, then `BASE=http://localhost:8190 scripts/crawl.sh`.
+Integration run on branch `tshafer/ws10-integrate` (all finished workstreams merged into one tree), macOS arm64, PHP 8.5, Go 1.26.4, Rust 1.96, Node 26, Redis 7.0.0 (DBngin).
+Re-run the live checks any time: `PORT=8190 PHP_PORT=8091 ./run.sh`, then `BASE=http://localhost:8190 scripts/crawl.sh` (about 9 minutes: 460 URLs, one at a time).
 
 ## 1. Test suites and builds
 
 | Suite | Command | Result |
 |---|---|---|
-| PHP package | `composer install && vendor/bin/pest` | **pass**: 40 tests, 259 assertions |
-| Demo app | `cd demo && vendor/bin/phpunit` | **pass**: 2 tests (was failing: no `APP_KEY` on a clean checkout; fixed in `demo/phpunit.xml`) |
-| Rust crate | `cd crates/laneshift && cargo test` (Redis on a private port via `LANESHIFT_TEST_REDIS`) | **pass**: 28 tests (12 interop, 16 round2) |
-| Go module | `cd go && go test ./...` (needs `redis-server` on PATH, the suite starts its own) | **pass**: 29 tests |
-| Proxy | `cd proxy && go test ./...` | **pass**: 42 tests (+ `cmd/bench` ok) |
-| Demo Go lane | `go build` | pass |
-| Demo Rust lane | `cargo build` | pass (1 warning: unused `NaiveDate` in generated `models.rs`) |
-| Docs | `npm ci && npm run build` | pass |
-| Site | `npm ci && npm run build` | pass |
+| PHP package | `composer install && vendor/bin/pest` | **pass**: 45 passed, 3 skipped |
+| Demo app | `cd demo && vendor/bin/phpunit` (`LANESHIFT_URL=http://localhost:8190` for the lane-parity test) | **pass**: 3 tests, 128 assertions with the stack up; the parity test skips without one |
+| Rust crate | `cd crates/laneshift && cargo test --features axum` (Redis on a private port via `REDIS_URL`) | **pass**: 69 tests |
+| Go module | `cd go && go test ./...` (`redis-server` on PATH) | **pass** (incl. `go/helpers`) |
+| Proxy | `cd proxy && go test ./...` | **pass** (+ `cmd/bench`) |
+| Demo Go lane | `cd demo/lanes/go && go vet ./... && go test ./...` | **pass** |
+| Demo Rust lane | `cd demo/lanes/rust && cargo build --release` | **pass** (1 warning: unused `NaiveDate` in generated `models.rs`) |
+| Docs | `cd docs && npm ci && npm run build` | **pass**, no dead links |
+| Site | `cd site && npm ci && npm run build` | **pass** |
 
 ## 2. Live stack and crawl (`scripts/crawl.sh`)
 
-Proxy `:8190`, Laravel `:8091`, Rust `:7101`, Go `:7102`, Redis `:6392` (`:8090` was taken by an unrelated process). Logged in as `demo@example.com`.
-**67 passed, 1 failed.**
+`./run.sh` with proxy `:8190`, Laravel `:8091`, Rust `:7101`, Go `:7102`, Redis `:6395` (`:8090`, `:7001` and `:7002` belonged to other processes on this machine). Logged in as `demo@example.com`.
+**68 passed, 0 failed.**
 
 | Check | Result |
 |---|---|
-| Link crawl from `/`, `/site/`, `/demo/home`, `/docs/` | pass: 162 URLs, all 2xx/3xx |
-| 14 demo pages render (`/demo/{home,routes,search,export,session,cache,queue,models,shadow,ops,edge,bench,doctor}`) + `/shop`, `/cart` | pass |
-| Rust lane: `/search`, `/lane/rust/{session,products,cache,ping,sse,ws}` carry `X-Laneshift-Lane: rust` and real data | pass |
-| Go lane: `/export/products.csv`, `/lane/go/{session,products,cache,ping,sse,ws}` carry `X-Laneshift-Lane: go` | pass |
+| Link crawl from `/`, `/site/`, `/demo/home`, `/docs/` | pass: 460 URLs, all 2xx/3xx |
+| Every demo page renders and its lane calls are answered by the right lane (`X-Laneshift-Lane`) with real data | pass |
+| Rust lane `/search`, `/lane/rust/*`; Go lane `/export/*`, `/lane/go/*` (session, products, cache, ping, sse, ws) | pass |
 | `/api/v2/products` (shadowed route) served by Rust | pass |
-| CSRF: PHP-issued token verifies in php, rust and go; a wrong token is rejected | pass |
-| Shared cache: value written by each lane read back by the other two | pass (9 reads) |
-| Sanctum: token minted in the lane authenticates there (200), missing ability 403, bad or no token 401 (Rust and Go) | pass |
-| Tracing: inbound `traceparent` continued by both lanes; request and trace ids on the response | pass |
-| Maintenance: `down` from PHP gives 503 on rust, go and php routes, `up` restores | pass |
-| Feature flags: flag set from PHP visible in the Go lane | pass |
-| Feature flags: same flag visible in the Rust lane | **FAIL**, see bug 1 |
-| Edge rate limit: 5 x 200 then 429 with `Retry-After` | pass |
+| CSRF, shared cache, Sanctum, tracing, maintenance, feature flags (Go and Rust), edge rate limit | pass |
+| `/lane/{php,rust,go}/{shop,shop/<slug>,cart}`: identical normalized HTML (`LaneParityTest`) | pass |
 
-## 3. The 19 features
+## 3. Features (round 1 and 2; round 3 is features 21-28, see the docs sidebar)
 
 Round 1 are the numbered docs pages; round 2 follow ARCHITECTURE §11-§20 (and the 8 round-2 cells on the site).
 
@@ -66,15 +59,17 @@ Round 1 are the numbered docs pages; round 2 follow ARCHITECTURE §11-§20 (and 
 
 "page only" = the demo page renders with its lane calls answering, but `crawl.sh` does not drive the feature itself.
 
-## 4. Fixed in this PR
+## 4. Fixed while integrating
 
-- `demo/phpunit.xml`: no `APP_KEY`, so `demo` tests errored on a clean checkout.
-- Site listed 8 "Reserved / lands with round 2" cells although round 2 is merged; filled with the shipped features (`site/src/main.js`).
-- Sanctum had demo pages (served by the lanes) but nothing linked to them; added two cards to `/demo/home`.
+- `demo/lanes/go/main.go`, `demo/lanes/rust/src/main.rs`: every branch's routes and state kept (helpers boot, round 2/3/3a, media, render, proxy demo routes); duplicate struct fields and the leftover pre-helpers setup removed.
+- `demo/resources/views/layout.blade.php`: the shared header plus one demo sub-bar (union of every branch's pages, no duplicates); the merge had dropped `$lane`/`$sw` (every non-shop page threw). The Rust and Go lane layouts render the same header and sub-bar so the three lanes stay byte-identical.
+- `LaneParityTest`: a private `get()` collided with the base class; the cart POST had no `Referer`, so PHP flashed a message the lanes cannot show.
+- Rust lane feature flags read the dead Redis hash `laneshift:flags`; they now read the §18 cache entries PHP and Go use (was the only failing live check in the earlier run).
+- Docs: one page per feature (widget embed once), plain `<a>` links to `/demo/*` (they live outside VitePress's base), no duplicate sidebar entries. Site: duplicate `ROUND2` block merged, features 21-28 added.
+- `composer.lock` brought in sync; `scripts/crawl.sh` ignores `${...}` template literals in inline scripts; `scripts/rename-org.sh` run (no `dply-io/laneshift` left).
 
-## 5. Open (not fixed here)
+## 5. Open
 
-1. **Rust lane ignores the §18 feature-flag contract.** `crates/laneshift/src/flags.rs` reads a Redis hash `laneshift:flags` (`HGET`/`HGETALL`); ARCHITECTURE §18 and the PHP/Go sides use the cache entry `<cache_prefix>laneshift:feature:<name>` (percentage, users, lanes). A flag set with `laneshift:flags set` or on `/demo/ops` never reaches Rust (`/lane/rust/flags` stays empty). Needs a §18 evaluator in the crate (cache read + crc32 bucket, the Go one is the model) and a demo-lane switch.
-2. **Docs cover round 1 only.** No page for Sanctum, rate limiting, tracing, maintenance, flags, streaming, access log, bench, or `make:lane` / `suggest` / `compose`; `reference/commands.md` and the proxy flag table stop at round 1.
-3. **Demo test suite is a skeleton** (one smoke test for `/demo/home`); the live behaviour is only covered by `scripts/crawl.sh`.
-4. **Shared dev machine:** parallel workspaces run the same demo binaries; a stack can be killed from outside mid-run (seen twice here). Not a product bug; re-run the crawl on a quiet machine for a clean log.
+1. **Docs for round 2 are thin**: Sanctum, rate limiting, tracing, maintenance, flags, streaming, access log, bench and `make:lane` / `suggest` / `compose` have feature pages but no per-feature widgets.
+2. **Shared dev machine**: parallel workspaces start the same demo binaries and default ports (8080, 8000, 7001, 7002); use `PORT`, `PHP_PORT`, `RUST_PORT`, `GO_PORT`, `REDIS_PORT`. A stack can be killed from outside mid-run.
+3. Round-3 live behaviour (canary rollback, response-cache tags, storage, broadcast) is exercised by its own test suites and demo pages rendering; `crawl.sh` does not drive those features end to end.
