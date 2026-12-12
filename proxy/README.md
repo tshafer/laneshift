@@ -9,6 +9,10 @@ Route-map reverse proxy with shadow requests (see ARCHITECTURE.md §1, §9).
 - `GET /__laneshift/health` aggregates every lane's health (503 if any is down).
 - Shadow: routes with `shadow: true`, GET/HEAD, sampled by `shadow.sample` (default 0.1); the request is replayed to PHP and a JSON line (status, key-sorted body match, latency) is appended to `shadow.report`.
 
+## Fallback lane (feature 29)
+
+`fallback_lane` / `fallback_failover` in the config pick who serves requests no route matches (see ARCHITECTURE.md §29); the live override is the Redis string `<cache_prefix>laneshift:fallback`, re-read at most once a second. `--force` starts (and accepts reloads) even when the fallback lane's `/__laneshift/health` fails; without it an unhealthy non-PHP fallback is refused after about five seconds. `GET /__laneshift/fallback` reports the effective lane and the failover count.
+
 ## Round 2: streaming, tracing, rate limit, bench
 
     ./laneshift-proxy --listen :8080 --config config.json --access-log access.jsonl --redis redis://127.0.0.1:6379/0 --cache-prefix laravel_cache_

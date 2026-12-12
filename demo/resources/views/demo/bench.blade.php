@@ -27,6 +27,8 @@ cd proxy && go run ./cmd/bench \
   $concs = collect($res)->pluck('concurrency')->unique()->sort()->values();
 @endphp
 <p class="sec-sub">Measured {{ $data['generated_at'] ?? '' }} on the machine below, by <code>{{ $data['tool'] ?? 'laneshift-bench' }}</code>. Read from <code>docs/bench/results.json</code>; nothing on this page is typed in by hand.</p>
+@php $phpServer = collect($res)->first(fn ($r) => ($r['lane'] ?? '') === 'php' && ! empty($r['php_server']))['php_server'] ?? null; @endphp
+<p class="mut">PHP server measured: <strong>{{ $phpServer ?? 'not recorded (this run predates the X-Laneshift-Php-Server header)' }}</strong>. <code>artisan serve</code> is a development server; the PHP numbers are only as good as the server behind it.</p>
 @foreach ($concs as $c)
 <h2>{{ $c }} concurrent {{ $c == 1 ? 'client' : 'clients' }}</h2>
 <div class="card" style="overflow:auto"><table>

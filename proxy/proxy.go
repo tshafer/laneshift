@@ -33,6 +33,9 @@ type Proxy struct {
 	metrics  *Metrics
 	canaries sync.Map // route key -> *canaryTracker
 
+	fb    fallbackState // fallback lane override, counters (fallback.go)
+	Force bool          // --force: do not refuse an unreachable fallback lane
+
 	timeouts  Timeouts
 	transport *http.Transport
 	ctx       context.Context // cancelled on shutdown: closes upgraded tunnels
@@ -107,10 +110,16 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.serveConsole(cfg, w, r)
 		return
 	}
+	if r.URL.Path == "/__laneshift/fallback" {
+		p.fallbackStatus(cfg, w)
+		return
+	}
 	start := time.Now()
 	laneName, route, matched := "php", Route{}, false
 	if rt, ok := cfg.Match(r.Method, r.URL.Path); ok {
 		laneName, route, matched = rt.Lane, rt, true
+	} else {
+		laneName = p.fallbackLane(cfg)
 	}
 	var canary bool
 	var ct *canaryTracker
@@ -229,10 +238,14 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sse := wantsSSE(r)
+	failable := !matched && cfg.FallbackFailover == "php" && laneName != "php" && (r.Method == http.MethodGet || r.Method == http.MethodHead)
 	rp := &httputil.ReverseProxy{
 		Rewrite:   rewrite,
 		Transport: p.transport,
 		ModifyResponse: func(resp *http.Response) error {
+			if failable && resp.StatusCode >= 500 {
+				return errFailover
+			}
 			tags := parseTags(resp.Header) // never reaches the client
 			if cc != nil {
 				p.cacheOnResponse(cc, route.Key, resp, tags)
@@ -247,6 +260,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if failable && p.failover(w, r, cfg, laneName, reqID, tc, &ent, err) {
+				return
+			}
 			p.logf("lane %s: %v", laneName, err)
 			ent.Error = err.Error()
 			if cc != nil && cc.stale != nil {

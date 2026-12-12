@@ -27,7 +27,9 @@ type rawConfig struct {
 		Canary  *Canary    `json:"canary"`
 		Cache   *CacheCfg  `json:"cache"`
 	} `json:"routes"`
-	Shadow *struct {
+	FallbackLane     string `json:"fallback_lane"`
+	FallbackFailover string `json:"fallback_failover"`
+	Shadow           *struct {
 		Sample *float64 `json:"sample"`
 		Report string   `json:"report"`
 	} `json:"shadow"`
@@ -57,7 +59,9 @@ type Config struct {
 	Lanes        map[string]*url.URL // includes "php"
 	Routes       []Route
 	ShadowSample float64
-	ShadowReport string
+	// Fallback lane (§29): serves every request no route matches. Failover "php" retries failed GET/HEAD there.
+	FallbackLane, FallbackFailover string
+	ShadowReport                   string
 	// Edge rate limit (ARCHITECTURE.md §11). Redis/Prefix may also come from
 	// --redis/--cache-prefix (or REDIS_URL/CACHE_PREFIX), which win over the file.
 	RateLimitRedis   string
@@ -107,6 +111,15 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 			return nil, err
 		}
 		c.Lanes["php"] = u
+	}
+	if c.FallbackLane = rc.FallbackLane; c.FallbackLane == "" {
+		c.FallbackLane = "php"
+	}
+	if _, ok := c.Lanes[c.FallbackLane]; !ok {
+		return nil, fmt.Errorf("fallback_lane: unknown lane %q", c.FallbackLane)
+	}
+	if c.FallbackFailover = rc.FallbackFailover; c.FallbackFailover != "" && c.FallbackFailover != "php" {
+		return nil, fmt.Errorf("fallback_failover: must be php or empty, got %q", c.FallbackFailover)
 	}
 	for i, r := range rc.Routes {
 		if r.Path == "" || !strings.HasPrefix(r.Path, "/") && !strings.HasPrefix(r.Path, "*") {

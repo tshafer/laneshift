@@ -62,6 +62,9 @@ fn csrf(c: &Ctx) -> Markup {
 const SHARED_HEADER: &str = r##"<header id="lsh" class="lsh"><div class="lsh-in"><a class="lsh-brand" href="/" title="laneshift home" aria-label="laneshift home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg><span>laneshift</span></a><nav class="lsh-nav" aria-label="laneshift"><a data-s="home" href="/">Home</a><a data-s="features" href="/#features">Features</a><a data-s="docs" href="/docs/">Docs</a><a data-s="demo" href="/demo/home" aria-current="page">Demo</a><a data-s="shop" href="/shop">Shop</a><a class="lsh-gh-m" href="https://github.com/dply-io/laneshift">GitHub ↗</a></nav><span class="lsh-sp"></span><span class="lsh-tools">"##;
 const SHARED_HEADER_END: &str = r##"<button class="lsh-btn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)"><span aria-hidden="true">◐</span></button></span><a class="lsh-gh" href="https://github.com/dply-io/laneshift">GitHub ↗</a></div></header>"##;
 
+/// The "Serve everything with" switch, same markup as demo/resources/views/demo/serve-all.blade.php.
+const SERVE_ALL: &str = r##"<link rel="stylesheet" href="/demo/serve-all.css"><div class="serve-all" id="serve-all" role="group" aria-label="Serve everything with"><span class="sa-label">Serve everything with:</span> <button type="button" class="pill php" data-lane="php">php</button><button type="button" class="pill rust" data-lane="rust">rust</button><button type="button" class="pill go" data-lane="go">go</button> <span class="sa-note mut" id="sa-note" aria-live="polite"></span> <span class="mut" id="sa-php" title="The PHP server that answered; benchmarks and the Compare panel measure this one"></span></div><script src="/demo/serve-all.js" defer></script>"##;
+
 fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
     let n: i64 = c.cart.iter().map(|(_, q)| q).sum();
     let cart_label = if n > 0 { format!("Cart ({n})") } else { "Cart".to_string() };
@@ -111,6 +114,7 @@ fn footer(c: &Ctx) -> Markup {
                 span class="hide-s" id="sb-hist" title="Last 5 loads per lane: ttfb / server render" {}
                 button type="button" class="alt cmp-btn" id="cmp-btn" aria-expanded="false" aria-controls="cmp" { "Compare" }
                 span id="sb-last" class="push" aria-live="polite" { span class="mut" { "no lane calls yet" } }
+                (PreEscaped(SERVE_ALL))
                 span class="hide-s" { kbd { "t" } " theme" }
             }
             div class="cmp" id="cmp" hidden data-path=(e(&c.sw)) {

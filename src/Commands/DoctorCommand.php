@@ -26,6 +26,7 @@ class DoctorCommand extends Command
 
     public function handle(RouteMap $map): int
     {
+        $this->failures = 0; // the console reuses this instance within one process
         $errors = $map->validate();
         $this->check(! $errors, 'config valid', implode('; ', $errors));
         $this->check(strlen((string) config('app.key')) > 0, 'APP_KEY present', 'APP_KEY is empty; run `php artisan key:generate`');
@@ -52,6 +53,7 @@ class DoctorCommand extends Command
                 $this->check(...$this->health($name, $lane['url']));
             }
             $this->syncChecks($map);
+            $this->fallbackWarnings($map);
         }
         $this->line($this->failures ? "<error>{$this->failures} check(s) failed</error>" : '<info>All good</info>');
 
@@ -83,6 +85,30 @@ class DoctorCommand extends Command
                     "$target rules in sync", "$path is stale; run `php artisan laneshift:proxy $target --write`");
             }
         }
+    }
+
+    /** §29: warnings only, they do not fail the run. */
+    private function fallbackWarnings(RouteMap $map): void
+    {
+        $lane = app(\Laneshift\Fallback::class)->effective($map);
+        if ($lane === 'php') {
+            return;
+        }
+        [$ok, , $why] = $this->health($lane, $map->lanes()[$lane]['url']);
+        $ok || $this->caution("fallback lane $lane is not healthy: $why");
+        $pins = array_filter($map->routes(), fn ($r) => $r['lane'] === 'php');
+        $pins || $this->caution("fallback lane is $lane but no route is pinned to php: artisan-backed pages and anything Blade/Eloquent-only will hit $lane");
+        foreach ($pins as $r) {
+            $get = ! ($r['methods'] ?? []) || in_array('GET', array_map('strtoupper', $r['methods']), true);
+            if ($get && in_array($r['path'], ['/*', '*', '/'], true)) {
+                $this->caution("route {$r['path']} is pinned to php for GET: the fallback lane $lane would serve nothing");
+            }
+        }
+    }
+
+    private function caution(string $string): void
+    {
+        $this->line("<comment>!</comment> $string");
     }
 
     private function check(bool $ok, string $label, string $hint = ''): void
