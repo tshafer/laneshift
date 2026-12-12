@@ -50,7 +50,7 @@ function flow(theme) {
     lanes.map(([l, name, p, y]) => arrow(`M696 285C770 285 760 ${y + 45} 836 ${y + 45}`, c[l]) +
       box(846, y, 394, 90, c[l], c.card) + `<rect x="846" y="${y}" width="10" height="90" fill="${c[l]}"/>` + text(878, y + 40, name, 24, c[l], 'font-weight="700"') + text(878, y + 70, p, 19, c.mute)).join('') +
     arrow('M696 440C760 440 770 428 836 428', c.mute, '7 7') + text(718, 470, 'shadow: GET/HEAD also replayed to PHP', 16, c.mute) +
-    [456, 1043].map(x => `<path d="M${x} ${x < 800 ? 492 : 446}V532" stroke="${c.mute}" stroke-width="2" fill="none"/>`).join('') +
+    [456, 1180].map(x => `<path d="M${x} ${x < 800 ? 492 : 446}V532" stroke="${c.mute}" stroke-width="2" fill="none"/>`).join('') +
     box(276, 532, 964, 76, c.line, c.card) + text(758, 564, 'shared state: Redis and SQL', 22, c.fg, 'text-anchor="middle" font-weight="700"') +
     text(758, 592, 'sessions · cache · locks · queues · API tokens · rate-limit counters', 18, c.mute, 'text-anchor="middle"'))
 }

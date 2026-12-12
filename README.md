@@ -12,7 +12,7 @@
 
 [Documentation](docs/index.md) · [Run the demo](#try-the-demo) · [Add it to your app](#add-it-to-your-app) · [Status and limits](#status-and-limitations)
 
-The lanes share sessions, auth, CSRF, cache, locks and queues with Laravel by reading and writing the same formats. There is no service in the middle.
+The lanes share sessions, auth, CSRF, cache, locks and queues with Laravel by reading and writing the same formats: the lanes talk to Redis and SQL directly, not through PHP.
 
 ## How a request flows
 
@@ -25,6 +25,8 @@ The lanes share sessions, auth, CSRF, cache, locks and queues with Laravel by re
 </p>
 
 A route no rule matches goes to PHP (or to a [fallback lane](docs/features/fallback-lane.md) if you set one).
+
+The pages in [`docs/`](docs/index.md) use interactive components that GitHub does not render; `./run.sh` serves them properly at `/docs/`.
 
 ## Three lanes
 
@@ -206,10 +208,11 @@ php artisan laneshift:install        # config/laneshift.php, lanes/rust, lanes/g
 (cd vendor/dply-io/laneshift/proxy && go build -o ~/.local/bin/laneshift-proxy .)   # any directory on your PATH
 ```
 
-Add a rule to `config/laneshift.php`:
+Add one rule per lane to `config/laneshift.php` (`doctor` and the health check expect every configured lane to be running):
 
 ```php
-['path' => '/search*', 'lane' => 'rust'],
+['path' => '/search*',  'lane' => 'rust'],
+['path' => '/export/*', 'lane' => 'go'],
 ```
 
 The proxy's health check also asks PHP, and the package does not register that route, so add it to `routes/web.php`:
@@ -223,6 +226,7 @@ Run PHP, the lanes you use and the proxy together:
 ```bash
 php artisan laneshift:dev            # http://127.0.0.1:8080
 curl http://127.0.0.1:8080/search    # Hello from Rust! path=/search
+curl http://127.0.0.1:8080/export/a  # Hello from Go! path=/export/a
 php artisan laneshift:export-config && php artisan laneshift:doctor   # in a second terminal
 ```
 
