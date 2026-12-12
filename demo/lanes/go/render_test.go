@@ -63,7 +63,7 @@ func TestPagesRender(t *testing.T) {
 		}
 	}
 	w := get(t, r, "/lane/go/shop?booted=1")
-	for _, want := range []string{`<a class="pill go" data-lane="go" href="/lane/go/shop" aria-current="true">go</a>`, `data-path="/shop"`, `<a href="/lane/go/shop" aria-current="page">Shop</a>`} {
+	for _, want := range []string{`<a class="pill go" data-lane="go" href="/lane/go/shop" aria-current="true">go</a>`, `data-path="/shop"`, `<a class="logout" href="/lane/go/cart">Cart`} {
 		if !strings.Contains(w.Body.String(), want) {
 			t.Errorf("missing %q", want)
 		}
