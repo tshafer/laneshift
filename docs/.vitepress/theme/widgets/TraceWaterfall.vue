@@ -2,6 +2,33 @@
 // Feature 13. W3C traceparent handling per §13/§14/§19: join valid inbound (same trace id + flags, new span id), else mint; request id kept if valid uuid.
 import { computed, reactive, ref } from 'vue'
 import { copy, randHex, uuid, pretty } from './kit/util'
+import { useLive } from './kit/live'
+
+// live mode: a real request with your traceparent / request id through the proxy to a lane's trace endpoint; the spans shown are the ones the stack minted.
+const { st, call } = useLive()
+const isLive = computed(() => st.value.mode === 'live')
+const lLane = ref<'rust' | 'go' | 'php'>('rust')
+const lRes = ref<{ lane: string; ms: number; status: number; h: Record<string, string>; body: any; sent: string } | null>(null)
+const LPATH = { rust: '/lane/rust/trace', go: '/lane/go/trace', php: '/lane/php/ping' }
+async function lSend() {
+  const headers: Record<string, string> = {}
+  if (inbound.value.trim()) headers.traceparent = inbound.value.trim()
+  if (inboundRid.value.trim()) headers['X-Laneshift-Request-Id'] = inboundRid.value.trim()
+  const h = await call(LPATH[lLane.value], { headers })
+  if (h) lRes.value = { lane: h.lane, ms: h.ms, status: h.status, h: h.headers, body: h.json || {}, sent: inbound.value.trim() }
+}
+const lChain = computed(() => {
+  const r = lRes.value; if (!r) return []
+  const tp = (v?: string) => parseTp(v || '')
+  const out = tp(r.h.traceparent) || tp(r.body.traceparent_out) || tp(r.body.traceparent)
+  const seen = tp(r.body.received?.traceparent) || tp(r.body.incoming_traceparent)
+  const inb = tp(r.sent)
+  const rows: { who: string; lane: string; span: string; parent: string }[] = []
+  if (inb) rows.push({ who: 'your inbound traceparent', lane: 'none', span: inb.parent, parent: '' })
+  if (seen) rows.push({ who: 'proxy span (what the lane received)', lane: 'proxy', span: seen.parent, parent: inb?.parent || '(root, minted)' })
+  if (out) rows.push({ who: `${r.lane} span (response traceparent)`, lane: r.lane, span: out.parent, parent: seen?.parent || r.body.parent_span_id || '' })
+  return rows
+})
 
 const TP = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/
 const parseTp = (s: string) => { const m = TP.exec(s.trim()); if (!m || m[1] === 'ff' || /^0+$/.test(m[2]) || /^0+$/.test(m[3])) return null; return { trace: m[2], parent: m[3], flags: m[4] } }
@@ -55,7 +82,26 @@ const hdrs = computed(() => `X-Laneshift-Request-Id: ${rid.value}\ntraceparent: 
 </script>
 
 <template>
-  <WidgetFrame title="traceparent · request waterfall" :announce="announce || status" note="§13 / §19" @reset="reset">
+  <WidgetFrame title="traceparent · request waterfall" :announce="announce || status" :live="st" note="§13 / §19" @reset="reset(); lRes = null">
+    <template v-if="isLive">
+      <div class="wg-two">
+        <div><label class="wg-label" for="tl-tp">inbound traceparent</label><input id="tl-tp" v-model="inbound" class="wg-input" style="width:100%" placeholder="00-<32 hex>-<16 hex>-01 (empty = none)" spellcheck="false" /></div>
+        <div><label class="wg-label" for="tl-rid">inbound X-Laneshift-Request-Id</label><input id="tl-rid" v-model="inboundRid" class="wg-input" style="width:100%" placeholder="uuid (invalid → the stack mints one)" spellcheck="false" /></div>
+      </div>
+      <div class="wg-row">
+        <button v-for="l in (['rust', 'go', 'php'] as const)" :key="l" type="button" class="wg-btn" :data-lane="l" :aria-pressed="lLane === l" @click="lLane = l">via <LanePill :lane="l" /></button>
+        <button type="button" class="wg-btn primary" @click="lSend">send</button>
+        <button type="button" class="wg-btn sm" @click="inbound = `00-${randHex(16)}-${randHex(8)}-01`; inboundRid = uuid()">fill a valid pair</button>
+        <button type="button" class="wg-btn sm" @click="inbound = '00-xyz-123-01'">malformed</button>
+      </div>
+      <template v-if="lRes">
+        <p class="wg-hint" style="margin:0"><LanePill :lane="lRes.lane as any" /> answered {{ lRes.status }} in {{ lRes.ms }}ms. Trace id {{ lRes.h['x-laneshift-trace-id'] }}{{ inbound && lRes.h['x-laneshift-trace-id'] && inbound.includes(lRes.h['x-laneshift-trace-id']) ? ' = yours: joined' : ' was minted by the proxy' }}.</p>
+        <dl class="wg-kv"><template v-for="r in lChain" :key="r.span"><dt><LanePill :lane="r.lane as any" /></dt><dd>{{ r.who }}: span <code>{{ r.span }}</code> <span class="wg-dim">parent {{ r.parent || 'none' }}</span></dd></template></dl>
+        <CodeOut :tabs="[{ id: 'h', label: 'response headers', code: Object.entries(lRes.h).filter(([k]) => /^(x-laneshift|traceparent|tracestate)/.test(k)).map(([k, v]) => `${k}: ${v}`).join('\n') }, { id: 'j', label: 'lane JSON', code: pretty(lRes.body) }]" />
+      </template>
+      <p v-else class="wg-hint">press send: the request really goes client → proxy → lane.</p>
+    </template>
+    <template v-else>
     <Presets v-model="preset" :items="scenarios" label="scenario" @pick="use($event as any)"><button class="wg-btn sm" @click="fresh">new ids</button></Presets>
     <div class="wg-two">
       <div><label class="wg-label" for="tw-tp">inbound traceparent</label><input id="tw-tp" v-model="inbound" class="wg-input" style="width:100%" placeholder="00-<32 hex>-<16 hex>-01 (empty = none)" spellcheck="false" /></div>
@@ -73,5 +119,6 @@ const hdrs = computed(() => `X-Laneshift-Request-Id: ${rid.value}\ntraceparent: 
     </div>
     <dl class="wg-kv"><template v-for="s in spans" :key="s.id"><dt><LanePill :lane="(s.lane as any)" /></dt><dd><code>{{ tp(s.id) }}</code> <span class="wg-dim">parent {{ s.parent || 'none (root)' }}</span></dd></template></dl>
     <CodeOut :tabs="[{ id: 'h', label: 'response headers', code: hdrs }, { id: 'l', label: 'json logs', code: logs.join('\n') }, { id: 'o', label: 'OTLP JSON', code: otlpText }]" />
+    </template>
   </WidgetFrame>
 </template>

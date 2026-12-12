@@ -40,11 +40,11 @@ export async function live(path: string, init: RequestInit & { json?: unknown; f
   if (init.form) { body = new URLSearchParams(init.form); headers.set('Accept', headers.get('Accept') || 'application/json') }
   const method = (init.method || (body ? 'POST' : 'GET')).toUpperCase()
   const t0 = performance.now()
-  const r = await fetch(url, { ...init, method, headers, body, redirect: init.redirect ?? 'manual', credentials: base ? 'omit' : 'same-origin' })
+  const r = await fetch(url, { ...init, method, headers, body, redirect: init.redirect ?? 'manual', credentials: init.credentials ?? (base ? 'omit' : 'same-origin') })
   const text = r.type === 'opaqueredirect' ? '' : await r.text()
   const hs: Record<string, string> = {}; r.headers.forEach((v, k) => (hs[k] = v))
   let json: any = null; try { json = JSON.parse(text) } catch { /* not json */ }
-  return { ok: r.ok, status: r.type === 'opaqueredirect' ? 302 : r.status, lane: hs['x-laneshift-lane'] || hs['x-served-by'] || '?', ms: Math.round(performance.now() - t0), url: path, method, headers: hs, text, json }
+  return { ok: r.ok, status: r.type === 'opaqueredirect' ? 302 : r.status, lane: hs['x-laneshift-lane'] || hs['x-served-by'] || (/^\/__laneshift\//.test(path) ? 'proxy' : '?'), ms: Math.round(performance.now() - t0), url: path, method, headers: hs, text, json }
 }
 
 /** Per-widget handle: `lv.call(...)` does a real request, or returns null (and flips the badge to "simulated") when the stack is offline. */
