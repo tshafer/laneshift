@@ -83,7 +83,7 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 	if err := json.Unmarshal(data, &rc); err != nil {
 		return nil, fmt.Errorf("config json: %w", err)
 	}
-	c := &Config{Lanes: map[string]*url.URL{}, ShadowSample: defaultShadowSample, hash: sha256.Sum256(data)}
+	c := &Config{Lanes: map[string]*url.URL{}, ShadowSample: defaultShadowSample, Pins: parsePins(data), hash: sha256.Sum256(data)}
 	for name, l := range rc.Lanes {
 		u, err := parseLaneURL(name, l.URL)
 		if err != nil {
@@ -98,7 +98,6 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 		}
 		c.Lanes["php"] = u
 	}
-	c.Pins = parsePins(data)
 	for i, r := range rc.Routes {
 		if r.Path == "" || !strings.HasPrefix(r.Path, "/") && !strings.HasPrefix(r.Path, "*") {
 			return nil, fmt.Errorf("route %d: path %q must start with / or *", i, r.Path)
