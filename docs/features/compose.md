@@ -1,0 +1,46 @@
+# 19. Docker compose
+
+```bash
+php artisan laneshift:compose            # write the files
+php artisan laneshift:compose --stdout   # print them instead
+php artisan laneshift:compose --force    # overwrite existing files
+docker compose -f docker-compose.laneshift.yml up --build   # then open http://localhost:8080
+```
+
+It writes `docker-compose.laneshift.yml` and `docker/{php,rust,go,proxy}.Dockerfile` for the lanes that exist. A lane is included when it is in the route map's `lanes` **and** its project directory exists (`laneshift.dev.lanes.<kind>.cwd`, default `lanes/<kind>`); otherwise the command prints `skip rust lane ...` and suggests [`make:lane`](/features/make-lane). The Rust binary name is read from `Cargo.toml`.
+
+Services:
+
+| Service | Image and role |
+|---|---|
+| `redis` | `redis:7-alpine`. |
+| `php` | `php:8.4-cli` with the `redis`, `pdo_mysql`, `pdo_pgsql`, `bcmath`, `zip`, `pcntl` extensions. Bind-mounts the app, runs `laneshift:export-config`, then `artisan serve` on `:8000`. Run `composer install` on the host first. |
+| `rust`, `go` | Multi-stage builds of your lane projects. Each gets `PORT`, `LANESHIFT_CONFIG`, `LANESHIFT_DOWN_FILE`, `REDIS_URL`, `HOST=0.0.0.0` and a **read-only** mount of `./storage`. |
+| `proxy` | Builds `laneshift-proxy` from `./proxy` if the directory exists, otherwise `go install`s `github.com/tshafer/laneshift/proxy@latest`. Publishes `8080:8080`. |
+
+Generated for the demo app (abridged):
+
+```yaml
+  rust:
+    build: {context: ., dockerfile: docker/rust.Dockerfile}
+    environment:
+      PORT: "7001"
+      LANESHIFT_CONFIG: /laravel/storage/laneshift/config.json
+      LANESHIFT_DOWN_FILE: /laravel/storage/framework/down
+      REDIS_URL: redis://redis:6379/0
+      HOST: 0.0.0.0
+    volumes: ["./storage:/laravel/storage:ro"]
+  proxy:
+    command: ["-config", "/laravel/storage/laneshift/config.json", "-listen", "0.0.0.0:8080", "-php", "http://php:8000"]
+```
+
+The lane URLs inside the stack are `http://rust:<port>` and `http://go:<port>`, taken from the ports in your route map; the `php` service exports them through `LANESHIFT_RUST_URL`, `LANESHIFT_GO_URL` and `LANESHIFT_PHP_URL`, which the published `config/laneshift.php` reads.
+
+::: warning Gotchas
+- It is a **dev stack**, not a production image: the PHP container serves with `artisan serve` and the app is bind-mounted.
+- The proxy restarts until the `php` service has written `config.json` on first boot (`restart: on-failure`).
+- Lanes only get the variables listed above. Anything else a lane reads from the environment (`APP_KEY`, `CACHE_PREFIX`, `SESSION_DRIVER`, `DATABASE_URL`) has to be added to the service's `environment:` by hand, and the cache prefix must be the same in every lane.
+- Existing files are never overwritten without `--force`, so hand edits survive a re-run.
+:::
+
+Related: [`laneshift:dev`](/reference/commands#laneshift-dev) runs the same pieces without Docker.
