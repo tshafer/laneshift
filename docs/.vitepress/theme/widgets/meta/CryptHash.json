@@ -1,0 +1,1 @@
+{ "title": "Crypt and Hash", "feature": "25 · Crypt and Hash", "link": "/features/crypt-hash", "blurb": "Encrypt and decrypt a real Laravel payload with WebCrypto; tamper with the MAC; read a bcrypt hash." }

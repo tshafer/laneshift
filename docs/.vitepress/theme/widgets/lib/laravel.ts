@@ -114,7 +114,7 @@ export async function verifyUrl(requestUrl: string, keys: string[], now = Math.f
   const steps: VerifyStep[] = [
     { name: 'strip signature', ok: !!given, detail: given ? 'removed signature= from the query, order of the other keys kept' : 'no signature= in the query' },
     { name: 'hmac_sha256', ok: matched, detail: matched ? 'matches ' + (keys.length > 1 ? 'one of the keys' : 'APP_KEY') : 'does not match any key' },
-    { name: 'expires', ok: matched && fresh, detail: expires === undefined ? 'no expires param (permanent link)' : fresh ? `valid for ${expires - now}s more` : `expired ${now - expires}s ago` },
+    { name: 'expires', ok: matched && fresh, detail: !matched ? 'not trusted: the signature failed first' : expires === undefined ? 'no expires param (permanent link)' : fresh ? `valid for ${expires - now}s more` : `expired ${now - expires}s ago` },
   ]
   const valid = matched && fresh
   return { valid, error: valid ? undefined : matched ? 'Expired' : 'Invalid', original, expected, given, steps }
