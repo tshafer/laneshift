@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Feature 29. ARCHITECTURE §29: unmatched requests go to the fallback lane, pinned routes keep php, GET/HEAD retry once on php when the fallback fails.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { probe, useLive } from './kit/live'
+import { csrf } from './kit/csrf'
 
 type Lane = 'php' | 'rust' | 'go'
 type Req = { method: string; path: string; pinned: boolean }
@@ -23,7 +25,44 @@ const errors = ref(0)
 const log = ref<{ i: number; req: Req; lane: Lane | 'x'; note: string }[]>([])
 const flash = ref<Lane | ''>('')
 
+// Live: real GET/HEADs through the proxy, on click only. /demo/widgets/probe is matched by no route and every lane serves it;
+// ?down=1 makes a rust or go lane answer 503, which is what exercises fallback_failover. /demo/events is pinned to php.
+const LIVE: Req[] = [
+  { method: 'GET', path: '/demo/widgets/probe', pinned: false }, { method: 'HEAD', path: '/demo/widgets/probe', pinned: false },
+  { method: 'GET', path: '/demo/session', pinned: false }, { method: 'GET', path: '/demo/events', pinned: true },
+]
+const { st, call } = useLive()
+const isLive = computed(() => st.value.mode === 'live')
+const proxy = ref<{ lane: Lane; source: string; configured: Lane; failover: string | null; failovers: number } | null>(null)
+const busy = ref(false)
+async function status() {
+  const h = await call('/__laneshift/fallback')
+  if (h?.json?.lane) { proxy.value = h.json; fallback.value = h.json.lane; failover.value = h.json.failover === 'php' }
+}
+async function serveAll(l: Lane) {
+  await call('/demo/serve-all', { json: { lane: l }, headers: { 'X-CSRF-TOKEN': await csrf() } })
+  await new Promise((r) => setTimeout(r, 1100)) // the proxy re-reads the override at most once a second
+  await status()
+}
+async function send() {
+  busy.value = true
+  for (const req of LIVE) {
+    const path = req.path === '/demo/widgets/probe' && down.value ? req.path + '?down=1' : req.path
+    const h = await call(path, { method: req.method, redirect: 'follow' })
+    if (!h) break
+    const failed = h.headers['x-laneshift-failover']
+    const lane = (h.status < 400 && ['php', 'rust', 'go'].includes(h.lane) ? h.lane : 'x') as Lane | 'x'
+    if (failed) failovers.value++
+    if (lane === 'x') errors.value++; else served.value[lane]++
+    n.value++
+    log.value = [{ i: n.value, req: { ...req, path }, lane, note: failed ? `${failed} answered 5xx: retried once on php` : req.pinned ? 'pinned: lane php' : `HTTP ${h.status}` }, ...log.value].slice(0, 9)
+    flash.value = lane === 'x' ? '' : lane
+  }
+  busy.value = false
+  await status()
+}
 function step() {
+  if (isLive.value) return send()
   const req = STREAM[n.value % STREAM.length]
   n.value++
   let lane: Lane | 'x' = req.pinned ? 'php' : fallback.value
@@ -39,26 +78,34 @@ function step() {
 }
 const total = computed(() => served.value.php + served.value.rust + served.value.go + errors.value)
 const pct = (l: Lane) => (total.value ? Math.round((100 * served.value[l]) / total.value) : 0)
-const flip = (l: Lane) => { fallback.value = l; if (l === 'php') down.value = false }
-const reset = () => { n.value = 0; served.value = { php: 0, rust: 0, go: 0 }; failovers.value = 0; errors.value = 0; log.value = []; fallback.value = 'php'; down.value = false; failover.value = true; running.value = true }
+const flip = (l: Lane) => { if (l === 'php') down.value = false; if (isLive.value) return serveAll(l); fallback.value = l }
+const reset = () => { n.value = 0; served.value = { php: 0, rust: 0, go: 0 }; failovers.value = 0; errors.value = 0; log.value = []; down.value = false; if (isLive.value) return serveAll(proxy.value?.configured ?? 'php'); fallback.value = 'php'; failover.value = true; running.value = true }
 
 let iv: number | undefined
-onMounted(() => { iv = window.setInterval(() => running.value && step(), 700) })
+// offline only: the simulation autoplays; a real stack gets requests when you ask for them
+onMounted(async () => {
+  if (await probe()) await status()
+  else iv = window.setInterval(() => running.value && step(), 700)
+})
 onBeforeUnmount(() => clearInterval(iv))
 </script>
 
 <template>
-  <WidgetFrame title="fallback-lane.sim" note="no timings shown on purpose; a pinned route and a failover are the only branches" :announce="`fallback lane ${fallback}, ${failovers} failovers`" @reset="reset">
+  <WidgetFrame title="proxy · fallback lane" :live="st" note="switching the lane here is the site footer switch: it changes the whole stack until reset" :announce="`fallback lane ${fallback}, ${failovers} failovers`" @reset="reset">
     <div class="wg-row">
       <span class="wg-label">serve everything with</span>
       <button v-for="l in (['php', 'rust', 'go'] as Lane[])" :key="l" type="button" class="wg-btn" :aria-pressed="fallback === l" @click="flip(l)">{{ l }}</button>
       <span class="wg-hint">= <code>php artisan laneshift:fallback {{ fallback }}</code></span>
     </div>
     <div class="wg-row">
-      <label class="wg-check"><input v-model="failover" type="checkbox"> fallback_failover = php</label>
-      <label class="wg-check"><input v-model="down" type="checkbox" :disabled="fallback === 'php'"> {{ fallback === 'php' ? 'fallback lane down (pick rust or go)' : fallback + ' lane answers 5xx' }}</label>
-      <button type="button" class="wg-btn sm" @click="running = !running">{{ running ? 'pause' : 'resume' }}</button>
-      <button type="button" class="wg-btn sm" :disabled="running" @click="step">step</button>
+      <label class="wg-check"><input v-model="failover" type="checkbox" :disabled="isLive"> fallback_failover = {{ failover ? 'php' : 'off' }}<span v-if="isLive" class="wg-dim"> (config)</span></label>
+      <label class="wg-check"><input v-model="down" type="checkbox" :disabled="fallback === 'php'"> {{ fallback === 'php' ? 'fallback lane down (pick rust or go)' : isLive ? fallback + ' answers 503 on the probe path' : fallback + ' lane answers 5xx' }}</label>
+      <button v-if="isLive" type="button" class="wg-btn sm primary" :disabled="busy" @click="send">send {{ LIVE.length }} real requests</button>
+      <template v-else>
+        <button type="button" class="wg-btn sm" @click="running = !running">{{ running ? 'pause' : 'resume' }}</button>
+        <button type="button" class="wg-btn sm" :disabled="running" @click="step">step</button>
+      </template>
+      <span v-if="isLive && proxy" class="wg-hint">proxy says: {{ proxy.lane }} (from {{ proxy.source }}), {{ proxy.failovers }} failovers since start</span>
     </div>
     <div class="wg-row" style="flex-wrap: nowrap" aria-label="Where the requests went">
       <div v-for="l in (['php', 'rust', 'go'] as Lane[])" :key="l" class="wg-box" :class="{ on: flash === l }" :data-lane="l" style="flex: 1">
@@ -75,7 +122,7 @@ onBeforeUnmount(() => clearInterval(iv))
         <LanePill :lane="e.lane === 'x' ? 'none' : e.lane">{{ e.lane === 'x' ? '502' : e.lane }}</LanePill>
         <span class="wg-hint">{{ e.note }}</span>
       </li>
-      <li v-if="!log.length" class="wg-hint">waiting for the first request…</li>
+      <li v-if="!log.length" class="wg-hint">{{ isLive ? 'nothing sent yet' : 'waiting for the first request…' }}</li>
     </ol>
   </WidgetFrame>
 </template>

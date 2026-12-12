@@ -1,11 +1,21 @@
 <script setup lang="ts">
 // Feature 30. Proxy pins, ARCHITECTURE §30 (proxy/pins.go). Same order as the proxy: pin first, then route map, then fallback lane.
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { probe, useLive } from './kit/live'
+import { csrf } from './kit/csrf'
 import { globRe } from './kit/util'
 
 type Kind = 'system' | 'page' | 'embed' | 'api' | 'plain'
 type R = { m: string; p: string; kind: Kind; note: string }
 const SETS: Record<string, { label: string; routes: R[] }> = {
+  demo: { label: 'this stack (real requests)', routes: [
+    { m: 'POST', p: '/livewire/update', kind: 'system', note: 'what wire:click posts' },
+    { m: 'GET', p: '/livewire/livewire.min.js', kind: 'system', note: 'Livewire JS' },
+    { m: 'GET', p: '/demo/livewire', kind: 'embed', note: 'Blade page listed in laneshift.pins' },
+    { m: 'GET', p: '/search?q=a', kind: 'api', note: 'Alpine fetch from that page' },
+    { m: 'GET', p: '/api/v2/products', kind: 'api', note: 'shadowed against PHP' },
+    { m: 'GET', p: '/demo/session', kind: 'plain', note: 'no route: the fallback lane' },
+  ] },
   counter: { label: 'counter app', routes: [
     { m: 'POST', p: '/livewire/update', kind: 'system', note: 'every wire:click' },
     { m: 'GET', p: '/livewire/livewire.min.js', kind: 'system', note: 'Livewire JS' },
@@ -38,7 +48,19 @@ const badRule = ref(false)
 const listed = ref(true)
 const log = ref<{ t: string; req: string; lane: string; why: string }[]>([])
 
-const routes = computed(() => SETS[set.value].routes)
+const routes = computed(() => SETS[set.value].routes.map((r) => (set.value === 'demo' && r.kind === 'system' ? { ...r, p: real.value[r.m] || r.p } : r)))
+// "this stack": no rules to edit, every answer comes from a request through the proxy (X-Laneshift-Lane / -Pinned).
+const { st, call } = useLive()
+const isDemo = computed(() => set.value === 'demo')
+const got = ref<Record<string, { lane: string; why: string; status: number }>>({})
+const real = ref<Record<string, string>>({}) // Livewire's update and script URIs as this app prints them (they can carry a hashed prefix)
+async function discover() {
+  const h = await call('/demo/livewire', { redirect: 'follow' })
+  const path = (u?: string) => (u ? new URL(u, location.href).pathname : '')
+  const js = path(h?.text.match(/src="([^"]*livewire[^"]*\.js[^"]*)"/)?.[1]), up = path(h?.text.match(/data-update-uri="([^"]+)"/)?.[1])
+  real.value = { GET: js, POST: up }
+}
+onMounted(async () => { if (await probe()) { set.value = 'demo'; await discover() } })
 const glob = (p: string) => p.replace(/\{[^}]+\}/g, '*')
 const sample = (p: string) => p.replace(/\{[^}]+\}/g, 'x')
 const rules = computed(() => {
@@ -58,21 +80,28 @@ function resolve(r: R) {
   if (rule) return { lane: rule.lane, why: `route ${rule.path}`, pinned: false }
   return { lane: fallback.value, why: `fallback_lane=${fallback.value}`, pinned: false }
 }
-const rows = computed(() => routes.value.map((r) => ({ r, ...resolve(r) })))
-const broken = (x: { r: R; lane: string }) => x.lane !== 'php' && (x.r.kind === 'system' || x.r.kind === 'page' || x.r.kind === 'embed')
-const moved = computed(() => rows.value.filter((x) => x.r.kind === 'api' && x.lane !== 'php').length)
+const rows = computed(() => routes.value.map((r) => ({ r, ...(isDemo.value ? got.value[r.m + r.p] ?? { lane: '', why: 'not sent yet', status: 0 } : { ...resolve(r), status: 0 }) })))
+const broken = (x: { r: R; lane: string }) => !!x.lane && x.lane !== 'php' && (x.r.kind === 'system' || x.r.kind === 'page' || x.r.kind === 'embed')
+const moved = computed(() => rows.value.filter((x) => x.r.kind === 'api' && !!x.lane && x.lane !== 'php').length)
 const conflicts = computed(() => rules.value.filter((x) => x.lane !== 'php' && routes.value.some((r) => (r.kind === 'system' || r.kind === 'page' || (r.kind === 'embed' && listed.value)) && (globRe(x.path).test(sample(r.p)) || globRe(glob(r.p)).test(x.path.replace(/\*/g, 'x'))))))
 const stuck = computed(() => rows.value.filter(broken))
 
-function send(x: (typeof rows.value)[number]) {
+async function send(x: (typeof rows.value)[number]) {
+  if (isDemo.value) {
+    const h = await call(x.r.p, x.r.m === 'POST' ? { json: { _token: await csrf(), components: [] }, headers: { 'X-Livewire': '' } } : { redirect: 'follow' })
+    if (!h) return
+    const pin = h.headers['x-laneshift-pinned']
+    got.value = { ...got.value, [x.r.m + x.r.p]: { lane: h.lane, status: h.status, why: pin ? `pinned: ${pin}` : 'route map / fallback' } }
+    x = { r: x.r, ...got.value[x.r.m + x.r.p] }
+  }
   log.value = [{ t: new Date().toISOString().slice(11, 19), req: `${x.r.m} ${sample(x.r.p)}`, lane: x.lane, why: x.why }, ...log.value].slice(0, 8)
 }
-function reset() { set.value = 'counter'; fallback.value = 'rust'; apiLane.value = 'rust'; badRule.value = false; listed.value = true; log.value = [] }
+function reset() { got.value = {}; set.value = st.value.mode === 'live' ? 'demo' : 'counter'; fallback.value = 'rust'; apiLane.value = 'rust'; badRule.value = false; listed.value = true; log.value = [] }
 watch(set, () => { log.value = []; listed.value = true })
 const preset = ref('')
 const P = [{ id: 'ok', label: 'API moves, Livewire stays' }, { id: 'bad', label: 'wrong rule over a page' }, { id: 'forgot', label: 'forgot to pin a Blade page' }, { id: 'php', label: 'fallback back to php' }]
 function apply(id: string) {
-  reset(); preset.value = id
+  reset(); preset.value = id; set.value = 'counter'
   if (id === 'bad') badRule.value = true
   if (id === 'forgot') { set.value = 'blade'; listed.value = false }
   if (id === 'php') { fallback.value = 'php'; apiLane.value = 'php' }
@@ -91,17 +120,18 @@ const code = computed(() => [
 </script>
 
 <template>
-  <WidgetFrame title="proxy · pins" :announce="ann" @reset="reset()" note="proxy/pins.go: pin, then route map, then fallback">
+  <WidgetFrame title="proxy · pins" :live="isDemo ? st : undefined" :generator="isDemo ? undefined : 'proxy/pins.go'" :announce="ann" @reset="reset()" note="proxy/pins.go: pin, then route map, then fallback">
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">route set</span>
         <select v-model="set" class="wg-select" aria-label="route set"><option v-for="(s, k) in SETS" :key="k" :value="k">{{ s.label }}</option></select></label>
-      <label class="wg-check"><span class="wg-label">fallback_lane</span>
+      <label v-if="!isDemo" class="wg-check"><span class="wg-label">fallback_lane</span>
         <select v-model="fallback" class="wg-select" aria-label="fallback lane"><option>php</option><option>rust</option><option>go</option></select></label>
-      <label class="wg-check"><span class="wg-label">API rules →</span>
+      <label v-if="!isDemo" class="wg-check"><span class="wg-label">API rules →</span>
         <select v-model="apiLane" class="wg-select" aria-label="lane for the API rules"><option>php</option><option>rust</option><option>go</option></select></label>
     </div>
-    <div class="wg-row">
+    <button v-if="isDemo" type="button" class="wg-btn sm primary" style="justify-self:start" @click="rows.reduce((p, x) => p.then(() => send(x)), Promise.resolve())">send all {{ rows.length }} for real</button>
+    <div v-else class="wg-row">
       <label class="wg-check"><input v-model="badRule" type="checkbox" /> add a rule that matches a Livewire route (mistake)</label>
       <label v-if="set === 'blade'" class="wg-check"><input v-model="listed" type="checkbox" /> page listed in <code>laneshift.pins</code></label>
     </div>
@@ -111,7 +141,7 @@ const code = computed(() => [
         <tr v-for="x in rows" :key="x.r.m + x.r.p">
           <td><code>{{ x.r.m }} {{ x.r.p }}</code></td>
           <td class="wg-dim">{{ KIND[x.r.kind] }} <span v-if="x.r.note">· {{ x.r.note }}</span></td>
-          <td><LanePill :lane="x.lane as any" /> <b v-if="broken(x)" class="wg-bad" title="a lane cannot run this">breaks</b></td>
+          <td><LanePill v-if="x.lane" :lane="x.lane as any" /><span v-else class="wg-dim">?</span> <span v-if="x.status" class="wg-dim">{{ x.status }}</span> <b v-if="broken(x)" class="wg-bad" title="a lane cannot run this">breaks</b></td>
           <td class="wg-dim">{{ x.why }}</td>
           <td><button type="button" class="wg-btn sm" @click="send(x)">send</button></td>
         </tr>
@@ -125,6 +155,6 @@ const code = computed(() => [
         <li v-for="(l, i) in log" :key="i"><span class="wg-dim">{{ l.t }}</span> <code>{{ l.req }}</code> → <LanePill :lane="l.lane as any" /> <span class="wg-dim">{{ l.why }}</span></li>
       </ul>
     </div>
-    <CodeOut :tabs="code" copy-label="copy" />
+    <CodeOut v-if="!isDemo" :tabs="code" copy-label="copy" />
   </WidgetFrame>
 </template>
