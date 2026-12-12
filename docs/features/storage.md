@@ -63,7 +63,7 @@ mux.Handle("/storage/", disk)          // Disk.ServeHTTP serves a local disk
 :::
 
 * **S3** disks return a SigV4 presigned URL, byte for byte what the AWS SDK for PHP (and so Laravel) produces. Works with a custom `endpoint` and `use_path_style_endpoint` (MinIO and friends).
-* **Local** disks return a Laravel signed URL (`?expires=...&signature=...`, HMAC-SHA256 with `APP_KEY`, see [feature 24](/features/signed-urls)) under the disk's serve path (`/storage/...`, or the path of the disk's `url`). `APP_PREVIOUS_KEYS` are accepted when verifying.
+* **Local** disks return a Laravel signed URL (`?expires=...&signature=...`, HMAC-SHA256 with `APP_KEY`, see [Signed URLs](/features/signed-urls)) under the disk's serve path (`/storage/...`, or the path of the disk's `url`). `APP_PREVIOUS_KEYS` are accepted when verifying.
 * In Go, `Disk.ServeHTTP` serves a local disk: public disks are open, private ones need a valid, unexpired signature.
 
 ### Accept an upload
@@ -185,6 +185,6 @@ err = laneshift.VerifyEventRequest(r, body, key, secret, time.Now())
 
 ## Go deeper
 
-* Contract §28 in ARCHITECTURE.md, and [feature 24](/features/signed-urls) for the local URL signature.
+* Contract §28 in ARCHITECTURE.md, and [Signed URLs](/features/signed-urls) for the local URL signature.
 * Demos: <a href="/demo/storage" target="_self">/demo/storage</a> (upload through PHP, Rust or Go, list the same disk from all three, open valid, tampered and expired links) and <a href="/demo/broadcast" target="_self">/demo/broadcast</a> (signed request and delivery over WebSocket; the Rust or Go lane hosts a small Pusher-protocol receiver unless `REVERB_*` is set and Reverb is running).
 * [Rust API](/reference/rust) and [Go API](/reference/go).
