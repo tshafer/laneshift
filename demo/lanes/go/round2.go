@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 //go:embed round2.html

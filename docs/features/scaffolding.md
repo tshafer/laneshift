@@ -38,7 +38,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 // once, in main: sessions, _ := laneshift.NewSessionManager(cfg, rdb, nil); handler := sessions.Middleware(mux)

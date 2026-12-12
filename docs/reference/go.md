@@ -1,9 +1,9 @@
 # Go API
 
-Module `github.com/tshafer/laneshift/go`.
+Module `github.com/dply-io/laneshift/go`.
 
 ```bash
-go get github.com/tshafer/laneshift/go
+go get github.com/dply-io/laneshift/go
 ```
 
 ```go
@@ -13,7 +13,7 @@ sessions, _ := laneshift.NewSessionManager(cfg, rdb, nil)   // pass a *sql.DB fo
 cache := laneshift.NewCacheFromConfig(rdb, cfg)
 ```
 
-`go doc -all github.com/tshafer/laneshift/go` prints every identifier. Imports below are `laneshift`.
+`go doc -all github.com/dply-io/laneshift/go` prints every identifier. Imports below are `laneshift`.
 
 ## Core
 

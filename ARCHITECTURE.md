@@ -80,7 +80,7 @@ The proxy sets `X-Laneshift-Request-Id` (lanes mint a UUID if absent or malforme
 ```
 src/                    PHP package (Laneshift\)          — workstream php
 crates/laneshift/       Rust helper crate                  — workstream rust
-go/                     Go module github.com/tshafer/laneshift/go — workstream go
+go/                     Go module github.com/dply-io/laneshift/go — workstream go
 proxy/                  Go proxy + shadow binary           — workstream proxy
 demo/                   demo Laravel app + rust/ + go/ lanes — after the above
 docs/  site/            docs + marketing site              — after the above

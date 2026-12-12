@@ -35,7 +35,7 @@ async fn update(State(ls): State<Laneshift>, headers: HeaderMap) -> Response {
 import (
 	"net/http"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 // sessions, _ := laneshift.NewSessionManager(cfg, rdb, nil)   // once, in main

@@ -39,7 +39,7 @@ fn guarded(ls: Laneshift) -> Router {
 import (
 	"net/http"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 func guarded(cache *laneshift.Cache, mux *http.ServeMux) http.Handler {
@@ -102,7 +102,7 @@ let on = laneshift::flag_enabled(&cfg, "new-checkout", "42").unwrap_or(false);
 import (
 	"net/http"
 
-	laneshift "github.com/tshafer/laneshift/go"
+	laneshift "github.com/dply-io/laneshift/go"
 )
 
 func checkout(cache *laneshift.Cache) http.Handler {

@@ -6,7 +6,7 @@ for the lanes you use.
 ## 1. Install
 
 ```bash
-composer require tomshafer/laneshift
+composer require dply-io/laneshift
 php artisan laneshift:install
 ```
 
