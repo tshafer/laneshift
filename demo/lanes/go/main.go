@@ -110,21 +110,20 @@ func main() {
 			log.Printf("queue worker stopped: %v", err)
 		}
 	}()
+	raw := h.Raw()
 	r2, err := newRound2(a, logs)
 	must(err)
 	r2.routes(mux)
-	r3, err := newRound3(a, cfg, laneshift.NewResponseCacheFromConfig(rdb, cfg), r2.demoPost, port)
+	r3, err := newRound3(a, raw.Config, laneshift.NewResponseCacheFromConfig(raw.Redis, raw.Config), r2.demoPost, port)
 	must(err)
 	r3.routes(mux)
 	a.proxyDemoRoutes(mux)
-	r3a, err := newRound3a(a, cfg)
+	r3a, err := newRound3a(a, raw.Config)
 	must(err)
 	r3a.routes(mux)
 	rr, err := newRenderer(a)
 	must(err)
 	rr.routes(mux)
-	// request id + traceparent outermost; maintenance mode after sessions so it can read cookies only it owns.
-	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: r2.tracing.Middleware(a.sessions.Middleware(r2.maint.Middleware(mux)))}
 	// Api() = request id + trace, maintenance mode, session. (Web() adds CSRF; this lane's POST routes
 	// are guarded by the X-Laneshift-Demo header instead, and /lane/go/csrf checks the token itself.)
 	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: h.Api()(mux)}

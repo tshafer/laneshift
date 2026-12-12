@@ -13,10 +13,6 @@ A thin Laravel-flavoured layer over the raw lane libraries: common tasks in one 
 | request context | `Ctx` extractor | `ctx := app.Ctx(r)` |
 
 Differences that are the language, not the design: Go passes a `context.Context` first and returns `(value, ok, err)`; Rust returns `Result<Option<T>>`. Rust cache and queue accessors are methods (`app.cache()`), Go's are fields (`app.Cache`).
-Rust: `use laneshift::prelude::*;` (crate `laneshift`, helpers in `crates/laneshift/src/helpers/`).
-Go: `import "github.com/dply-io/laneshift/go/helpers"` (package `helpers`, files in `go/helpers/`).
-Names are identical: Rust `snake_case`, Go `PascalCase`. Seconds are plain integers everywhere.
-
 > Status: names are final. The Go side (`go/helpers`) is implemented and tested for everything not marked round 3; round-3 rows are reserved names that get wrapped as those modules land on main.
 
 ## Boot

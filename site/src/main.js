@@ -46,24 +46,18 @@ const ROUND2 = {
   16: ['SSE and WebSocket', 'The proxy flushes event streams per write and tunnels WebSocket upgrades. Lanes need no change.'],
   18: ['Flags and maintenance', 'php artisan down and shared feature flags with percentage rollouts, honoured by every lane.'],
   19: ['Docker compose', 'laneshift:compose writes a compose file and Dockerfiles for PHP, Rust, Go and the proxy.'],
+  21: ['Canary rollout', 'Send a percentage of a route to another lane; the proxy rolls it back by itself when errors pass your limit.'],
+  22: ['Response cache', 'The proxy caches a route in Redis and any lane or PHP drops entries by tag.'],
+  23: ['Live console', 'Lane latency, route hits, canary and cache state in the browser, and as laneshift:top.'],
+  24: ['Signed URLs', 'Make and verify Laravel signed and temporary signed URLs in Rust and Go.'],
+  25: ['Crypt and Hash', 'Encrypter payloads and bcrypt/argon2id hashes that Laravel reads and writes.'],
+  26: ['Validation', 'Laravel rules and English messages, with the same 422 body.'],
+  27: ['Resources and pagination', 'JsonResource wrapping and the length, simple and cursor paginators.'],
+  28: ['Storage and broadcasting', 'Local and S3 disks, multipart uploads, and Pusher/Reverb events and auth.'],
 }
 const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
 $('#feat').innerHTML = FEATURES.map((f, i) => cell(i + 1, ...f)).join('')
 $('#feat2').innerHTML = Object.keys(ROUND2).map(Number).sort((a, b) => a - b).map(n => cell(n, ...ROUND2[n])).join('')
-// Round-2 features 11-18 (ARCHITECTURE.md §11-§20), in order.
-const ROUND2 = [
-  ['Sanctum tokens', 'Bearer id|secret checked against personal_access_tokens, with abilities, expiry and 401/403 like Laravel.'],
-  ['Shared rate limits', 'Same Redis keys as Illuminate RateLimiter, so PHP, Rust and Go count against one limit; optional at the proxy edge.'],
-  ['Tracing', 'Request id and W3C traceparent from the proxy through every lane, echoed back; optional OTLP export.'],
-  ['Maintenance mode', 'php artisan down also answers 503 in the lanes, with except paths and secret bypass as in Laravel.'],
-  ['Feature flags', 'One flag entry in the Laravel cache, evaluated by percentage, user and lane in PHP and the lanes.'],
-  ['Streaming', 'SSE flushed per write and WebSocket tunnelled through the proxy, no buffering.'],
-  ['Access log', 'One JSON line per request: trace ids, lane, route, status, duration, rate-limit and shadow flags.'],
-  ['Bench and tooling', 'laneshift-bench, plus make:lane, suggest and compose commands to add and pick lanes.'],
-]
-const cell = (n, t, d, soon) => `<div class="cell${soon ? ' soon' : ''}"><div class="no"><span>${String(n).padStart(2, '0')}</span>${soon ? '<span class="dot off"></span>' : '<span class="dot"></span>'}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`
-$('#feat').innerHTML = FEATURES.map((f, i) => cell(i + 1, ...f)).join('')
-$('#feat2').innerHTML = ROUND2.map((f, i) => cell(11 + i, ...f)).join('')
 
 /* ---------- route matching (shared by hero + playground) ---------- */
 const globRe = g => new RegExp('^' + g.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$')

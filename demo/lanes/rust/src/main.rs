@@ -21,12 +21,9 @@ use std::{collections::HashMap, time::Duration};
 
 #[derive(Clone)]
 pub(crate) struct AppState {
+    pub(crate) app: App,
     pub(crate) ls: Laneshift,
     pub(crate) pool: SqlitePool,
-struct AppState {
-    app: App,
-    ls: Laneshift,
-    pool: SqlitePool,
 }
 
 impl FromRef<AppState> for Laneshift {

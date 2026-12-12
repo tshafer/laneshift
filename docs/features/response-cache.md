@@ -2,6 +2,8 @@
 
 The proxy can cache a route's responses and any lane (or PHP) can drop them by tag.
 
+<ClientOnly><ResponseCache/></ClientOnly>
+
 ```php
 ['path' => '/catalog', 'lane' => 'php', 'cache' => ['ttl' => 60, 'vary' => ['Accept-Language'], 'tags' => ['products']]],
 ```
@@ -39,6 +41,3 @@ The delete is one Lua script (`SMEMBERS`, `DEL` each entry, `DEL` the set), so r
 - **`stale`** (optional, seconds): `cache: {ttl: 60, stale: 300}` keeps an expired entry for 300 s more and serves it, marked `STALE`, when the lane answers 5xx or is down. Entries then also carry `fresh_until`.
 - A HIT does not touch the lane. Redis down: the request goes to the lane as if the route had no cache.
 - The proxy's own `ForgetTag` runs the same Lua as above.
-<ClientOnly><ResponseCache/></ClientOnly>
-
-The proxy can cache a route's responses and any lane (or PHP) can drop them by tag. Entry key `<prefix>laneshift:rcache:<sha1(method|host|path|sorted query|vary values)>`.

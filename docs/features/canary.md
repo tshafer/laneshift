@@ -2,6 +2,8 @@
 
 Send a share of one route to another lane, and take it back automatically if that lane starts failing.
 
+<ClientOnly><CanaryRollout/></ClientOnly>
+
 ```php
 // config/laneshift.php
 ['path' => '/api/v2/*', 'lane' => 'php', 'canary' => [
@@ -55,6 +57,3 @@ Both sides must answer the route's path, since the canary lane receives the orig
 - Redis unreachable: the proxy keeps the last state it knew and never blocks a request on it.
 
 Live demo with a slider, an induced failure and the console embedded: `/demo/canary-live`.
-<ClientOnly><CanaryRollout/></ClientOnly>
-
-Send a share of one route to another lane, and take it back automatically if that lane starts failing. Bucket = `crc32(<sticky key>) % 100 < percent`.
