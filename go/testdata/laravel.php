@@ -198,6 +198,61 @@ case 'trace_check': // validate Go-produced headers with the W3C grammar, as a P
         && $m[1] !== str_repeat('0', 32) && $m[2] !== str_repeat('0', 16);
     $out = ['valid' => $ok, 'trace_id' => $m[1] ?? null, 'span_id' => $m[2] ?? null, 'flags' => $m[3] ?? null];
     break;
+// ---- round 2: maintenance mode + feature flags ----
+case 'maint_down': // the real maintenance drivers write the payload Go must read
+    $payload = $cmd['payload'];
+    if (($cmd['driver'] ?? 'file') === 'cache') {
+        $repo = cacheRepo($cmd, $container);
+        $factory = new class($repo) implements \Illuminate\Contracts\Cache\Factory { function __construct(public $r) {} function store($name = null) { return $this->r; } };
+        (new \Illuminate\Foundation\CacheBasedMaintenanceMode($factory, 'redis', 'illuminate:foundation:down'))->activate($payload);
+    } else {
+        $m = new class($cmd['file']) extends \Illuminate\Foundation\FileBasedMaintenanceMode { function __construct(public $f) {} protected function path(): string { return $this->f; } };
+        $m->activate($payload);
+    }
+    break;
+case 'maint_cookie': // mint / validate the bypass cookie with the real class
+    $container->instance('config', new \Illuminate\Config\Repository(['session' => ['path' => '/', 'domain' => null]]));
+    $container->instance('date', new \Illuminate\Support\DateFactory);
+    \Illuminate\Support\Facades\Facade::setFacadeApplication($container);
+    if (isset($cmd['validate'])) {
+        $out = ['valid' => \Illuminate\Foundation\Http\MaintenanceModeBypassCookie::isValid($cmd['validate'], $cmd['secret'])];
+    } else {
+        $c = \Illuminate\Foundation\Http\MaintenanceModeBypassCookie::create($cmd['secret']);
+        $out = ['value' => $c->getValue(), 'expires' => $c->getExpiresTime()];
+    }
+    break;
+case 'maint_middleware': // run the real PreventRequestsDuringMaintenance against the down file
+    $base = $cmd['base'];
+    @mkdir($base . '/storage/framework', 0777, true);
+    copy($cmd['file'], $base . '/storage/framework/down');
+    $app = new \Illuminate\Foundation\Application($base);
+    $app->instance('config', new \Illuminate\Config\Repository(['session' => ['path' => '/', 'domain' => null], 'app' => ['maintenance' => ['driver' => 'file']]]));
+    $app->instance('date', new \Illuminate\Support\DateFactory);
+    $app->singleton(\Illuminate\Contracts\Foundation\MaintenanceMode::class, fn () => new \Illuminate\Foundation\FileBasedMaintenanceMode);
+    \Illuminate\Support\Facades\Facade::setFacadeApplication($app);
+    $mw = new \Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance($app);
+    $server = ['HTTP_ACCEPT' => $cmd['json'] ?? false ? 'application/json' : 'text/html'];
+    $req = \Illuminate\Http\Request::create($cmd['uri'], 'GET', [], isset($cmd['cookie']) ? ['laravel_maintenance' => $cmd['cookie']] : [], [], $server);
+    $app->instance('request', $req); $app->instance(\Illuminate\Http\Request::class, $req);
+    $app->instance('url', new \Illuminate\Routing\UrlGenerator(new \Illuminate\Routing\RouteCollection, $req));
+    $app->make('redirect')->setSession(new Store('s', new \Illuminate\Session\ArraySessionHandler(120)));
+    try {
+        $res = $mw->handle($req, fn () => new \Illuminate\Http\Response('passed', 200));
+        $out = ['status' => $res->getStatusCode(), 'body' => $res instanceof \Illuminate\Http\RedirectResponse ? '' : $res->getContent(),
+            'location' => $res->headers->get('Location'), 'cookies' => array_map(fn ($c) => $c->getName(), $res->headers->getCookies()), 'headers' => $res->headers->allPreserveCase()];
+    } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+        $out = ['status' => $e->getStatusCode(), 'body' => 'exception', 'headers' => $e->getHeaders(), 'cookies' => []];
+    }
+    break;
+case 'feature_set': // a Laravel app writing a flag
+    cacheRepo($cmd, $container)->forever('laneshift:feature:' . $cmd['name'], $cmd['flag']);
+    break;
+case 'feature_get':
+    $out = ['flag' => cacheRepo($cmd, $container)->get('laneshift:feature:' . $cmd['name'])];
+    break;
+case 'feature_bucket': // reference bucket: crc32("<name>:<user>") % 100
+    $out = ['buckets' => array_map(fn ($u) => crc32($cmd['name'] . ':' . $u) % 100, $cmd['users'])];
+    break;
 // ---- round 2: Sanctum ----
 case 'sanctum_issue':
 case 'sanctum_find':
