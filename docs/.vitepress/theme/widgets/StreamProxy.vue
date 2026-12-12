@@ -240,12 +240,12 @@ const ann = computed(() => announce.value)
           <span class="wg-label">client handshake</span>
           <div class="wg-row" style="margin:6px 0">
             <label class="wg-sr" for="sp-up">Upgrade header</label>
-            <select id="sp-up" v-model="upKind" class="wg-select"><option value="websocket">Upgrade: websocket</option><option value="h2c">Upgrade: h2c</option><option value="none">no Upgrade</option></select>
+            <Select id="sp-up" v-model="upKind"><option value="websocket">Upgrade: websocket</option><option value="h2c">Upgrade: h2c</option><option value="none">no Upgrade</option></Select>
             <label class="wg-check"><input v-model="body" type="checkbox" /> has body</label>
           </div>
           <Hl block class="sp-req" tabindex="0" lang="http" :text="reqHeaders" />
           <div class="wg-row" style="margin-top:6px"><label class="wg-label" for="sp-lane">lane answers</label>
-            <select id="sp-lane" v-model="laneAns" class="wg-select"><option value="ok">101 Switching Protocols</option><option value="refuse-401">401 (refuses)</option><option value="wrong-protocol">101 without Upgrade: websocket</option><option value="slow">no answer (hangs)</option><option value="down">connection refused</option></select>
+            <Select id="sp-lane" v-model="laneAns"><option value="ok">101 Switching Protocols</option><option value="refuse-401">401 (refuses)</option><option value="wrong-protocol">101 without Upgrade: websocket</option><option value="slow">no answer (hangs)</option><option value="down">connection refused</option></Select>
             <button type="button" class="wg-btn primary" @click="key = wsKey(); connect()">connect</button></div>
         </div>
         <div>
