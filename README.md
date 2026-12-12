@@ -199,7 +199,7 @@ Verified from a clean clone on macOS 27 (arm64) with PHP 8.5, Go 1.26.4, Rust 1.
 
 ## Add it to your app
 
-**Needs:** Laravel 11 or 12 (13 is not supported yet). The package is not on Packagist, so point Composer at this repository:
+**Needs:** Laravel 11, 12 or 13. On a new Laravel 13 app, lanes that read sessions need [two settings changed](docs/compatibility.md#sessions-on-a-new-laravel-13-app). The package is not on Packagist, so point Composer at this repository:
 
 ```bash
 composer config repositories.laneshift vcs https://github.com/dply-io/laneshift
@@ -215,19 +215,13 @@ Add one rule per lane to `config/laneshift.php` (`doctor` and the health check e
 ['path' => '/export/*', 'lane' => 'go'],
 ```
 
-The proxy's health check also asks PHP, and the package does not register that route, so add it to `routes/web.php`:
-
-```php
-Route::get('/__laneshift/health', fn () => ['ok' => true, 'lane' => 'php']);
-```
-
 Run PHP, the lanes you use and the proxy together:
 
 ```bash
 php artisan laneshift:dev            # http://127.0.0.1:8080
 curl http://127.0.0.1:8080/search    # Hello from Rust! path=/search
 curl http://127.0.0.1:8080/export/a  # Hello from Go! path=/export/a
-php artisan laneshift:export-config && php artisan laneshift:doctor   # in a second terminal
+php artisan laneshift:doctor         # in a second terminal
 ```
 
 The scaffolded lanes are hello-world servers with no dependencies. Add the [Rust crate](docs/reference/rust.md) or [Go module](docs/reference/go.md) when a handler needs sessions, cache or queues. [`laneshift:make:lane`](docs/features/make-lane.md) creates a fuller one.

@@ -4,13 +4,19 @@ import { toProxyConfig } from '../proxy_config.js'
 
 const base = { app_url: 'http://127.0.0.1:3333', lanes: { go: { url: 'http://127.0.0.1:7002' } } }
 
-test('adonis is exported as php and node, node is the fallback', () => {
+test('adonis is the origin, named node, and the fallback', () => {
   const out = toProxyConfig({ ...base, routes: [{ path: '/go/*', lane: 'go' }], shadow: { sample: 1 } })
-  assert.equal(out.lanes.php.url, base.app_url)
+  assert.equal(out.origin, 'node')
+  assert.equal(out.lanes.php, undefined)
   assert.equal(out.lanes.node.url, base.app_url)
   assert.equal(out.fallback_lane, 'node')
   assert.deepEqual(out.shadow, { sample: 1 })
   assert.equal(out.app_url, undefined)
+})
+
+test('the origin claims every capability', () => {
+  const out = toProxyConfig({ app_url: 'http://127.0.0.1:1' })
+  assert.deepEqual(out.lanes.node.capabilities, ['*'])
 })
 
 test('rejects bad routes, lanes and urls', () => {

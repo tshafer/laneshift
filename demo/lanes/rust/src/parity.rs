@@ -127,7 +127,8 @@ pub async fn features(State(s): State<AppState>) -> Response {
     for name in DEMO_FLAGS {
         let v = f.value(name).await.ok().flatten();
         let field = |k: &str| v.as_ref().and_then(|v| v.get(k)).cloned().unwrap_or(J::Null);
-        out.push(json!({"name": name, "exists": v.is_some(), "enabled": v.as_ref().is_some_and(laneshift::flags::truthy),
+        out.push(json!({"name": name, "exists": v.is_some(), // the record is `{enabled, percentage, ..}` (or a bare bool): read the field, an object is always "truthy"
+            "enabled": v.as_ref().is_some_and(|v| laneshift::flags::truthy(v.get("enabled").unwrap_or(v))),
             "percentage": field("percentage"), "users": field("users"), "lanes": field("lanes"),
             "cache_key": format!("{}laneshift:feature:{name}", s.ls.config().cache_key(""))}));
     }
@@ -137,7 +138,9 @@ pub async fn features(State(s): State<AppState>) -> Response {
 pub async fn down(State(s): State<AppState>, h: HeaderMap) -> Response {
     if let Some(r) = guard(&h) { return r; }
     let file = s.ls.config().maintenance.file.clone();
-    let payload = json!({"except": [], "redirect": null, "retry": 30, "refresh": null, "secret": "letmein", "status": 503, "template": null});
+    // demo/bootstrap/app.php's preventRequestsDuringMaintenance list, so a down written here keeps the ops page usable.
+    let except = ["demo/ops*", "demo/*.js", "demo/*.css", "shared/*", "art/*", "up", "__laneshift/*", "lane/*/maintenance*", "lane/*/features", "lane/*/flags", "lane/*/info"];
+    let payload = json!({"except": except, "redirect": null, "retry": 30, "refresh": null, "secret": "letmein", "status": 503, "template": null});
     if let Some(dir) = std::path::Path::new(&file).parent() { let _ = std::fs::create_dir_all(dir); }
     match std::fs::write(&file, serde_json::to_string_pretty(&payload).unwrap()) {
         Ok(()) => crate::lab::maintenance_status(State(s), HeaderMap::new(), axum::extract::Query(Default::default())).await,

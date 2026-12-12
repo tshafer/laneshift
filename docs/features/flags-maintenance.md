@@ -1,6 +1,6 @@
 # Feature flags and maintenance mode
 
-<ClientOnly><FlagsMaintenance/></ClientOnly>
+<FlagsMaintenance/>
 
 Two pieces of state that Laravel owns and every lane honours.
 

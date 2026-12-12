@@ -1,14 +1,17 @@
-/* laneshift DEMO mega-menu: one renderer for the shared header (demo, docs) and the marketing site's nav.
-   Data: demo-pages.json (generated from demo/config/demo-pages.php; the demo serves it live). Art: ../art/demo-iso.svg (scripts/art/demo-iso.mjs).
-   Without JS or data the header keeps its plain "Demo" link to the hub. */
+/* laneshift header mega-menus (Features and DEMO) for every app that carries the shared header.
+   Data: features.json and demo-pages.json (generated from demo/config/demo-pages.php; the demo serves it live). Art: ../art/demo-iso.svg (scripts/art/demo-iso.mjs).
+   Without JS or data the header keeps its plain "Features" and "Demo" links. */
 (() => {
   const me = document.currentScript, BASE = me ? new URL('.', me.src).href : '/shared/'
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const norm = p => p.replace(/\/+$/, '') || '/', pathOf = h => norm(h.split('#')[0].split('?')[0])
+  const json = f => fetch(BASE + f).then(r => { if (!r.ok) throw 0; return r.json() })
   let DATA
-  const data = () => (DATA ||= fetch(BASE + 'demo-pages.json').then(r => { if (!r.ok) throw 0; return r.json() }))
+  const data = () => (DATA ||= json('demo-pages.json'))
 
-  const css = () => ['demo-menu.css', 'demo-iso.css'].forEach(f => { if (!document.querySelector(`link[data-dm="${f}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + f; l.dataset.dm = f; document.head.append(l) } })
+  /* resolves once the styles apply: menu markup inserted before that paints unstyled (a full-page flash of the hero art) */
+  let CSS_READY
+  const css = () => (CSS_READY ||= Promise.all(['demo-menu.css', 'demo-iso.css'].map(f => new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + f; l.onload = l.onerror = ok; document.head.append(l) }))))
   /* the art sprite is only a parts bin: symbols are inlined (CSS inside <use> shadow trees cannot match the .iso ancestors) */
   const SYM = {}
   const sprite = async () => { if (Object.keys(SYM).length) return
@@ -64,27 +67,23 @@
     return el
   }
 
-  async function initHeader() {
-    const hdr = document.getElementById('lsh'), a = hdr?.querySelector('.lsh-nav a[data-s="demo"]'); if (!a) return
-    let d; try { d = await data() } catch { return } // keep the plain link
-    css(); await sprite()
-    const path = norm(location.pathname), cur = find(d.pages, path), onDemo = /^\/(demo|lane|login)/.test(path)
-    const pills = (() => { const f = [...document.querySelectorAll('.statusbar .pills a')]; return f.length ? f.map(x => ({ l: x.dataset.lane, h: x.getAttribute('href'), cur: x.hasAttribute('aria-current') })) : null })()
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'lsh-top'; btn.dataset.s = 'demo'
-    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'dm-panel'); btn.setAttribute('aria-haspopup', 'true')
-    btn.innerHTML = 'Demo<svg class="chev" viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
-    if (a.hasAttribute('aria-current') || onDemo) btn.setAttribute('aria-current', 'page')
+  /* turn the header link `key` into a button that opens a panel; returns false when there is nothing to hang it on */
+  const menus = []
+  function dropdown(key, label, html, active) {
+    const hdr = document.getElementById('lsh'), a = hdr?.querySelector(`.lsh-nav a[data-s="${key}"]`); if (!a) return
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'lsh-top'; btn.dataset.s = key
+    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'dm-' + key); btn.setAttribute('aria-haspopup', 'true')
+    btn.innerHTML = label + '<svg class="chev" viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
+    if (a.hasAttribute('aria-current') || active) btn.setAttribute('aria-current', 'page')
     a.replaceWith(btn)
-    const panel = document.createElement('div'); panel.className = 'dm-panel'; panel.id = 'dm-panel'; panel.setAttribute('role', 'region'); panel.setAttribute('aria-label', 'Demo pages')
-    panel.innerHTML = `<button type="button" class="dm-x" aria-label="Close demo menu">Close ✕</button>` + inner(d, { cur, pills })
-    const scrim = document.createElement('div'); scrim.className = 'dm-scrim'
-    hdr.after(panel); hdr.after(scrim)
-    if (cur && onDemo || cur && /^\/(shop|cart)/.test(path)) hdr.after(crumb(d, cur))
-    wireServeAll(panel)
-
+    const panel = document.createElement('div'); panel.className = 'dm-panel'; panel.id = 'dm-' + key; panel.setAttribute('role', 'region'); panel.setAttribute('aria-label', label)
+    panel.innerHTML = `<button type="button" class="dm-x" aria-label="Close ${label} menu">Close ✕</button>` + html
+    let scrim = document.querySelector('.dm-scrim')
+    if (!scrim) { scrim = document.createElement('div'); scrim.className = 'dm-scrim'; hdr.after(scrim) }
+    hdr.after(panel)
     const wide = matchMedia('(min-width:900px)'); let timer
     const links = () => [...panel.querySelectorAll('a[href], button:not(:disabled)')].filter(x => x.offsetParent !== null)
-    const set = on => { panel.classList.toggle('open', on); scrim.classList.toggle('on', on); btn.setAttribute('aria-expanded', on); document.body.classList.toggle('dm-lock', on && !wide.matches); if (!on) delete btn.dataset.pin
+    const set = on => { if (on) menus.forEach(m => m !== hide && m()); panel.classList.toggle('open', on); scrim.classList.toggle('on', on || !!document.querySelector('.dm-panel.open')); btn.setAttribute('aria-expanded', on); document.body.classList.toggle('dm-lock', !wide.matches && !!document.querySelector('.dm-panel.open')); if (!on) delete btn.dataset.pin
       if (on) { const c = panel.querySelector('[aria-current="page"]'); if (c && !wide.matches) c.scrollIntoView({ block: 'center' }) } }
     const show = () => { clearTimeout(timer); set(true) }, hide = () => { clearTimeout(timer); set(false) }
     const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms) }
@@ -92,8 +91,10 @@
     near.forEach(el => { el.addEventListener('pointerenter', e => { if (wide.matches && e.pointerType === 'mouse') later(show, 90) })
       el.addEventListener('pointerleave', e => { if (wide.matches && e.pointerType === 'mouse' && !btn.dataset.pin) later(hide, 180) }) })
     btn.addEventListener('click', () => { if (!panel.classList.contains('open')) { show(); btn.dataset.pin = 1 } else if (!btn.dataset.pin && wide.matches) btn.dataset.pin = 1; else hide() })
-    btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); show(); links()[0]?.focus() } })
+    btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'Tab' && !e.shiftKey && panel.classList.contains('open')) { e.preventDefault(); show(); links()[0]?.focus() } })
+    menus.push(hide)
     panel.addEventListener('keydown', e => { const l = links(), i = l.indexOf(document.activeElement)
+      if (e.key === 'Tab' && (e.shiftKey ? i <= 0 : i === l.length - 1)) { if (e.shiftKey) e.preventDefault(); hide(); return btn.focus() }
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); l[(i + 1) % l.length].focus() }
       else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); if (i <= 0) btn.focus(); else l[i - 1].focus() }
       else if (e.key === 'Home') { e.preventDefault(); l[0].focus() } else if (e.key === 'End') { e.preventDefault(); l.at(-1).focus() } })
@@ -102,9 +103,37 @@
     document.addEventListener('pointerdown', e => { if (panel.classList.contains('open') && !panel.contains(e.target) && !btn.contains(e.target)) hide() })
     panel.addEventListener('click', e => { if (e.target.closest('.dm-x')) { hide(); btn.focus() } else if (e.target.closest('a')) hide() })
     wide.addEventListener('change', hide)
+    return panel
+  }
+
+  /* Features: every feature by group, each with its own graphic and a link to its docs and its demo */
+  function featureInner(d, path) {
+    let i = 0
+    const card = f => { const docs = '/docs/features/' + f.slug; return `<div class="dm-card" style="--c:var(--lane-${f.lane});--i:${i++}"><a class="dm-main" href="${docs}"${path === docs ? ' aria-current="page"' : ''}>${ico(f.art)}<span><b>${esc(f.title)}</b><small>${esc(f.desc)}</small></span></a><span class="dm-chips"><a class="dm-chip" href="${docs}" tabindex="-1" aria-hidden="true">docs</a><a class="dm-chip" href="${f.demo}" aria-label="${esc(f.title)} demo">demo</a></span></div>` }
+    return `<div class="dm-in dm-all-features"><div class="dm-cols">${d.groups.map(g => `<section class="dm-group"><p class="dm-label">${esc(g.label)}</p>${g.features.map(card).join('')}</section>`).join('')}</div></div>`
+      + `<div class="dm-foot"><a class="dm-all" href="/#features">Feature overview <i aria-hidden="true">→</i></a></div>`
+  }
+
+  async function initHeader() {
+    const noCrumb = () => document.body.classList.add('no-crumb') // gives back the space header.css holds for it
+    if (!document.querySelector('#lsh .lsh-nav')) return noCrumb()
+    const [d, f] = await Promise.all([data().catch(() => null), json('features.json').catch(() => null)])
+    if (!d && !f) return noCrumb() // keep the plain links
+    await Promise.all([css(), sprite()])
+    const path = norm(location.pathname)
+    if (f) dropdown('features', 'Features', featureInner(f, path))
+    if (!d) return noCrumb()
+    const cur = find(d.pages, path), onDemo = /^\/(demo|lane|login)/.test(path)
+    const pills = (() => { const f = [...document.querySelectorAll('.statusbar .pills a')]; return f.length ? f.map(x => ({ l: x.dataset.lane, h: x.getAttribute('href'), cur: x.hasAttribute('aria-current') })) : null })()
+    const panel = dropdown('demo', 'Demo', inner(d, { cur, pills }), onDemo); if (!panel) return noCrumb()
+    if (cur && onDemo || cur && /^\/(shop|cart)/.test(path)) document.getElementById('lsh').after(crumb(d, cur)); else noCrumb()
+    wireServeAll(panel)
   }
 
   window.LSDemoMenu = { data, inner, find, css, sprite, wireServeAll, base: BASE }
-  const go = () => initHeader()
+  /* docs: Vue hydrates this header, so touch it only afterwards (Layout.vue sets ls-ready), else hydration mismatches and re-renders */
+  const go = () => { const d = document.documentElement
+    if (!document.getElementById('VPContent') || d.classList.contains('ls-ready')) return initHeader()
+    new MutationObserver((_, o) => { if (d.classList.contains('ls-ready')) { o.disconnect(); initHeader() } }).observe(d, { attributeFilter: ['class'] }) }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go()
 })()

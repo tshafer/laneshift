@@ -226,10 +226,13 @@ func (r *round2) maintState(w http.ResponseWriter, req *http.Request) {
 	writeJSON(w, 200, out)
 }
 
+// maintenanceExcept = demo/bootstrap/app.php's preventRequestsDuringMaintenance list, so a down written here keeps the ops page usable.
+var maintenanceExcept = []string{"demo/ops*", "demo/*.js", "demo/*.css", "shared/*", "art/*", "up", "__laneshift/*", "lane/*/maintenance*", "lane/*/features", "lane/*/flags", "lane/*/info"}
+
 // goDown writes the same file `php artisan down --secret=letmein --retry=30` writes, so Laravel's own
 // PreventRequestsDuringMaintenance reads it too.
 func (r *round2) goDown(w http.ResponseWriter, req *http.Request) {
-	payload, _ := json.MarshalIndent(map[string]any{"except": []string{}, "redirect": nil, "retry": 30, "refresh": nil, "secret": "letmein", "status": 503, "template": nil}, "", "    ")
+	payload, _ := json.MarshalIndent(map[string]any{"except": maintenanceExcept, "redirect": nil, "retry": 30, "refresh": nil, "secret": "letmein", "status": 503, "template": nil}, "", "    ")
 	if err := os.MkdirAll(filepath.Dir(r.downFile), 0o755); err != nil {
 		writeJSON(w, 500, map[string]any{"lane": "go", "error": err.Error()})
 		return

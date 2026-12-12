@@ -44,10 +44,16 @@ class Canary
 
         return [
             'percent' => isset($h['percent']) ? (int) $h['percent'] : null,
-            'rolled_back_at' => isset($h['rolled_back_at']) && $h['rolled_back_at'] !== '' ? (int) $h['rolled_back_at'] : null,
+            'rolled_back_at' => self::stamp($h['rolled_back_at'] ?? ''),
             'reason' => ($h['reason'] ?? '') !== '' ? $h['reason'] : null,
-            'updated_at' => isset($h['updated_at']) ? (int) $h['updated_at'] : null,
+            'updated_at' => self::stamp($h['updated_at'] ?? ''),
         ];
+    }
+
+    /** A hash timestamp as unix seconds: PHP writes seconds, the proxy's rollback writes RFC 3339. */
+    private static function stamp(string $v): ?int
+    {
+        return $v === '' ? null : (ctype_digit($v) ? (int) $v : (strtotime($v) ?: null));
     }
 
     /** Percent in effect: live state wins over config. */

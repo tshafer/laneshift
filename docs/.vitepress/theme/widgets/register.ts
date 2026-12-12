@@ -1,5 +1,6 @@
 // Auto-registers every widget (widgets/*.vue) and kit component (widgets/kit/*.vue) globally by filename,
-// so a docs page embeds one with  <ClientOnly><WidgetName/></ClientOnly>  and nobody edits a list.
+// so a docs page embeds one with  <WidgetName/>  and nobody edits a list. They are server-rendered (no <ClientOnly>,
+// which pops them in after load): touch window/location/localStorage only in onMounted or behind a typeof check.
 import type { App } from 'vue'
 import './kit/widgets.css'
 

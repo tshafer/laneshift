@@ -18,6 +18,9 @@ return [
     'fallback_lane' => env('LANESHIFT_FALLBACK_LANE', 'php'),
     // 'php': retry a GET/HEAD once on PHP when the fallback lane answers 5xx or is unreachable.
     'fallback_failover' => env('LANESHIFT_FALLBACK_FAILOVER'),
+    // Opt-in: name a cookie and each visitor may pick their own fallback lane with it. Leave null in production unless
+    // every unmatched route is safe to serve from any lane.
+    'fallback_cookie' => null,
 
     // Read #[Lane] / #[PinnedToPhp] attributes from controllers (ARCHITECTURE §31A). Explicit `routes` above win.
     'attributes' => true,
@@ -31,6 +34,9 @@ return [
     ],
 
     // --- PHP-side only (not read by lanes) ---
+    // Register GET /__laneshift/health for the PHP lane (the proxy health check needs it). false = define your own.
+    'health_route' => true,
+
     'php' => ['url' => env('LANESHIFT_PHP_URL', 'http://127.0.0.1:8000')],
 
     // Where the proxy listens in `laneshift:dev` and in generated snippets.

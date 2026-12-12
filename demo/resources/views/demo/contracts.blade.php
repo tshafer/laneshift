@@ -3,6 +3,7 @@
 @section('content')
 <h1>Contracts</h1>
 <p class="lead">One PHP class describes an operation: path, typed request, typed response, error codes. From it laneshift generates the JSON Schema, the Rust and Go handler traits, and the PHP request class, then runs the same cases against PHP, Rust and Go through the proxy and prints one matrix. Below is the real billing contract of this demo, the real generated files, a live run, and a button that breaks the contract.</p>
+<p class="mut">The code panels come from the lane that built this page (Rust and Go serve the excerpts PHP cut at <code>demo:export-pages</code> time). <b>Run</b> and <b>Break</b> are pinned to PHP on every lane: the contract tester and differ are artisan commands.</p>
 
 <div class="card">
  <div class="row" id="ops">@foreach ($ops as $o)<button data-op="{{ $o }}" class="{{ $loop->first ? '' : 'alt' }}">{{ $o }}</button> @endforeach</div>
@@ -29,7 +30,7 @@
  <div class="row"><button data-b="rename">Rename total_cents to total</button> <button data-b="required" class="alt">Add a required request field</button> <button data-b="status" class="alt">Change create 201 to 200</button></div>
  <pre class="out" id="brk" data-hl="shell">$ php artisan laneshift:contracts:diff --git=main</pre>
 </div>
-<style>.ctgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.ctgrid pre{max-height:520px;overflow:auto;font-size:12px;background:var(--secondary);padding:12px;border:1px solid var(--border);margin:6px 0}.mx{border-collapse:collapse;margin:10px 0;font:12px var(--font-mono)}.mx th,.mx td{border:1px solid var(--border);padding:4px 10px;text-align:left}.okc{color:var(--ok)}.badc{color:var(--bad)}</style>
+<style>.ctgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.ctgrid pre{height:520px;overflow:auto;font-size:12px;background:var(--secondary);padding:12px;border:1px solid var(--border);margin:6px 0}.mx{border-collapse:collapse;margin:10px 0;font:12px var(--font-mono)}.mx th,.mx td{border:1px solid var(--border);padding:4px 10px;text-align:left}.okc{color:var(--ok)}.badc{color:var(--bad)}</style>
 @endsection
 @push('scripts')<script>
 const $=s=>document.querySelector(s), csrf=document.querySelector('meta[name=csrf-token]').content;

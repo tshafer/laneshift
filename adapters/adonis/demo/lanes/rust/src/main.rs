@@ -1,19 +1,48 @@
-//! The demo's Rust lane: who is logged in, and a shared cache entry.
-use std::{env, sync::Arc, time::Duration};
+//! The demo's Rust lane: the console page, who is logged in, and a shared cache entry.
+use std::{
+    collections::HashMap,
+    env,
+    sync::{Arc, LazyLock},
+    time::{Duration, Instant},
+};
 
 use axum::{
     extract::{Path, Request, State},
-    http::{HeaderMap, Method, StatusCode},
+    http::{header, HeaderMap, Method, StatusCode},
+    middleware::{self, Next},
+    response::{Html, IntoResponse, Redirect, Response},
     routing::get,
-    Json, Router,
+    Form, Json, Router,
 };
-use laneshift_adonis::{redis, Adonis, Cache, Config, Driver, Error, Session};
+use laneshift_adonis::{redis, request_headers, Adonis, Cache, Config, Driver, Error, Session};
 use serde_json::{json, Value};
+
+// The templates in console/ are shared with AdonisJS and the Go lane.
+const PAGE: &str = include_str!("../../../console/page.html");
+const CSS: &str = include_str!("../../../console/console.css");
+
+/// This process's lane name.
+fn lane() -> &'static str {
+    static LANE: LazyLock<String> =
+        LazyLock::new(|| env::var("LANESHIFT_LANE").unwrap_or_else(|_| "rust".into()));
+    &LANE
+}
+
+/// The `request` capability: echo the request id and continue the trace.
+async fn trace(request: Request, next: Next) -> Response {
+    let add = request_headers(request.headers());
+    let mut response = next.run(request).await;
+    response.headers_mut().extend(add);
+    response
+}
 
 struct App {
     adonis: Adonis,
     cache: Cache,
-    database: Option<String>,
+    /// The app's sqlite file.
+    database: String,
+    /// `SESSION_DRIVER`
+    driver: String,
 }
 
 type Reply = (StatusCode, Json<Value>);
@@ -22,19 +51,24 @@ fn ok(body: Value) -> Reply {
     (StatusCode::OK, Json(body))
 }
 
+fn server_error(e: impl std::fmt::Display) -> Reply {
+    eprintln!("error: {e}");
+    fail(StatusCode::INTERNAL_SERVER_ERROR, "Server Error")
+}
+
 fn fail(status: StatusCode, message: &str) -> Reply {
-    (status, Json(json!({ "lane": "rust", "message": message })))
+    (status, Json(json!({ "lane": lane(), "message": message })))
 }
 
 impl App {
     async fn session(&self, headers: &HeaderMap) -> Result<Session, Error> {
-        let Some(path) = &self.database else {
+        if self.driver != "database" {
             return self.adonis.session(headers).await;
-        };
+        }
         let id = self.adonis.session_id(headers)?;
         // knex stores a Date in sqlite as epoch milliseconds.
         // ponytail: a blocking one-row read per request; use a pool for real traffic.
-        let data: String = rusqlite::Connection::open(path)
+        let data: String = rusqlite::Connection::open(&self.database)
             .and_then(|db| {
                 db.query_row(
                     "SELECT data FROM sessions WHERE id = ?1 AND expires_at > unixepoch('subsec') * 1000",
@@ -44,6 +78,16 @@ impl App {
             })
             .map_err(|_| Error::NoSession)?;
         self.adonis.decode(&id, &data)
+    }
+
+    fn email(&self, user: &str) -> Result<String, Reply> {
+        rusqlite::Connection::open(&self.database)
+            .and_then(|db| {
+                db.query_row("SELECT email FROM users WHERE id = ?1", [user], |row| {
+                    row.get(0)
+                })
+            })
+            .map_err(server_error)
     }
 
     /// The logged-in user, with CSRF checked on unsafe methods.
@@ -58,10 +102,7 @@ impl App {
             Err(Error::NoSession) => {
                 return Err(fail(StatusCode::UNAUTHORIZED, "Unauthenticated."))
             }
-            Err(e) => {
-                eprintln!("session: {e}");
-                return Err(fail(StatusCode::INTERNAL_SERVER_ERROR, "Server Error"));
-            }
+            Err(e) => return Err(server_error(e)),
         };
         let user = session
             .user_id()
@@ -78,7 +119,54 @@ impl App {
 
 async fn whoami(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Reply, Reply> {
     let user = app.auth(&Method::GET, &headers, None).await?;
-    Ok(ok(json!({ "lane": "rust", "userId": user })))
+    let email = app.email(&user)?;
+    Ok(ok(
+        json!({ "lane": lane(), "userId": user, "email": email }),
+    ))
+}
+
+/// The console page, for browsers: a guest is sent to AdonisJS to log in.
+async fn console(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    let started = Instant::now();
+    let session = match app.session(&headers).await {
+        Ok(session) => session,
+        Err(Error::NoSession) => return Redirect::to("/").into_response(),
+        Err(e) => return server_error(e).into_response(),
+    };
+    let Some(user) = session.user_id() else {
+        return Redirect::to("/").into_response();
+    };
+    let email = match app.email(&user) {
+        Ok(email) => email,
+        Err(reply) => return reply.into_response(),
+    };
+    let ms = format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0);
+    let values = [
+        ("lane", lane()),
+        ("runtime", "Rust · axum"),
+        ("email", &email),
+        ("userId", &user),
+        ("sessionId", session.id.get(..8).unwrap_or(&session.id)),
+        ("driver", &app.driver),
+        ("csrf", &session.csrf_token().unwrap_or_default()),
+        ("ms", &ms),
+    ];
+    let mut page = PAGE.replace("{{css}}", CSS);
+    for (name, value) in values {
+        page = page.replace(&format!("{{{{{name}}}}}"), &escape(value));
+    }
+    ([(header::CACHE_CONTROL, "no-store")], Html(page)).into_response()
+}
+
+/// `{` too, so a value can never look like a later placeholder.
+fn escape(value: &str) -> String {
+    value
+        .chars()
+        .map(|c| match c {
+            '&' | '<' | '>' | '"' | '\'' | '{' => format!("&#{};", c as u32),
+            _ => c.to_string(),
+        })
+        .collect()
 }
 
 async fn cache_get(
@@ -87,37 +175,24 @@ async fn cache_get(
     headers: HeaderMap,
 ) -> Result<Reply, Reply> {
     app.auth(&Method::GET, &headers, None).await?;
-    let value = app
-        .cache
-        .get(&key)
-        .await
-        .map_err(|_| fail(StatusCode::INTERNAL_SERVER_ERROR, "Server Error"))?;
-    Ok(ok(json!({ "lane": "rust", "value": value })))
+    let value = app.cache.get(&key).await.map_err(server_error)?;
+    Ok(ok(json!({ "lane": lane(), "value": value })))
 }
 
 async fn cache_put(
     State(app): State<Arc<App>>,
     Path(key): Path<String>,
-    request: Request,
+    headers: HeaderMap,
+    Form(form): Form<HashMap<String, String>>,
 ) -> Result<Reply, Reply> {
-    let (parts, body) = request.into_parts();
-    let body = axum::body::to_bytes(body, 64 * 1024)
-        .await
-        .map_err(|_| fail(StatusCode::PAYLOAD_TOO_LARGE, "Too large."))?;
-    let form = axum::extract::Query::<std::collections::HashMap<String, String>>::try_from_uri(
-        &format!("http://x/?{}", String::from_utf8_lossy(&body))
-            .parse()
-            .map_err(|_| fail(StatusCode::BAD_REQUEST, "Bad form."))?,
-    )
-    .map_err(|_| fail(StatusCode::BAD_REQUEST, "Bad form."))?;
     let field = form.get("_csrf").map(String::as_str);
-    app.auth(&parts.method, &parts.headers, field).await?;
+    app.auth(&Method::POST, &headers, field).await?;
     let value = json!(form.get("value").cloned().unwrap_or_default());
     app.cache
         .put(&key, &value, Duration::from_secs(300))
         .await
-        .map_err(|_| fail(StatusCode::INTERNAL_SERVER_ERROR, "Server Error"))?;
-    Ok(ok(json!({ "lane": "rust", "ok": true })))
+        .map_err(server_error)?;
+    Ok(ok(json!({ "lane": lane(), "ok": true })))
 }
 
 #[tokio::main]
@@ -131,32 +206,32 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ))?;
     let conn = redis::aio::ConnectionManager::new(client).await?;
     let prefix = var("REDIS_KEY_PREFIX")?;
-    let mut database = None;
-    let driver = match var("SESSION_DRIVER")?.as_str() {
+    let session_driver = var("SESSION_DRIVER")?;
+    let driver = match session_driver.as_str() {
         "cookie" => Driver::Cookie,
         "redis" => Driver::Redis {
             conn: conn.clone(),
             key_prefix: prefix.clone(),
         },
-        "database" => {
-            database = Some(format!("../../tmp/{}", var("DB_DATABASE")?));
-            Driver::Database
-        }
+        "database" => Driver::Database,
         other => return Err(format!("unsupported SESSION_DRIVER {other}").into()),
     };
     let app = Arc::new(App {
         adonis: Adonis::new(Config::new(var("APP_KEY")?, driver))?,
         cache: Cache::new(conn, &prefix),
-        database,
+        database: format!("../../tmp/{}", var("DB_DATABASE")?),
+        driver: session_driver,
     });
 
     let router = Router::new()
         .route(
             "/__laneshift/health",
-            get(|| async { Json(json!({ "ok": true, "lane": "rust" })) }),
+            get(|| async { Json(json!({ "ok": true, "lane": lane() })) }),
         )
-        .route("/rust/whoami", get(whoami))
-        .route("/rust/cache/{key}", get(cache_get).post(cache_put))
+        .route("/console", get(console))
+        .route("/whoami", get(whoami))
+        .route("/cache/{key}", get(cache_get).post(cache_put))
+        .layer(middleware::from_fn(trace))
         .with_state(app);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:18622").await?;
     axum::serve(listener, router).await?;

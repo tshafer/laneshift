@@ -3,20 +3,10 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Laneshift\Fallback;
-use Laneshift\RouteMap;
 
-/** The "Serve everything with: php | rust | go" switch and its small PHP-pinned helpers. */
+/** Fallback lane helper. The per-visitor switch is a cookie the proxy reads (site/public/shared/lane-switch.js). */
 class ServeAllController extends Controller
 {
-    public function set(Request $request, Fallback $fallback, RouteMap $map)
-    {
-        $lane = $request->validate(['lane' => 'required|in:php,rust,go'])['lane'];
-        $fallback->set($map, $lane);
-
-        return response()->json(['lane' => $lane, 'configured' => $map->fallbackLane()]);
-    }
-
     /** Lanes cannot mint a Laravel session; they send visitors here once, then back (?booted=1 stops loops). */
     public function boot(Request $request)
     {

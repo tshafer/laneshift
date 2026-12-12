@@ -43,16 +43,17 @@
 .pb-split-bar i{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;padding-left:8px;font:500 11px var(--font-mono);font-style:normal;color:var(--foreground);transition:width .9s cubic-bezier(.5,0,.2,1)}
 .pb-split-bar i.php{background:color-mix(in srgb,var(--php) 30%,transparent);border-right:2px solid var(--php)}
 .pb-split-bar i.go{background:color-mix(in srgb,var(--go) 30%,transparent)}
+.pb-split-bar i.rust{background:color-mix(in srgb,var(--rust) 30%,transparent)}
 .pb-split-bar.zero i.php{border-right:0}
 .pb-split-bar.pb-rollback{animation:pb-flash 1.2s ease-out;--c:var(--bad)}
 .pb-split-field{position:relative;height:118px;overflow:hidden}
 .pb-split-px{position:absolute;left:0;top:50%;transform:translateY(-50%);padding:6px 10px;border:1px solid var(--signal-ink);color:var(--signal-ink);font:500 11px var(--font-mono);border-radius:2px;background:color-mix(in srgb,var(--signal) 8%,transparent)}
 .pb-bay{position:absolute;right:0;width:46%;height:50px;display:flex;gap:8px;align-items:center;padding:0 12px;border:1px dashed var(--c);border-radius:2px;font:11px var(--font-mono);color:var(--muted-foreground);transition:background .15s,box-shadow .15s}
 .pb-bay b{color:var(--c);font-weight:600}
-.pb-bay.php{--c:var(--php);top:2px}.pb-bay.go{--c:var(--go);bottom:2px}
+.pb-bay.php{--c:var(--php);top:2px}.pb-bay.go{--c:var(--go);bottom:2px}.pb-bay.rust{--c:var(--rust);bottom:2px}
 .pb-bay.on{background:color-mix(in srgb,var(--c) 22%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}
 .pb-sdot{position:absolute;left:0;top:0;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px currentColor;color:var(--bad)}
-.pb-sdot.php{background:var(--php);color:var(--php)}.pb-sdot.go{background:var(--go);color:var(--go)}
+.pb-sdot.php{background:var(--php);color:var(--php)}.pb-sdot.go{background:var(--go);color:var(--go)}.pb-sdot.rust{background:var(--rust);color:var(--rust)}
 
 /* validation chips */
 .pb-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}

@@ -89,6 +89,10 @@ func (p *pages) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
+	if path == "/demo/contracts/data" {
+		p.contractsData(w, r)
+		return
+	}
 	if set, ok := m.Pages[path]; ok {
 		p.page(w, r, set)
 		return
@@ -116,16 +120,7 @@ func (p *pages) page(w http.ResponseWriter, r *http.Request, set pageSet) {
 		http.Redirect(w, r, "/lane/boot?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
 		return
 	}
-	file, csrf, uid, email := set.Guest, "", "", ""
-	if sess != nil {
-		csrf = sess.CSRFToken
-		if sess.Authenticated() {
-			if err := p.a.db.QueryRowContext(r.Context(), "SELECT email FROM users WHERE id = ?", sess.UserID).Scan(&email); err == nil {
-				file, uid = set.User, sess.UserID
-			}
-		}
-	}
-	b, err := os.ReadFile(filepath.Join(p.dir, file))
+	html, err := p.render(r, set)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -135,8 +130,22 @@ func (p *pages) page(w http.ResponseWriter, r *http.Request, set pageSet) {
 	h.Set("Cache-Control", "no-cache, private")
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
-		_, _ = w.Write([]byte(fill(string(b), p.lane, csrf, uid, email)))
+		_, _ = w.Write([]byte(html))
 	}
+}
+
+// contractsData serves the JSON PHP produced for this op at export time (demo:export-pages). Whitelisted op names only.
+func (p *pages) contractsData(w http.ResponseWriter, r *http.Request) {
+	op := r.URL.Query().Get("op")
+	switch op {
+	case "":
+		op = "billing.invoice.find"
+	case "billing.invoice.find", "billing.invoice.list", "billing.invoice.create":
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	serveFile(w, r, filepath.Join(p.dir, "contracts."+op+".json"))
 }
 
 // resolve maps the rest of the URL path to a file under the rule's dir, or "" (never outside dir).
@@ -158,6 +167,17 @@ func resolve(s staticRule, rel string) string {
 	return ""
 }
 
+// cacheControl is the policy all three lanes use: Vite/VitePress output has content hashes in its names; everything else
+// revalidates, so switching lane and reloading really reaches the new lane.
+func cacheControl(path string) string {
+	for _, p := range []string{"/assets/", "/docs/assets/", "/build/assets/"} {
+		if strings.HasPrefix(path, p) {
+			return "public, max-age=31536000, immutable"
+		}
+	}
+	return "no-cache, public"
+}
+
 func serveFile(w http.ResponseWriter, r *http.Request, file string) {
 	f, err := os.Open(file)
 	if err != nil {
@@ -166,8 +186,28 @@ func serveFile(w http.ResponseWriter, r *http.Request, file string) {
 	}
 	defer f.Close()
 	st, _ := f.Stat()
+	w.Header().Set("Cache-Control", cacheControl(r.URL.Path))
 	if ct, ok := contentTypes[strings.ToLower(filepath.Ext(file))]; ok {
 		w.Header().Set("Content-Type", ct)
 	}
 	http.ServeContent(w, r, file, st.ModTime(), f)
+}
+
+// render fills one exported page for this visitor: guest or user variant, CSRF token, email, lane.
+func (p *pages) render(r *http.Request, set pageSet) (string, error) {
+	sess := laneshift.FromContext(r.Context())
+	file, csrf, uid, email := set.Guest, "", "", ""
+	if sess != nil {
+		csrf = sess.CSRFToken
+		if sess.Authenticated() {
+			if err := p.a.db.QueryRowContext(r.Context(), "SELECT email FROM users WHERE id = ?", sess.UserID).Scan(&email); err == nil {
+				file, uid = set.User, sess.UserID
+			}
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(p.dir, file))
+	if err != nil {
+		return "", err
+	}
+	return fill(string(b), p.lane, csrf, uid, email), nil
 }

@@ -6,19 +6,22 @@
     '<div class="pb-split-field"><span class="pb-split-px">proxy</span><div class="pb-bay php"><b>php</b><span>stable</span></div><div class="pb-bay go"><b>go</b><span>canary</span></div></div></div>';
   const bar = $('.pb-split-bar', host), php = $('i.php', bar), go = $('i.go', bar), field = $('.pb-split-field', host), px = $('.pb-split-px', host);
   let pct = +host.dataset.pct || 0;
+  let can = new URLSearchParams(location.search).get('lane') === 'rust' ? 'rust' : 'go';
+  const bay = $('.pb-bay.go', host), name = () => { go.className = bay.className = can; bay.classList.add('pb-bay'); $('b', bay).textContent = can; };
   const set = (p, why) => { pct = Math.max(0, Math.min(100, +p || 0)); go.style.width = pct + '%'; php.style.width = (100 - pct) + '%';
-    php.firstChild.textContent = `php ${100 - pct}%`; go.firstChild.textContent = pct ? `go ${pct}%` : ''; bar.classList.toggle('zero', !pct); if (why) bar.title = why; };
-  set(pct);
+    php.firstChild.textContent = `php ${100 - pct}%`; go.firstChild.textContent = pct ? `${can} ${pct}%` : ''; bar.classList.toggle('zero', !pct); if (why) bar.title = why; };
+  name(); set(pct);
+  $('#cl')?.addEventListener('change', (e) => { can = e.target.value; name(); set(pct); });
   // live page: the slider, the value badge and the polled state keep the bar honest
   const sl = $('#pct'); if (sl) { sl.addEventListener('input', () => set(sl.value)); const v = $('#pctv'); if (v) new MutationObserver(() => set(parseInt(v.textContent))).observe(v, { childList: true, characterData: true, subtree: true }); }
   const toast = $('#toast');
   if (toast) new MutationObserver(() => { if (!toast.hidden) { PB.play(bar, 'pb-rollback'); set(0, 'rolled back'); } }).observe(toast, { attributes: ['hidden'] });
   // canary page: the answer to set/promote/rollback says the effective percent
   document.addEventListener('ls:shown', (e) => { const r = e.detail.r; if (e.detail.el.id === 'state' && r.data && 'effective' in r.data) { set(r.data.effective); PB.play(bar, 'pb-flash'); } });
-  const bays = { php: $('.pb-bay.php', host), go: $('.pb-bay.go', host) };
+  const bays = { php: $('.pb-bay.php', host), canary: bay };
   document.addEventListener('ls:call', (e) => {
     const d = e.detail; if (!d.canary) return; // only responses that carry X-Laneshift-Canary
-    const to = d.lane === 'go' || d.canary === 'canary' ? 'go' : 'php', bay = bays[to];
+    const to = d.lane === can || d.canary === 'canary' ? can : 'php', bay = bays[to === 'php' ? 'php' : 'canary'];
     if (PB.RM.matches) { bay.classList.add('on'); setTimeout(() => bay.classList.remove('on'), 250); return; }
     const f = field.getBoundingClientRect(), a = px.getBoundingClientRect(), b = bay.getBoundingClientRect();
     const dot = document.createElement('i'); dot.className = 'pb-sdot ' + (d.ok ? to : 'bad'); field.appendChild(dot);

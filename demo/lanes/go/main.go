@@ -131,6 +131,7 @@ func main() {
 	must(err)
 	r3a.routes(mux)
 	r3a.shadowRoutes(mux)
+	r3a.legacyRoutes(mux)
 	rr, err := newRenderer(a)
 	must(err)
 	rr.routes(mux)

@@ -47,11 +47,23 @@ func TestLivewireStaysOnPHPThroughProxy(t *testing.T) {
 		t.Fatalf("export-config: %v\n%s", err, out)
 	}
 	var exported struct {
-		Pins []json.RawMessage `json:"pins"`
+		Pins   []json.RawMessage `json:"pins"`
+		Routes []json.RawMessage `json:"routes"`
 	}
 	b, _ := os.ReadFile(cfgPath)
 	if err := json.Unmarshal(b, &exported); err != nil || len(exported.Pins) == 0 {
 		t.Fatalf("exported config has no pins: %v\n%s", err, b)
+	}
+
+	// the demo's own PHP pin for the counter fragment (ServeMatrix::PINNED), as exported
+	var counter []json.RawMessage
+	for _, r := range exported.Routes {
+		if strings.Contains(strings.ReplaceAll(string(r), `\/`, "/"), `"/demo/livewire/counter"`) {
+			counter = append(counter, r)
+		}
+	}
+	if len(counter) == 0 {
+		t.Fatal("exported config does not pin /demo/livewire/counter")
 	}
 
 	port := freePort(t)
@@ -78,8 +90,8 @@ func TestLivewireStaysOnPHPThroughProxy(t *testing.T) {
 	}))
 	defer rust.Close()
 
-	cfg, err := ParseConfig([]byte(fmt.Sprintf(`{"lanes":{"rust":{"url":%q},"php":{"url":%q}},"routes":[{"path":"/*","lane":"rust"}],"pins":[%s]}`,
-		rust.URL, phpURL, joinRaw(exported.Pins))), phpURL)
+	cfg, err := ParseConfig([]byte(fmt.Sprintf(`{"lanes":{"rust":{"url":%q},"php":{"url":%q}},"routes":[%s,{"path":"/demo/livewire","lane":"php"},{"path":"/*","lane":"rust"}],"pins":[%s]}`,
+		rust.URL, phpURL, joinRaw(counter), joinRaw(exported.Pins))), phpURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,15 +116,16 @@ func TestLivewireStaysOnPHPThroughProxy(t *testing.T) {
 		return resp, string(out)
 	}
 
-	// 1. the page embedding the component is pinned (config laneshift.pins), even though "/*" says rust
+	// 1. the page is a shell any lane can serve (PHP here, for its CSRF token); the component comes from a fragment pinned to PHP even though "/*" says rust
 	resp, page := do("GET", "/demo/livewire", nil, "")
-	if resp.StatusCode != 200 || resp.Header.Get("X-Laneshift-Lane") != "php" || resp.Header.Get("X-Laneshift-Pinned") != "livewire" {
-		t.Fatalf("page: %d lane=%s pinned=%s\n%.300s", resp.StatusCode, resp.Header.Get("X-Laneshift-Lane"), resp.Header.Get("X-Laneshift-Pinned"), page)
-	}
 	token := regexp.MustCompile(`data-csrf="([^"]+)"`).FindStringSubmatch(page)
-	snap := regexp.MustCompile(`wire:snapshot="([^"]+)"`).FindStringSubmatch(page)
-	if token == nil || snap == nil {
-		t.Fatalf("no Livewire script/snapshot in page:\n%.600s", page)
+	if resp.StatusCode != 200 || token == nil {
+		t.Fatalf("page: %d, no Livewire script\n%.600s", resp.StatusCode, page)
+	}
+	resp, fragment := do("GET", "/demo/livewire/counter", nil, "")
+	snap := regexp.MustCompile(`wire:snapshot="([^"]+)"`).FindStringSubmatch(fragment)
+	if resp.StatusCode != 200 || resp.Header.Get("X-Laneshift-Lane") != "php" || resp.Header.Get("X-Laneshift-Pinned") == "" || snap == nil {
+		t.Fatalf("counter: %d lane=%s pinned=%s\n%.300s", resp.StatusCode, resp.Header.Get("X-Laneshift-Lane"), resp.Header.Get("X-Laneshift-Pinned"), fragment)
 	}
 
 	// 2. a real Livewire round trip: POST /livewire/update stays on PHP and the component state moves

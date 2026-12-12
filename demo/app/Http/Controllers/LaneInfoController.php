@@ -16,13 +16,16 @@ class LaneInfoController extends Controller
         $method = strtoupper((string) $r->query('method', 'GET'));
         $ok = fn (callable $f) => (function () use ($f) { try { $f(); return true; } catch (\Throwable) { return false; } })();
         $map = RouteMap::fromConfig();
-        $started = (int) trim((string) @shell_exec('ps -o etimes= -p '.(posix_getppid() ?: getmypid())));
+        // macOS has no `etimes`; `etime` is [[dd-]hh:]mm:ss on both
+        $etime = trim((string) @shell_exec('ps -o etime= -p '.(posix_getppid() ?: getmypid())));
+        preg_match('/^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/', $etime, $t);
+        $started = $t ? (int) $t[1] * 86400 + (int) $t[2] * 3600 + (int) $t[3] * 60 + (int) $t[4] : null;
 
         return response()->json([
             'lane' => 'php',
             'runtime' => 'PHP '.PHP_VERSION.' / Laravel '.app()->version(),
             'pid' => getmypid(),
-            'uptime_s' => $started ?: null,
+            'uptime_s' => $started,
             'checks' => ['redis' => $ok(fn () => Redis::connection()->ping()), 'database' => $ok(fn () => DB::select('select 1'))],
             'maintenance' => app()->isDownForMaintenance(),
             // parity fields (demo/lanes/PARITY.md)

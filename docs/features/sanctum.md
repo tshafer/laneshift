@@ -1,6 +1,6 @@
 # Sanctum token auth
 
-<ClientOnly><SanctumTokenLab/></ClientOnly>
+<SanctumTokenLab/>
 
 Lanes accept `Authorization: Bearer <id>|<secret>` and check it against Laravel's `personal_access_tokens` table, the way `Laravel\Sanctum\PersonalAccessToken::findToken()` does. A token minted by PHP works in a lane and the reverse.
 

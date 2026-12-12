@@ -9,7 +9,7 @@ onMounted(async () => {
   const h = await live('/__laneshift/health').catch(() => null)
   up.value = Object.entries(h?.json?.lanes ?? {}).map(([lane, v]: [string, any]) => ({ lane, ok: v === true || v?.ok === true }))
 })
-const items = [...widgetMeta].sort((a: any, b: any) => parseInt(a.feature) - parseInt(b.feature) || a.title.localeCompare(b.title))
+const items = [...widgetMeta].sort((a: any, b: any) => a.title.localeCompare(b.title))
 </script>
 <template>
   <p class="pg-live" role="status">

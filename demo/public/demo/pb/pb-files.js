@@ -25,5 +25,5 @@
     if (d.status === 403 || d.status === 401) PB.$$('#fetch-out,#signout,#auth-out').forEach((n) => PB.play(n, 'pb-shake'));
   });
   const frames = PB.$('#frames');
-  if (frames) new MutationObserver((m) => { if (m.some((x) => x.addedNodes.length)) ripple(frames, 24, 24); PB.$$('#frames > *:last-child', frames).forEach((n) => PB.play(n, 'pb-pop')); }).observe(frames, { childList: true });
+  if (frames) new MutationObserver((m) => { if (m.some((x) => [...x.addedNodes].some((n) => n.nodeName !== 'I'))) ripple(frames, 24, 24); /* the ripple is an <i> added to frames itself: reacting to it loops forever */ PB.$$('#frames > *:last-child', frames).forEach((n) => PB.play(n, 'pb-pop')); }).observe(frames, { childList: true });
 })();

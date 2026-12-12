@@ -4,7 +4,7 @@ A thin Laravel-flavoured layer over the raw lane libraries: cache, locks, sessio
 
 ## Try it
 
-<ClientOnly><HelperTranslator/></ClientOnly>
+<HelperTranslator/>
 
 Pick a task and compare the PHP, Rust and Go calls side by side.
 

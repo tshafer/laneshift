@@ -111,7 +111,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/__laneshift/fallback" {
-		p.fallbackStatus(cfg, w)
+		p.fallbackStatus(cfg, w, r)
 		return
 	}
 	start := time.Now()
@@ -119,7 +119,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if rt, ok := cfg.MatchPinned(r.Method, r.URL.Path); ok {
 		laneName, route, matched = rt.Lane, rt, true
 	} else {
-		laneName = p.fallbackLane(cfg)
+		laneName = p.fallbackLane(cfg, r)
 	}
 	forced := forcedLane(cfg, r) // §31: dev/test only, replaces routing, canary, cache and shadow
 	if forced != "" {

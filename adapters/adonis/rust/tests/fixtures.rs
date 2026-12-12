@@ -27,6 +27,10 @@ fn no_session<T>(r: Result<T, Error>) -> bool {
     matches!(r, Err(Error::NoSession))
 }
 
+fn undecodable<T>(r: Result<T, Error>) -> bool {
+    matches!(r, Err(Error::Undecodable))
+}
+
 #[test]
 fn signed_id_cookie() {
     let f = fixtures();
@@ -70,7 +74,7 @@ fn cookie_store_with_key_rotation() {
         assert_eq!(session.get("nested.a"), Some(&f["values"]["nested"]["a"]));
     }
     let h = cookies(&[s(&f, "/current/idCookie"), s(&f, "/old/dataCookie")]);
-    assert!(no_session(block_on(
+    assert!(undecodable(block_on(
         app(&f, &["/key"], Driver::Cookie).session(&h)
     )));
 }
@@ -83,14 +87,18 @@ fn stored_values() {
     let session = a.decode(sid, s(&f, "/storeValue")).unwrap();
     assert_eq!(session.user_id().as_deref(), Some("7"));
     assert!(no_session(a.decode(sid, s(&f, "/expiredStoreValue"))));
-    assert!(no_session(a.decode(sid, s(&f, "/wrongPurposeStoreValue"))));
+    assert!(undecodable(a.decode(sid, s(&f, "/wrongPurposeStoreValue"))));
+    assert!(undecodable(
+        a.decode(sid, s(&f, "/current/encryptedStoreValue"))
+    ));
+    assert!(undecodable(a.decode(sid, "garbage")));
 
     let mut cfg = Config::new(s(&f, "/key"), Driver::Database);
     cfg.encrypted = true;
     let enc = Adonis::new(cfg).unwrap();
     let value = s(&f, "/current/encryptedStoreValue");
     assert!(enc.decode(sid, value).is_ok());
-    assert!(no_session(enc.decode("other", value)));
+    assert!(undecodable(enc.decode("other", value)));
 }
 
 #[test]
@@ -111,6 +119,8 @@ fn csrf() {
         Some(s(&f, "/csrfToken")),
         Some(&session)
     ));
+    let minted = session.csrf_token().unwrap();
+    assert!(post("x-csrf-token", &minted) && Some(minted) != session.csrf_token());
     assert!(!post("x-csrf-token", s(&f, "/wrongCsrfToken")));
     assert!(!post("x-xsrf-token", s(&f, "/old/xsrfHeader")));
     assert!(!a.verify_csrf(&Method::POST, &HeaderMap::new(), None, Some(&session)));

@@ -11,6 +11,9 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -89,8 +92,16 @@ func canon(tag, q string, page int) string {
 
 func newRenderer(a *app) (*renderer, error) {
 	r := &renderer{app: a, pages: map[string]*template.Template{}}
+	layout, err := sharedLayout()
+	if err != nil {
+		return nil, err
+	}
 	for _, name := range []string{"shop_index", "shop_show", "cart", "checkout", "order"} {
-		t, err := template.New("layout").Funcs(template.FuncMap{"canon": canon}).ParseFS(tplFS, "templates/layout.html", "templates/"+name+".html")
+		t, err := template.New("layout").Funcs(template.FuncMap{"canon": canon}).Parse(layout)
+		if err != nil {
+			return nil, err
+		}
+		t, err = t.ParseFS(tplFS, "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -99,12 +110,39 @@ func newRenderer(a *app) (*renderer, error) {
 	return r, nil
 }
 
+// sharedLayout is layout.html with the one shared header (site/public/shared/header.html) put where <!--lsh--> is.
+// ponytail: read from the source tree at startup; embed a copy if this lane is ever shipped without the repo.
+func sharedLayout() (string, error) {
+	_, here, _, _ := runtime.Caller(0)
+	header, err := os.ReadFile(filepath.Join(filepath.Dir(here), "../../../site/public/shared/header.html"))
+	if err != nil {
+		return "", err
+	}
+	layout, err := tplFS.ReadFile("templates/layout.html")
+	if err != nil {
+		return "", err
+	}
+	head, rest, _ := strings.Cut(string(header), "<!--acct-->")
+	_, tail, _ := strings.Cut(rest, "<!--/acct-->")
+	return strings.Replace(string(layout), "<!--lsh-->", head+`{{template "account" .}}`+tail, 1), nil
+}
+
 func (r *renderer) routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET "+lanePrefix+"/shop", r.shopIndex)
-	mux.HandleFunc("GET "+lanePrefix+"/shop/{slug}", r.shopShow)
-	mux.HandleFunc("GET "+lanePrefix+"/cart", r.cart)
-	mux.HandleFunc("GET "+lanePrefix+"/checkout", r.checkout)
-	mux.HandleFunc("GET "+lanePrefix+"/order/{id}", r.order)
+	for _, p := range []string{lanePrefix, ""} { // "" = this lane is the visitor's fallback lane
+		mux.HandleFunc("GET "+p+"/shop", r.shopIndex)
+		mux.HandleFunc("GET "+p+"/shop/{slug}", r.shopShow)
+		mux.HandleFunc("GET "+p+"/cart", r.cart)
+		mux.HandleFunc("GET "+p+"/checkout", r.checkout)
+		mux.HandleFunc("GET "+p+"/order/{id}", r.order)
+	}
+}
+
+// prefix is "" on /shop and /cart, lanePrefix on the lane-prefixed routes (App\Support\Lane::prefix).
+func prefix(req *http.Request) string {
+	if strings.HasPrefix(req.URL.Path, lanePrefix+"/") {
+		return lanePrefix
+	}
+	return ""
 }
 
 // entities makes html/template's escapes byte-identical to Blade's e(): " -> &quot;, ' -> &#039;, and + is not escaped.
@@ -141,7 +179,7 @@ func (r *renderer) render(w http.ResponseWriter, req *http.Request, start time.T
 
 // fill adds what the layout needs: CSRF token, the logged-in user, cart count, nav and the lane pills.
 func (r *renderer) fill(req *http.Request, d *pageData) {
-	d.Lane, d.P = "go", lanePrefix
+	d.Lane, d.P = "go", prefix(req)
 	var cartN int64
 	if s := laneshift.FromContext(req.Context()); s != nil {
 		d.CSRF = s.CSRFToken
@@ -159,7 +197,7 @@ func (r *renderer) fill(req *http.Request, d *pageData) {
 	if cartN > 0 {
 		cart += fmt.Sprintf(" (%d)", cartN)
 	}
-	d.Nav = []navLink{{Href: lanePrefix + "/cart", Label: cart}} // the header's cart link (the page list lives in the shared demo menu now)
+	d.Nav = []navLink{{Href: d.P + "/cart", Label: cart}} // the header's cart link (the page list lives in the shared demo menu now)
 	if d.Switch != "" {
 		for _, l := range []string{"php", "rust", "go"} {
 			d.Pills = append(d.Pills, pill{Lane: l, Href: "/lane/" + l + d.Switch, Current: l == "go"})
@@ -219,7 +257,7 @@ func (r *renderer) shopIndex(w http.ResponseWriter, req *http.Request) {
 	}
 	d := &pageData{Title: "Shop", Tag: tag, Q: q, Page: page, Last: last,
 		Switch:   "/shop" + canon(tag, q, page),
-		PrevHref: lanePrefix + "/shop" + canon(tag, q, page-1), NextHref: lanePrefix + "/shop" + canon(tag, q, page+1)}
+		PrevHref: prefix(req) + "/shop" + canon(tag, q, page-1), NextHref: prefix(req) + "/shop" + canon(tag, q, page+1)}
 	for _, p := range ps {
 		d.Products = append(d.Products, view(p))
 	}

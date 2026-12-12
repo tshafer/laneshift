@@ -36,7 +36,7 @@
       <p class="ph-promise">{{ $promise ?? '' }}</p>
       @if ($ts)<dl class="gloss" aria-label="Words used on this page"><div class="gk">In plain words</div>@foreach ($ts as $t)<div><dt>{{ $t }}</dt><dd>{{ $G[strtolower($t)] ?? '' }}</dd></div>@endforeach</dl>@endif
     </div>
-    <figure class="ph-dio" data-diorama="{{ implode(',', $ls) }}"><noscript><p class="mut" style="padding:16px">browser → proxy → {{ implode(' / ', $ls) }} lane</p></noscript></figure>
+    <figure class="ph-dio" data-diorama="{{ implode(',', $ls) }}" data-n="{{ count($ls) }}"><noscript><p class="mut" style="padding:16px">browser → proxy → {{ implode(' / ', $ls) }} lane</p></noscript></figure>
   </header>
   {{ $slot }}
   <nav class="pnav" aria-label="More">

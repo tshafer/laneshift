@@ -71,6 +71,7 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${decided.v
       <div>
         <span class="wg-label">first match wins</span>
         <table style="width:100%;border-collapse:collapse">
+          <tbody>
           <tr v-for="(r, i) in parsed.rules" :key="i" :data-lane="r.lane" :style="decided.rule === i ? 'background:color-mix(in srgb,var(--c) 10%,transparent);box-shadow:inset 2px 0 var(--c)' : ''">
             <td class="wg-dim" style="padding:5px 8px">{{ i + 1 }}</td><td><code>{{ r.path }}</code></td>
             <td class="wg-dim">{{ (r.methods || ['*']).join(',') }}{{ r.shadow ? ' · shadow' : '' }}</td>
@@ -79,6 +80,7 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${decided.v
           <tr data-lane="php" :style="decided.rule < 0 ? 'background:color-mix(in srgb,var(--c) 10%,transparent);box-shadow:inset 2px 0 var(--c)' : ''">
             <td class="wg-dim" style="padding:5px 8px">∗</td><td><code>everything else</code></td><td class="wg-dim">*</td><td style="text-align:right;padding-right:8px"><LanePill lane="php" /></td>
           </tr>
+          </tbody>
         </table>
       </div>
     </div>

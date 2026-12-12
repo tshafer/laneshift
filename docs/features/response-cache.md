@@ -4,7 +4,7 @@ The proxy can keep a copy of a route's response in Redis and answer repeat reque
 
 ## Try it
 
-<ClientOnly><ResponseCache/></ClientOnly>
+<ResponseCache/>
 
 Load the cached catalog a few times and watch `X-Laneshift-Cache` go from `MISS` to `HIT`, then update a product and see the tag forgotten.
 
@@ -92,7 +92,7 @@ Keys: `<prefix>laneshift:rcache:<sha1(method|host|path|sorted query|vary values|
 ## Gotchas
 
 - Only `GET`/`HEAD` with status 200 are stored. `HEAD` can be served from an entry but never fills one.
-- Never cached: requests with `Authorization` (unless in `vary`), with a session cookie (`*_session`, `remember_*`; unless `Cookie` is in `vary`) or with `Cache-Control: no-cache`/`no-store`; websocket and SSE requests.
+- Never cached: requests with `Authorization` (unless in `vary`), with a session cookie (`*_session`, `*-session`, `remember_*`; unless `Cookie` is in `vary`) or with `Cache-Control: no-cache`/`no-store`; websocket and SSE requests.
 - Never cached: answers with `Set-Cookie`, `Content-Encoding`, `Cache-Control: private` or `no-store`, a `Vary` the route does not list (or `Vary: *`), an event stream, or a body over 1 MiB. Those requests get `BYPASS`.
 - A cacheable PHP route must not start a session, or Laravel sets a cookie and nothing is cached. Keep it out of the `web` session middleware (the demo uses `withoutMiddleware`).
 - `X-Forwarded-Host` and `-Proto` from a loopback peer are part of the key. A HIT does not touch the lane.

@@ -9,7 +9,7 @@ const DEF = 'https://app.example.com/unsubscribe/42?list=news'
 const key = ref(''), prevKey = ref(''), usePrev = ref(false)
 const base = ref(DEF), mode = ref<'temporary' | 'permanent' | 'relative'>('temporary')
 const ttl = ref(3600), clock = ref(0)
-const issued = ref(Math.floor(Date.now() / 1000))
+const issued = ref(0) // set on mount: a build-time clock in the server HTML would be wrong
 const request = ref(''), signature = ref(''), toSign = ref('')
 const res = ref<VerifyResult | null>(null)
 const fire = ref(0), preset = ref('')
@@ -57,7 +57,7 @@ async function check() {
   res.value = await verifyUrl(request.value, keys, now.value)
 }
 const ready = ref(false)
-onMounted(async () => { key.value = randomAppKey(); prevKey.value = randomAppKey(); await sign(); ready.value = true })
+onMounted(async () => { issued.value = Math.floor(Date.now() / 1000); key.value = randomAppKey(); prevKey.value = randomAppKey(); await sign(); ready.value = true })
 watch([base, mode, ttl, key, issued, lane], () => ready.value && sign())
 watch(vlane, () => ready.value && check())
 watch(liveOn, (v) => { if (v && mode.value === 'relative') mode.value = 'temporary'; if (v && ready.value) sign() })
@@ -101,7 +101,7 @@ const code = computed(() => {
 })
 const tab = ref('php')
 const ann = computed(() => (res.value ? (res.value.valid ? 'Signature valid' : `Signature ${res.value.error}`) : ''))
-const fmt = (t: number) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 19) + 'Z'
+const fmt = (t: number) => !issued.value ? '…' : new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 19) + 'Z'
 </script>
 
 <template>

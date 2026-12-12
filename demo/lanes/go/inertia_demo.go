@@ -22,12 +22,13 @@ const (
 )
 
 type inertiaDemo struct {
-	a  *app
-	in *laneshift.Inertia
+	a     *app
+	in    *laneshift.Inertia
+	pages *pages
 }
 
 func newInertiaDemo(a *app) *inertiaDemo {
-	d := &inertiaDemo{a: a}
+	d := &inertiaDemo{a: a, pages: newPages(a)}
 	var manifest map[string]struct {
 		File string   `json:"file"`
 		CSS  []string `json:"css"`
@@ -47,8 +48,7 @@ func newInertiaDemo(a *app) *inertiaDemo {
 			if e.File != "" {
 				fmt.Fprintf(&head, "<script type=\"module\" src=\"/build/%s\"></script>\n", e.File)
 			}
-			return "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Inertia · laneshift demo</title>\n" +
-				head.String() + "</head>\n<body>\n" + d.in.Tag(pageJSON) + "</body>\n</html>\n"
+			return head.String() + d.in.Tag(pageJSON) // goes into the exported shell (page)
 		},
 		// shared props: auth.user from the shared session, through the user hook
 		Share: func(req *laneshift.InertiaRequest, s *laneshift.Session) *laneshift.InertiaProps {
@@ -74,6 +74,7 @@ func (d *inertiaDemo) user(id string) any {
 
 func (d *inertiaDemo) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+inertiaBase, d.page)
+	mux.HandleFunc("GET /demo/inertia", d.page) // fallback lane: same page, its buttons call inertiaBase
 	mux.HandleFunc("POST "+inertiaBase+"/items", d.store)
 }
 
@@ -88,20 +89,21 @@ func (d *inertiaDemo) items(r *http.Request) []map[string]any {
 }
 
 // Lanes cannot create a session: send the visitor through PHP once (it sets the cookie and comes back).
-func (d *inertiaDemo) needSession(w http.ResponseWriter, req *laneshift.InertiaRequest) {
-	d.in.Send(w, req, d.in.Location("/demo/inertia/start?to="+url.QueryEscape(req.URL), req))
+func (d *inertiaDemo) needSession(w http.ResponseWriter, req *laneshift.InertiaRequest, back string) {
+	d.in.Send(w, req, d.in.Location("/demo/inertia/start?to="+url.QueryEscape(back), req))
 }
 
 func (d *inertiaDemo) page(w http.ResponseWriter, r *http.Request) {
 	t := time.Now()
 	w.Header().Set("X-Served-By", "go")
+	w.Header().Set("Cache-Control", "no-cache, private") // what PHP sends
 	req, err := d.in.Request(r)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 	if req.Session == nil || req.Session.ID == "" {
-		d.needSession(w, req)
+		d.needSession(w, req, req.URL)
 		return
 	}
 	all := d.items(r)
@@ -123,7 +125,20 @@ func (d *inertiaDemo) page(w http.ResponseWriter, r *http.Request) {
 		Set("stats", laneshift.InertiaDefer(func() any { return map[string]any{"by_lane": byLane} }, "default")).
 		Set("old", old).
 		Set("served_ms", float64(time.Since(t).Microseconds()/10)/100)
-	d.in.Send(w, req, d.in.Render(req, "Demo/Items", props))
+	resp := d.in.Render(req, "Demo/Items", props)
+	if strings.HasPrefix(resp.Headers.Get("Content-Type"), "text/html") { // a full page load, not an Inertia visit
+		var shell string
+		m := d.pages.load()
+		if m != nil {
+			shell, err = d.pages.render(r, m.Pages["/demo/inertia/shell"])
+		}
+		if m == nil || err != nil {
+			http.Error(w, "inertia page shell not exported: run php artisan demo:export-pages", http.StatusServiceUnavailable)
+			return
+		}
+		resp.Body = strings.Replace(shell, "<!--ls-inertia-->", resp.Body, 1)
+	}
+	d.in.Send(w, req, resp)
 }
 
 func orEmpty(l []map[string]any) []map[string]any {
@@ -141,7 +156,7 @@ func (d *inertiaDemo) store(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Session == nil || req.Session.ID == "" {
-		d.needSession(w, req)
+		d.needSession(w, req, inertiaBase) // a POST URL cannot be revisited
 		return
 	}
 	if !d.a.h.Raw().Sessions.VerifyCSRF(r, laneshift.FromContext(r.Context())) {

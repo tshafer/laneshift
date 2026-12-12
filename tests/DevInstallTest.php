@@ -22,6 +22,20 @@ it('stop() terminates long-running processes', function () {
     expect(microtime(true) - $t)->toBeLessThan(5);
 });
 
+it('stop() also terminates what a command started itself', function () {
+    $child = 0;
+    $s = null;
+    $s = new Supervisor(function ($l) use (&$child, &$s) {
+        $child = (int) substr($l, 4);
+        $s->stop();
+    });
+    $s->add('x', 'sleep 30 & echo $!; wait');
+    // the line is only written once it is complete, so the child is running when we stop
+    $s->run();
+    usleep(200_000);
+    expect($child)->toBeGreaterThan(0)->and(posix_kill($child, 0))->toBeFalse();
+});
+
 it('dev command runs lane commands with PORT and exits when all exit', function () {
     $out = $this->tmp.'/dev.txt';
     config([
@@ -34,7 +48,10 @@ it('dev command runs lane commands with PORT and exits when all exit', function 
         ->expectsOutputToContain('[go] go-port=7002')
         ->expectsOutputToContain('[proxy] proxy')
         ->assertSuccessful();
-    expect(file_exists(storage_path('laneshift/config.json')))->toBeTrue();
+    $exported = storage_path('laneshift/config.json');
+    // exactly what doctor compares against, extras and permissions included
+    expect(file_get_contents($exported))->toBe(\Laneshift\ExportExtras::json(app(\Laneshift\RouteMap::class)))
+        ->and(fileperms($exported) & 0777)->toBe(0600);
 });
 
 it('install publishes config and scaffolds lanes', function () {

@@ -29,7 +29,7 @@ function tagTabs() {
     })
   })
 }
-onMounted(() => nextTick(tagTabs))
+onMounted(() => nextTick(() => { tagTabs(); document.documentElement.classList.add('ls-ready') }))
 watch(() => route.path, () => nextTick(() => setTimeout(tagTabs, 50)))
 </script>
 

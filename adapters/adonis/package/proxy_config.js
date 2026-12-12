@@ -1,13 +1,12 @@
 /**
  * Turns config/laneshift.ts into the JSON laneshift-proxy reads (ARCHITECTURE.md §1).
- *
- * The proxy calls its origin app "php" whatever it is written in. Adonis is exported
- * twice, as "php" (that slot) and "node" (the honest name), with "node" as the
- * fallback, so responses say `X-Laneshift-Lane: node` without changing the proxy.
+ * AdonisJS is the proxy's `origin`, under the lane name `origin` (default "node"). `pins`,
+ * `fallback_cookie` and per-lane `capabilities` pass through as written.
  */
 export function toProxyConfig({ app_url: appUrl, lanes = {}, routes = [], ...rest }) {
-  const origin = { url: appUrl }
-  const all = { ...lanes, php: origin, node: origin }
+  const origin = rest.origin ?? 'node'
+  // The origin can do everything.
+  const all = { ...lanes, [origin]: { capabilities: ['*'], ...lanes[origin], url: appUrl } }
 
   for (const [name, lane] of Object.entries(all)) {
     if (!/^https?:\/\/[^/]+/.test(lane?.url ?? '')) {
@@ -25,8 +24,12 @@ export function toProxyConfig({ app_url: appUrl, lanes = {}, routes = [], ...res
       throw new Error(`route ${i} (${route.path}): cache needs vary: ['Cookie'] on AdonisJS`)
     }
   }
-  const fallback = rest.fallback_lane ?? 'node'
+  // The proxy silently drops a malformed pin, which would let the path move off the origin.
+  for (const [i, pin] of (rest.pins ?? []).entries()) {
+    if (!pin?.path?.startsWith('/')) throw new Error(`pin ${i}: path must start with /`)
+  }
+  const fallback = rest.fallback_lane ?? origin
   if (!Object.hasOwn(all, fallback)) throw new Error(`fallback_lane: unknown lane "${fallback}"`)
 
-  return { ...rest, lanes: all, routes, fallback_lane: fallback }
+  return { ...rest, origin, lanes: all, routes, fallback_lane: fallback }
 }
