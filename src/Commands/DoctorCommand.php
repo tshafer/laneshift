@@ -47,6 +47,9 @@ class DoctorCommand extends Command
             $this->check(! $missing, "table $table", 'missing '.implode(', ', $missing));
         }
 
+        foreach (array_merge($map->warnings, \Laneshift\Attributes\Inspector::warnings(app('router'), $map->routes())) as $w) {
+            $this->line("<comment>!</comment> $w");
+        }
         if (! $errors) {
             foreach ($map->lanes() as $name => $lane) {
                 $this->check(...$this->health($name, $lane['url']));

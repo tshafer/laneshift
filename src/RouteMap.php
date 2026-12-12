@@ -8,11 +8,16 @@ class RouteMap
 {
     public const LANES = ['rust', 'go'];
 
-    public function __construct(public readonly array $config) {}
+    /**
+     * @param  list<array>  $overridden  attribute/contract rules a config rule covers (§31A); never exported
+     * @param  list<string>  $warnings  attribute conflicts found while merging
+     */
+    public function __construct(public readonly array $config, public readonly array $overridden = [], public readonly array $warnings = []) {}
 
+    /** No argument = the app's config merged with #[Lane] attributes and contract routes (§31); an array is taken as is. */
     public static function fromConfig(?array $config = null): self
     {
-        return new self($config ?? config('laneshift'));
+        return $config !== null ? new self($config) : Merge::app();
     }
 
     /** @return string[] human-readable problems; empty = valid */
@@ -33,7 +38,7 @@ class RouteMap
                 $errors[] = "routes.$i.path: must be a string starting with /";
             }
             // lane php is only meaningful as the stable side of a canary (§21) or a cached PHP route (§22)
-            if (! isset($lanes[$r['lane'] ?? '']) && ! (($r['lane'] ?? null) === 'php' && (isset($r['canary']) || isset($r['cache'])))) {
+            if (! isset($lanes[$r['lane'] ?? '']) && ($r['lane'] ?? null) !== 'php') {
                 $errors[] = "routes.$i.lane: '".($r['lane'] ?? '')."' is not a configured lane";
             }
             foreach ($r['methods'] ?? [] as $m) {

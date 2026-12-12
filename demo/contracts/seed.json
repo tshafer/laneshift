@@ -1,0 +1,16 @@
+[
+  {"id": 1, "number": "INV-0001", "customer": "Acme Ltd", "status": "paid", "note": null, "issued_on": "2026-01-05",
+   "lines": [{"sku": "SKU-100", "qty": 2, "unit_cents": 1500}, {"sku": "SKU-200", "qty": 1, "unit_cents": 4999}]},
+  {"id": 2, "number": "INV-0002", "customer": "Globex", "status": "open", "note": "Net 30", "issued_on": "2026-02-11",
+   "lines": [{"sku": "SKU-300", "qty": 10, "unit_cents": 250}]},
+  {"id": 3, "number": "INV-0003", "customer": "Initech", "status": "draft", "note": null, "issued_on": "2026-03-02",
+   "lines": [{"sku": "SKU-100", "qty": 1, "unit_cents": 1500}]},
+  {"id": 4, "number": "INV-0004", "customer": "Duplicate Co", "status": "open", "note": null, "issued_on": "2026-03-15",
+   "lines": [{"sku": "SKU-400", "qty": 3, "unit_cents": 1200}]},
+  {"id": 5, "number": "INV-0005", "customer": "Umbrella", "status": "void", "note": "Cancelled by customer", "issued_on": "2026-04-01",
+   "lines": [{"sku": "SKU-200", "qty": 5, "unit_cents": 4999}]},
+  {"id": 6, "number": "INV-0006", "customer": "Acme Ltd", "status": "open", "note": null, "issued_on": "2026-04-20",
+   "lines": [{"sku": "SKU-500", "qty": 1, "unit_cents": 9900}]},
+  {"id": 7, "number": "INV-0007", "customer": "Globex", "status": "paid", "note": null, "issued_on": "2026-05-09",
+   "lines": [{"sku": "SKU-100", "qty": 4, "unit_cents": 1500}]}
+]
