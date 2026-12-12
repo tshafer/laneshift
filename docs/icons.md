@@ -25,14 +25,28 @@ Abstract marks in the lane colours (a hexagon, a circle and a diamond). They are
   <figure><img src="/art/emblems/php.svg" alt="PHP lane emblem" />php</figure>
 </div>
 
+## Isometric tiles
+
+The core visual language is one parametric generator, `tile({ label, lane, ... })` in `site/src/iso.js`. It draws a neutral slab, a violet PHP slab,
+a glossy copper Rust block with a bevelled lid in a recessed footprint, or a cyan glass Go block, with a mono label on top and a small port on its face.
+Every hero, the logo and the home page platform are built from it, so a new route or feature is one line.
+
+<IsoShowcase />
+
+```js
+import { tile, platform } from './iso.js'
+platform({ cols: 6, rows: 4, s: 44 }) + tile({ gx: 1, gy: 1, w: 2.6, d: 1, s: 44, lane: 'rust', label: '/search' })
+```
+
 ## Logo
 
-Three lanes bend from vertical to horizontal: a lane shift. The middle lane is the signal colour.
+Three isometric blocks: two sit in a row and the third has shifted one lane over, turning lime. The animated mark (`logo-animated.svg`) slides it across with a small thud.
 
 <div class="ig-logos">
   <div class="on-dark"><img src="/art/logo-dark.svg" alt="laneshift logo, dark background" /></div>
   <div class="on-light"><img src="/art/logo-light.svg" alt="laneshift logo, light background" /></div>
+  <div class="on-dark"><img src="/art/logo-animated.svg" alt="animated laneshift mark" style="height:64px" /></div>
 </div>
 
-Files: `logo-dark.svg`, `logo-light.svg`, `mark-dark.svg`, `mark-light.svg`, `favicon.svg`, `apple-touch-icon.png`,
+Files: `logo-dark.svg`, `logo-light.svg`, `mark-dark.svg`, `mark-light.svg`, `logo-animated.svg`, `favicon.svg`, `apple-touch-icon.png`,
 and 1200x630 `og-home`, `og-docs`, `og-demo` as SVG and PNG, all under `/docs/art/`.
