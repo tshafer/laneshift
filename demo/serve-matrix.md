@@ -21,7 +21,7 @@ whatever the fallback is; their pages say `pinned to PHP: needs artisan` where a
 | `/demo/console` | yes | yes | yes | static shell |
 | `/demo/doctor` | yes | yes | yes | static shell; the artisan output is a PHP-pinned fragment (/demo/doctor/data) |
 | `/demo/ops` | yes | yes | yes | static shell; maintenance and flags use /lane/*, suggest and compose are a PHP-pinned fragment (/demo/ops/data) |
-| `/demo/routes` | yes | yes | yes | static shell (route table from config), health from /lane/*/info; proxy rules are a PHP-pinned fragment (/demo/routes/data) |
+| `/demo/routes` | yes | yes | yes | static shell (route table from config), lane health from /lane/*/info; proxy rules are a PHP-pinned fragment (/demo/routes/data) |
 | `/demo/bench` | yes | yes | yes | static shell; every lane serves docs/bench/results.json per request (/demo/bench/results.json) |
 | `/demo/canary` | yes | yes | yes | static shell (route from config), state read and written by /lane/*/canary/* |
 | `/demo/canary-live` | yes | yes | yes | static shell, state read and written by /lane/*/canary/* |
