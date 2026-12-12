@@ -89,6 +89,10 @@ func (p *pages) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
+	if path == "/demo/contracts/data" {
+		p.contractsData(w, r)
+		return
+	}
 	if set, ok := m.Pages[path]; ok {
 		p.page(w, r, set)
 		return
@@ -137,6 +141,20 @@ func (p *pages) page(w http.ResponseWriter, r *http.Request, set pageSet) {
 	if r.Method != http.MethodHead {
 		_, _ = w.Write([]byte(fill(string(b), p.lane, csrf, uid, email)))
 	}
+}
+
+// contractsData serves the JSON PHP produced for this op at export time (demo:export-pages). Whitelisted op names only.
+func (p *pages) contractsData(w http.ResponseWriter, r *http.Request) {
+	op := r.URL.Query().Get("op")
+	switch op {
+	case "":
+		op = "billing.invoice.find"
+	case "billing.invoice.find", "billing.invoice.list", "billing.invoice.create":
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	serveFile(w, r, filepath.Join(p.dir, "contracts."+op+".json"))
 }
 
 // resolve maps the rest of the URL path to a file under the rule's dir, or "" (never outside dir).
