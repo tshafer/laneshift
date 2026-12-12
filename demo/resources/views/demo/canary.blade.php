@@ -19,13 +19,13 @@
 <p class="sec-sub">Pick a share of visitors for the canary. Your lane writes it to Redis, and the proxy picks it up within about 2 seconds.</p>
     <div id="pb-split" data-pct="{{ $route['canary']['percent'] ?? 0 }}"></div>
     <div class="row"><button data-act="set" data-p="10">10%</button><button data-act="set" data-p="50" class="alt">50%</button><button data-act="promote" class="alt">promote (100%)</button><button data-act="rollback" class="alt">rollback (0%)</button></div>
-    <div id="state" class="card out"><span class="mut">asking your lane…</span></div>
+    <x-panel id="state" title="/lane/{your lane}/canary" hint="asking your lane…" />
   
 
   <h2>Send 40 visitors</h2>
 <p class="sec-sub">Wait about 2 seconds after changing the slice. Each request reads <code>X-Laneshift-Canary</code> and the proxy's <code>X-Laneshift-Lane</code>; the dots above land in the lane that answered.</p>
     <div class="row"><button id="fire">Send 40 requests to <span data-route>{{ $route['path'] ?? '' }}</span></button></div>
-    <div id="tally" class="card out"><span class="mut">not run yet</span></div>
+    <x-panel id="tally" title="who answered the 40 requests" hint="not run yet" />
     <p class="pb-hint">Terminal version: <code>php artisan laneshift:canary list</code>, <code>laneshift:canary set {{ $route['path'] ?? '/route' }} 50</code>, <code>laneshift:canary rollback {{ $route['path'] ?? '/route' }}</code></p>
   
 <x-what>

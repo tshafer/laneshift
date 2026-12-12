@@ -32,6 +32,8 @@ whatever the visitor picked; the header badge says why.
 | `/demo/bench` | yes | yes | yes | static shell; every lane serves docs/bench/results.json per request (/demo/bench/results.json) |
 | `/demo/canary` | yes | yes | yes | static shell (route from config), state read and written by /lane/*/canary/* |
 | `/demo/canary-live` | yes | yes | yes | static shell, state read and written by /lane/*/canary/* |
+| `/demo/lab-rust` | yes | yes | yes | static shell; the Rust lane also serves it as /lane/rust/lab |
+| `/demo/lab-go` | yes | yes | yes | static shell; the Go lane also serves it as /lane/go/round2 |
 | `/demo/contracts` | yes | yes | yes | static shell; lanes serve /demo/contracts/data from PHP output captured at export time |
 | `/demo/inertia/shell` | yes | yes | yes | the layout around /demo/inertia; the lanes put their own Inertia data and Vite tags in it |
 | `/demo/livewire` | yes | yes | yes | static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update |
