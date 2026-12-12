@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Feature 14. Renders docs/bench/results.json (written by laneshift-bench, never hand-edited): one bar per lane, direct vs via-proxy.
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import bench from '../../../bench/results.json'
 import { useLive } from './kit/live'
 
@@ -57,6 +57,8 @@ async function sample() {
   busy.value = false
 }
 
+onMounted(sample)
+
 const mem = Math.round((bench.machine.memory_bytes ?? 0) / 2 ** 30)
 const when = bench.generated_at?.slice(0, 10)
 const cmd = computed(() => `go run ./proxy/cmd/bench --base http://127.0.0.1:8080 --direct \\\n  --concurrency ${concs.join(',')} --duration ${bench.methodology.duration_s}s --warmup ${bench.methodology.warmup_s}s \\\n  --path '${bench.methodology.endpoint}' --out docs/bench/results.json`)
@@ -98,7 +100,7 @@ const lat = computed(() => metric.value !== 'rps')
     </div>
 
     <div class="wg-row">
-      <button type="button" class="wg-btn sm" :disabled="busy" @click="sample">{{ busy ? 'sampling…' : 'sample this stack now' }}</button>
+      <button type="button" class="wg-btn sm" :disabled="busy" @click="sample">{{ busy ? 'sampling…' : 'sample this stack again' }}</button>
       <span v-for="s in now" :key="s.lane" class="wg-hint"><LanePill :lane="s.lane" /> {{ s.ms }}ms median of {{ s.n }}</span>
       <span class="wg-hint">{{ now.length ? 'one browser, one request at a time: not comparable with the chart' : 'real requests to the running stack, separate from the recorded numbers' }}</span>
     </div>

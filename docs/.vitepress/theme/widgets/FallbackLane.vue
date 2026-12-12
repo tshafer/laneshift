@@ -31,7 +31,7 @@ const LIVE: Req[] = [
   { method: 'GET', path: '/demo/session', pinned: false }, { method: 'GET', path: '/demo/events', pinned: true },
 ]
 const { st, call } = useLive()
-const isLive = computed(() => st.value.mode === 'live')
+const isLive = computed(() => st.value.mode !== 'simulated')
 const proxy = ref<{ lane: Lane; source: string; configured: Lane; failover: string | null; failovers: number; lanes: Lane[] } | null>(null)
 const lanes = computed(() => proxy.value?.lanes ?? ['php', 'rust', 'go']) // live: whatever the proxy has configured
 const busy = ref(false)

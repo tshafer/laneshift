@@ -51,7 +51,7 @@ function tick() {
   }
   if (!LANES.some((l) => ['waiting', 'holding'].includes(lanes[l].st))) { clearInterval(timer); timer = 0 }
 }
-// live: each lane really runs `Lock::acquire('demo-lock')` in its own process (POST /lane/<l>/lock, holds hold_ms, releases); losers retry like the sim
+// live: each lane really runs `Lock::acquire('demo-lock')` in its own process (POST /lane/<l>/lock, holds hold_ms, releases); losers retry every 250ms
 async function attempt(l: Lane, n: number): Promise<void> {
   const L = lanes[l]; L.st = n ? 'waiting' : 'requesting'; L.fire++
   const h = await post(lv.call, l, '/lock', { hold_ms: work[l] })
@@ -86,7 +86,7 @@ function reset(keep = false) {
   if (!keep) { prefix.value = 'laravel_cache:'; name.value = 'export:42'; ttl.value = 3000; work.php = 1200; work.rust = 800; work.go = 1500; preset.value = ''; for (const k in store) delete store[k]; ck.value = 'report:42'; cv.value = '"hello"' }
 }
 const pct = computed(() => (live() ? Math.max(0, ((redis.exp - now.value) / ttl.value) * 100) : 0))
-const redisLine = computed(() => isLive.value ? `${prefix.value}demo-lock · SET NX PX 10000, compare-and-delete release (fixed by the demo lanes: ttl/prefix sliders only drive the offline sim)` : (live() ? `${key.value} = "${redis.val}"  PTTL ${Math.max(0, redis.exp - now.value)}` : `${key.value}  (nil)`))
+const redisLine = computed(() => isLive.value ? `${prefix.value}demo-lock · SET NX PX 10000, compare-and-delete release` : (live() ? `${key.value} = "${redis.val}"  PTTL ${Math.max(0, redis.exp - now.value)}` : `${key.value}  (nil)`))
 
 // cache part
 const ck = ref('report:42'), cv = ref('"hello"'), ckOut = ref('')
@@ -109,14 +109,14 @@ function cputSim() { store[redisKey.value] = { raw: phpOut.value, exp: Date.now(
 function cgetSim() { const e = store[redisKey.value]; ckOut.value = e ? `GET ${redisKey.value} → ${e.raw}` : `GET ${redisKey.value} → nil (miss)` }
 function cforgetSim() { ckOut.value = `DEL ${redisKey.value} → ${delete store[redisKey.value] ? 1 : 0}` }
 function crememberSim() { const e = store[redisKey.value]; if (e) ckOut.value = `remember: HIT ${e.raw}`; else { cputSim(); ckOut.value = 'remember: MISS → closure ran → ' + ckOut.value } }
-const dump = computed(() => `// Laravel RedisLock, same in all three lanes (§6)\nSET ${key.value} <owner> NX PX ${ttl.value}\n\n-- release (compare-and-delete)\n${LUA}\n`)
+const dump = computed(() => `// Laravel RedisLock, same in all three lanes (§6)\nSET ${isLive.value ? prefix.value + 'demo-lock' : key.value} <owner> NX PX ${isLive.value ? 10000 : ttl.value}\n\n-- release (compare-and-delete)\n${LUA}\n`)
 onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
   <WidgetFrame title="redis-cli · locks & cache" :announce="announce" note="§6" :live="lv.st.value" @reset="reset()">
-    <Presets v-model="preset" :items="presets" label="race" @pick="usePreset($event as any)" />
-    <div class="wg-row">
+    <Presets v-if="!isLive" v-model="preset" :items="presets" label="race" @pick="usePreset($event as any)" />
+    <div v-if="!isLive" class="wg-row">
       <label class="wg-label" for="cl-p">prefix</label><input id="cl-p" v-model="prefix" class="wg-input" style="width:150px" spellcheck="false" />
       <label class="wg-label" for="cl-n">lock</label><input id="cl-n" v-model="name" class="wg-input" style="width:120px" spellcheck="false" />
       <label class="wg-label" for="cl-t">ttl {{ ttl }}ms</label><input id="cl-t" v-model.number="ttl" type="range" min="500" max="8000" step="100" class="wg-range" />
@@ -134,7 +134,7 @@ onBeforeUnmount(() => clearInterval(timer))
       </LaneBox>
     </div>
     <div class="wg-row"><button class="wg-btn primary" @click="race()">race for the lock</button><button class="wg-btn" @click="race(['rust', 'go', 'php'])">rust first</button><span class="wg-hint">losers retry every 250ms until the holder releases or the TTL expires</span></div>
-    <div class="wg-log" aria-label="event log"><div v-for="(m, i) in log" :key="i + m" :class="{ 'wg-bad': m.includes('→ 0'), 'wg-ok': m.includes('→ OK') }"><Hl lang="log" :text="m" /></div><span v-if="!log.length" class="wg-dim">press “race”. Try the slow-holder preset: the TTL expires mid-work, another lane steals the lock, and the slow holder's release is refused by the Lua script.</span></div>
+    <div class="wg-log" aria-label="event log"><div v-for="(m, i) in log" :key="i + m" :class="{ 'wg-bad': m.includes('→ 0'), 'wg-ok': m.includes('→ OK') }"><Hl lang="log" :text="m" /></div><span v-if="!log.length" class="wg-dim">{{ isLive ? 'press “race”: each lane takes the same Redis lock for its work time; losers retry until it is released.' : 'press “race”. Try the slow-holder preset: the TTL expires mid-work, another lane steals the lock, and the slow holder\'s release is refused by the Lua script.' }}</span></div>
     <CodeOut :code="dump" file="RedisLock" copy-label="copy script" />
     <div class="wg-label">cache: <code>{{ prefix }}&lt;key&gt;</code> holds PHP-serialized values (integers stay raw)</div>
     <div class="wg-row">

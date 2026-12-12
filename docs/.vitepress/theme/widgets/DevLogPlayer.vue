@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // laneshift:dev. Supervisor prefixes every line of every process with `[name] ` (src/Dev/Supervisor.php).
-// Live: send real requests, then tail the proxy access log and the lanes' own logs for those request ids. Offline: a scripted session.
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+// Online: sends real requests on load, then tails the proxy access log and the lanes' own logs for those request ids.
+// The scripted session below is only for static hosting.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useLive } from './kit/live'
 
 type L = { lane: 'php' | 'rust' | 'go' | 'proxy'; t: string }
@@ -32,7 +33,8 @@ const SCRIPT: L[] = [
 const COLORS = { php: 'php', rust: 'rust', go: 'go', proxy: 'proxy' } as const
 const { st, call } = useLive()
 const real = ref<L[] | null>(null), busy = ref(false)
-const script = computed(() => real.value ?? SCRIPT)
+const offline = computed(() => st.value.mode === 'simulated')
+const script = computed(() => real.value ?? (offline.value ? SCRIPT : []))
 async function tail() {
   busy.value = true; stop()
   const ids = new Set<string>()
@@ -48,7 +50,7 @@ async function tail() {
     add('rust', (await call('/lane/rust/logs'))?.json?.logs)
     add('go', (await call('/lane/go/logs'))?.json?.lines)
     real.value = rows.sort((a, b) => a.ts - b.ts).map(({ lane, row: r }) => ({ lane, t: JSON.stringify({ request_id: r.request_id, msg: r.msg, method: r.method, path: r.path, status: r.status, ms: r.duration_ms ?? r.ms, lane: r.lane }) }))
-    hl.value = ''; shown.value = 0; start()
+    hl.value = ''; shown.value = real.value.length // real lines show at once; replay animates them
   }
   busy.value = false
 }
@@ -63,7 +65,8 @@ function stop() { playing.value = false; clearInterval(timer) }
 const isErr = (t: string) => /"status":5|"level":"error"|ERROR/.test(t)
 const toggle = () => (playing.value ? stop() : start())
 const step = () => { stop(); tick() }
-const reset = () => { stop(); real.value = null; shown.value = 0; hl.value = ''; speed.value = 1; on.value = { php: true, rust: true, go: true, proxy: true } }
+onMounted(tail)
+const reset = () => { if (!offline.value) tail(); stop(); real.value = null; shown.value = 0; hl.value = ''; speed.value = 1; on.value = { php: true, rust: true, go: true, proxy: true } }
 watch(speed, () => playing.value && start())
 watch(shown, () => nextTick(() => log.value && (log.value.scrollTop = log.value.scrollHeight)))
 onBeforeUnmount(() => clearInterval(timer))
@@ -79,10 +82,10 @@ const ann = computed(() => `${shown.value} of ${script.value.length} log lines`)
 </script>
 
 <template>
-  <WidgetFrame title="php artisan laneshift:dev" :live="st" :note="real ? 'log lines from your requests, prefixed like laneshift:dev does' : 'the timeline below is a recorded sample until you send requests'" :announce="ann" @reset="reset">
-    <Presets :items="presets" label="view" @pick="pick" />
+  <WidgetFrame title="php artisan laneshift:dev" :live="st" note="log lines from real requests, prefixed like laneshift:dev does" :announce="ann" @reset="reset">
+    <Presets :items="offline ? presets : presets.filter((p) => p.id !== 'errors')" label="view" @pick="pick" />
     <div class="wg-row">
-      <button type="button" class="wg-btn primary" :disabled="busy" @click="tail">{{ busy ? 'sending…' : 'send real requests and tail the logs' }}</button>
+      <button v-if="!offline" type="button" class="wg-btn primary" :disabled="busy" @click="tail">{{ busy ? 'sending…' : 'send more requests and tail the logs' }}</button>
       <button type="button" class="wg-btn" @click="toggle">{{ playing ? '❚❚ pause' : shown >= script.length ? '↺ replay' : '▶ play' }}</button>
       <button type="button" class="wg-btn" :disabled="shown >= script.length" @click="step">step ›</button>
       <label class="wg-check">speed <input v-model.number="speed" class="wg-range" type="range" min="0.5" max="4" step="0.5" aria-label="Speed" /> {{ speed }}×</label>
@@ -91,7 +94,7 @@ const ann = computed(() => `${shown.value} of ${script.value.length} log lines`)
       </span>
     </div>
     <div ref="log" class="wg-log" role="log" tabindex="0" aria-label="Multiplexed log" style="height:260px">
-      <div v-if="!lines.length" class="wg-dim">press play for the recorded sample: <code>laneshift:dev</code> starts php, the lanes and the proxy and prefixes every line with <code>[name]</code>.</div>
+      <div v-if="!lines.length" class="wg-dim">{{ offline ? 'press play for a sample session: laneshift:dev starts php, the lanes and the proxy and prefixes every line with [name].' : busy ? 'sending requests and reading the logs…' : 'no log lines yet: send requests' }}</div>
       <div v-for="(l, i) in lines" :key="i" :style="hl && reqId(l.t) === hl ? 'background:color-mix(in srgb,var(--signal) 14%,transparent)' : hl && reqId(l.t) ? 'opacity:.45' : ''" style="white-space:pre-wrap;overflow-wrap:anywhere">
         <span :data-lane="l.lane" style="color:var(--c)">[{{ l.lane }}]</span>
         <template v-if="reqId(l.t)"> <button type="button" class="wg-btn sm ghost" :aria-pressed="hl === reqId(l.t)" :title="'highlight request ' + reqId(l.t)" @click="hl = hl === reqId(l.t) ? '' : reqId(l.t)">⌖ {{ reqId(l.t).slice(0, 8) }}</button></template>

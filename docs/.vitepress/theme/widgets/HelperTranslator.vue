@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Feature 5. Snippets use the real names from crates/laneshift/src and go/ (session.rs, cache.rs, queue.rs, ratelimit.rs, sanctum.rs ...).
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useLive } from './kit/live'
 import { lh } from './kit/csrf'
 import { copy } from './kit/util'
@@ -73,7 +73,11 @@ async function run() {
   }
   busy.value = false
 }
-watch(task, () => (out.value = []))
+// read-only or idempotent tasks show real output as soon as they are picked; queue, lock, rate and sanctum write, so they wait for a click
+const AUTO = ['session', 'csrf', 'cache']
+const auto = () => AUTO.includes(task.value) && run()
+watch(task, () => { out.value = []; auto() })
+onMounted(auto)
 const reset = () => {
   out.value = [];  task.value = 'session'; view.value = 'side'; tab.value = 'rust' }
 function key(e: KeyboardEvent) { const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0; if (d) { task.value = ids[(ids.indexOf(task.value) + d + ids.length) % ids.length]; e.preventDefault() } }

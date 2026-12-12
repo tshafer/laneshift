@@ -151,7 +151,7 @@ export function validate(input: unknown, rules: Rules, db: Db = DEMO_DB): Outcom
             const [table, col0, ignore, idCol = 'id'] = args
             const col = !col0 || col0 === 'NULL' ? field.split('.').pop()! : col0
             const rows = db[table]
-            if (!rows) throw new Error(`simulated table "${table}" not found (have: ${Object.keys(db).join(', ')})`)
+            if (!rows) throw new Error(`table "${table}" not found (have: ${Object.keys(db).join(', ')})`)
             const n = rows.filter((r) => String(r[col]) === String(v) && !(name === 'unique' && ignore && String(r[idCol]) === ignore)).length
             ok = name === 'exists' ? n > 0 : n === 0; break
           }

@@ -60,9 +60,12 @@ async function discover() {
   const path = (u?: string) => (u ? new URL(u, location.href).pathname : '')
   const js = path(h?.text.match(/src="([^"]*livewire[^"]*\.js[^"]*)"/)?.[1]), up = path(h?.text.match(/data-update-uri="([^"]+)"/)?.[1])
   real.value = { GET: js, POST: up }
-  snapshot.value = h ? new DOMParser().parseFromString(h.text, 'text/html').querySelector('[wire\\:snapshot]')?.getAttribute('wire:snapshot') ?? '' : ''
+  // the demo page fetches the component as a fragment (PHP renders and signs it), so the snapshot is there
+  const c = await call('/demo/livewire/counter')
+  snapshot.value = c ? new DOMParser().parseFromString(c.text, 'text/html').querySelector('[wire\\:snapshot]')?.getAttribute('wire:snapshot') ?? '' : ''
 }
-onMounted(async () => { if (await probe()) { set.value = 'demo'; await discover() } })
+// online there is only this stack (GETs plus a no-op Livewire round trip, so it is sent on load); the made-up route sets are static hosting
+onMounted(async () => { if (await probe()) { set.value = 'demo'; await discover(); await sendAll() } })
 const glob = (p: string) => p.replace(/\{[^}]+\}/g, '*')
 const sample = (p: string) => p.replace(/\{[^}]+\}/g, 'x')
 const rules = computed(() => {
@@ -99,7 +102,8 @@ async function send(x: (typeof rows.value)[number]) {
   }
   log.value = [{ t: new Date().toISOString().slice(11, 19), req: `${x.r.m} ${sample(x.r.p)}`, lane: x.lane, why: x.why }, ...log.value].slice(0, 8)
 }
-function reset() { got.value = {}; set.value = st.value.mode === 'live' ? 'demo' : 'counter'; fallback.value = 'rust'; apiLane.value = 'rust'; badRule.value = false; listed.value = true; log.value = [] }
+const offline = computed(() => st.value.mode === 'simulated')
+function reset() { got.value = {}; set.value = offline.value ? 'counter' : 'demo'; fallback.value = 'rust'; apiLane.value = 'rust'; badRule.value = false; listed.value = true; log.value = [] }
 watch(set, () => { log.value = []; listed.value = true })
 const preset = ref('')
 const P = [{ id: 'ok', label: 'API moves, Livewire stays' }, { id: 'bad', label: 'wrong rule over a page' }, { id: 'forgot', label: 'forgot to pin a Blade page' }, { id: 'php', label: 'fallback back to php' }]
@@ -123,9 +127,9 @@ const code = computed(() => [
 </script>
 
 <template>
-  <WidgetFrame title="proxy · pins" :live="isDemo ? st : undefined" :generator="isDemo ? undefined : 'proxy/pins.go'" :announce="ann" @reset="reset()" note="proxy/pins.go: pin, then route map, then fallback">
-    <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
-    <div class="wg-row">
+  <WidgetFrame title="proxy · pins" :live="st" :announce="ann" @reset="reset()" note="proxy/pins.go: pin, then route map, then fallback">
+    <Presets v-if="offline" v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
+    <div v-if="offline" class="wg-row">
       <label class="wg-check"><span class="wg-label">route set</span>
         <Select v-model="set" aria-label="route set"><option v-for="(s, k) in SETS" :key="k" :value="k">{{ s.label }}</option></Select></label>
       <label v-if="!isDemo" class="wg-check"><span class="wg-label">fallback_lane</span>

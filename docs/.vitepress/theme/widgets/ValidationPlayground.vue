@@ -113,7 +113,7 @@ const snippets = computed(() => [
       </div>
     </div>
     <details>
-      <summary class="wg-label">simulated tables for exists / unique (editable JSON rows)</summary>
+      <summary class="wg-label">tables for exists / unique (editable JSON rows)</summary>
       <div class="wg-two">
         <div v-for="t in ['users', 'plans']" :key="t"><label class="wg-label" :for="'vp-db-' + t">{{ t }}</label><CodeEdit :id="'vp-db-' + t" v-model="db[t]" lang="json" rows="3" /></div>
       </div>

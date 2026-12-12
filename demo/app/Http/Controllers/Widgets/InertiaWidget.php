@@ -96,6 +96,11 @@ class InertiaWidget extends Middleware
             return Inertia::render('Users/Index', self::props())->toResponse($request);
         });
         $res->prepare($request); // what the kernel does: adds Content-Type to 409s and redirects
+        $after = $session->all();
+        unset($after['_token']);
+        if (($after['errors'] ?? null) instanceof ViewErrorBag) {
+            $after['errors'] = array_map(fn ($bag) => $bag->getMessages(), $after['errors']->getBags());
+        }
         app()->instance('request', $outer);
 
         $headers = [];
@@ -105,6 +110,6 @@ class InertiaWidget extends Middleware
             }
         }
 
-        return response()->json(['lane' => 'php', 'status' => $res->getStatusCode(), 'headers' => (object) $headers, 'body' => $res->getContent()]);
+        return response()->json(['lane' => 'php', 'status' => $res->getStatusCode(), 'headers' => (object) $headers, 'body' => $res->getContent(), 'session' => (object) $after]);
     }
 }

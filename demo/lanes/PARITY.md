@@ -150,6 +150,9 @@ Still PHP, as pinned fragments the pages name on screen: `/demo/doctor/data` (`l
 `GET /demo/widgets/probe` (matched by no route, so the fallback lane answers; `?down=1` makes rust/go answer 503).
 `GET /lane/php/widgets/{suggest,models}` are PHP only: they are artisan commands.
 
+The other `/lane/php/widgets/*` routes (compose, proxy, contracts, make-lane, suggest, models, flags, maintenance) are PHP-only on
+purpose: they run the package's artisan generators and reference classes, which only exist in PHP.
+
 ## Fallback lane (whole site, per visitor)
 
 With the `laneshift_lane` cookie on `rust` or `go`, that lane answers every unrouted GET: the marketing site, the docs, `/shared/*`, `/art/*`, `/build/*`, the exported demo shells and `/shop`, `/shop/{slug}`, `/cart` (rendered natively). Same content types and cache policy in all three lanes. PHP-only routes are listed with reasons in `demo/serve-matrix.md`. Checked by `tests/Feature/ServeAllParityTest.php` (`LANESHIFT_TEST_BASE=...`).

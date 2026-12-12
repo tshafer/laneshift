@@ -2,10 +2,10 @@
 // Feature 1. Same first-match-wins glob as Laneshift\RouteMap::match() and proxy/config.go (`*` = any chars incl. `/`).
 import { computed, ref } from 'vue'
 import { globRe } from './kit/util'
-import { useLive } from './kit/live'
+import { useLive, useServer } from './kit/live'
 
 // live mode: ask the real proxy where a request goes (it answers with X-Laneshift-Lane). The live route map is the demo's config/laneshift.php,
-// so the rules editor is a simulator of YOUR rules; the "real answer" row is what the running proxy actually did.
+// so YOUR edited rules are matched by RouteMap::match() on the PHP lane; the "real answer" row is what the running proxy actually did.
 const { st, call } = useLive()
 const real = ref<{ lane: string; status: number; ms: number; cache?: string; canary?: string } | null>(null)
 async function probeReal() {
@@ -46,11 +46,17 @@ const route = computed(() => {
   const why = parsed.value.rules.map((r, k) => (r.methods && !r.methods.includes(method.value) ? (r.re.test(p) ? 'method' : '') : r.re.test(p) ? 'hit' : ''))
   return { i, lane: i < 0 ? 'php' : parsed.value.rules[i].lane, p, why }
 })
+// online, the decision comes from Laneshift\RouteMap::match() over the edited rules; the JS matcher above is the offline copy
+const srv = useServer<{ match: { rule: number; lane: string } }>(() => '/lane/php/widgets/proxy', () => ({
+  listen: '127.0.0.1:8080', routes: parsed.value.rules.map((r) => ({ path: r.path, lane: r.lane, methods: r.methods, shadow: r.shadow })),
+  test: { method: method.value, path: route.value.p || '/' },
+}))
+const decided = computed(() => (!srv.offline.value && srv.data.value?.match ? srv.data.value.match : { rule: route.value.i, lane: route.value.lane }))
 const send = () => fire.value++
 function usePreset(x: any) { method.value = x.m; path.value = x.p; preset.value = x.id; send() }
 function reset() { text.value = DEFAULT; method.value = 'GET'; path.value = '/search?q=lamp'; preset.value = ''; send() }
 const out = computed(() => `<?php\n// config/laneshift.php\nreturn [\n  'lanes' => [\n    'rust' => ['url' => 'http://127.0.0.1:7001'],\n    'go'   => ['url' => 'http://127.0.0.1:7002'],\n  ],\n  'routes' => [\n${parsed.value.rules.map((r) => `    ['path' => '${r.path}', 'lane' => '${r.lane}'${r.methods ? `, 'methods' => [${r.methods.map((m: string) => `'${m}'`).join(', ')}]` : ''}${r.shadow ? ", 'shadow' => true" : ''}],`).join('\n')}\n  ],\n];\n`)
-const ann = computed(() => `${method.value} ${route.value.p} goes to ${route.value.lane}, ${route.value.i < 0 ? 'fallback' : 'rule ' + (route.value.i + 1)}`)
+const ann = computed(() => `${method.value} ${route.value.p} goes to ${decided.value.lane}, ${decided.value.rule < 0 ? 'fallback' : 'rule ' + (decided.value.rule + 1)}`)
 </script>
 
 <template>
@@ -66,12 +72,12 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${route.val
         <span class="wg-label">first match wins</span>
         <table style="width:100%;border-collapse:collapse">
           <tbody>
-          <tr v-for="(r, i) in parsed.rules" :key="i" :data-lane="r.lane" :style="route.i === i ? 'background:color-mix(in srgb,var(--c) 10%,transparent);box-shadow:inset 2px 0 var(--c)' : ''">
+          <tr v-for="(r, i) in parsed.rules" :key="i" :data-lane="r.lane" :style="decided.rule === i ? 'background:color-mix(in srgb,var(--c) 10%,transparent);box-shadow:inset 2px 0 var(--c)' : ''">
             <td class="wg-dim" style="padding:5px 8px">{{ i + 1 }}</td><td><code>{{ r.path }}</code></td>
             <td class="wg-dim">{{ (r.methods || ['*']).join(',') }}{{ r.shadow ? ' · shadow' : '' }}</td>
             <td style="text-align:right;padding-right:8px"><LanePill :lane="r.lane" /> <span v-if="route.why[i] === 'method'" class="wg-warn" title="path matched, method did not">✗m</span></td>
           </tr>
-          <tr data-lane="php" :style="route.i < 0 ? 'background:color-mix(in srgb,var(--c) 10%,transparent);box-shadow:inset 2px 0 var(--c)' : ''">
+          <tr data-lane="php" :style="decided.rule < 0 ? 'background:color-mix(in srgb,var(--c) 10%,transparent);box-shadow:inset 2px 0 var(--c)' : ''">
             <td class="wg-dim" style="padding:5px 8px">∗</td><td><code>everything else</code></td><td class="wg-dim">*</td><td style="text-align:right;padding-right:8px"><LanePill lane="php" /></td>
           </tr>
           </tbody>
@@ -83,19 +89,21 @@ const ann = computed(() => `${method.value} ${route.value.p} goes to ${route.val
       <Select id="rm-m" v-model="method" @change="send"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></Select>
       <label class="wg-sr" for="rm-p">Path</label>
       <input id="rm-p" v-model="path" class="wg-input grow" spellcheck="false" autocomplete="off" @input="send" />
-      <output class="wg-row">→ <LanePill :lane="route.lane" /> <span class="wg-dim">{{ route.i < 0 ? 'fallback' : 'rule ' + (route.i + 1) }}</span></output>
+      <output class="wg-row">→ <LanePill :lane="decided.lane" /> <span class="wg-dim">{{ decided.rule < 0 ? 'fallback' : 'rule ' + (decided.rule + 1) }}</span></output>
     </form>
     <div v-if="st.mode === 'live'" class="wg-row">
       <button type="button" class="wg-btn primary" @click="probeReal">ask the real proxy (GET {{ route.p }})</button>
       <template v-if="real"><span>answered by <LanePill :lane="real.lane as any" /> · {{ real.status }} · {{ real.ms }}ms<template v-if="real.canary"> · X-Laneshift-Canary: {{ real.canary }}</template><template v-if="real.cache"> · X-Laneshift-Cache: {{ real.cache }}</template></span>
-        <span :class="real.lane === route.lane ? 'wg-ok' : 'wg-warn'">{{ real.lane === route.lane ? '= your rules above' : '≠ your rules above (the running stack uses the demo’s config/laneshift.php, shown in the docs page, plus canary/cache options)' }}</span></template>
+        <span :class="real.lane === decided.lane ? 'wg-ok' : 'wg-warn'">{{ real.lane === decided.lane ? '= your rules above' : '≠ your rules above (the running stack uses the demo’s config/laneshift.php, shown in the docs page, plus canary/cache options)' }}</span></template>
       <span v-else class="wg-hint">sends a real GET (GET only, so nothing is changed) and reads <code>X-Laneshift-Lane</code></span>
     </div>
+    <p v-if="srv.error.value" class="wg-bad wg-hint">{{ srv.error.value }}</p>
+    <p v-else-if="!srv.offline.value" class="wg-hint">rule highlight: <code>Laneshift\RouteMap::match()</code> on the PHP lane, over the rules above</p>
     <div class="wg-flow stack">
       <LaneBox lane="proxy" title="proxy" :sub="`${method} ${route.p}`" on />
-      <PacketLine :lane="route.lane" on :fire="fire" />
+      <PacketLine :lane="decided.lane" on :fire="fire" />
       <div style="flex:2 1 0;display:grid;gap:6px;grid-template-columns:repeat(3,1fr)">
-        <LaneBox v-for="l in (['php', 'rust', 'go'] as const)" :key="l" :lane="l" :on="route.lane === l" :off="route.lane !== l" :sub="l === 'php' ? 'laravel' : l === 'rust' ? ':7001' : ':7002'" />
+        <LaneBox v-for="l in (['php', 'rust', 'go'] as const)" :key="l" :lane="l" :on="decided.lane === l" :off="decided.lane !== l" :sub="l === 'php' ? 'laravel' : l === 'rust' ? ':7001' : ':7002'" />
       </div>
     </div>
     <CodeOut :code="out" file="config/laneshift.php" copy-label="copy as config" />
