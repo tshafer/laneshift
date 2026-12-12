@@ -23,9 +23,18 @@ class DemoController extends Controller
         if (! $full || ! is_file($full) || ! str_starts_with($full, $root.DIRECTORY_SEPARATOR)) {
             abort(404);
         }
-        $types = ['css' => 'text/css', 'js' => 'text/javascript', 'svg' => 'image/svg+xml', 'html' => 'text/html', 'json' => 'application/json', 'woff2' => 'font/woff2'];
+        return $this->file($full);
+    }
 
-        return response()->file($full, ['Content-Type' => $types[pathinfo($full, PATHINFO_EXTENSION)] ?? 'application/octet-stream']);
+    /** Same content types and cache policy as the Rust and Go lanes (lanes/go/pages.go). */
+    private function file(string $full)
+    {
+        $types = ['css' => 'text/css', 'js' => 'text/javascript', 'mjs' => 'text/javascript', 'json' => 'application/json', 'svg' => 'image/svg+xml', 'html' => 'text/html; charset=UTF-8', 'woff2' => 'font/woff2', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp', 'ico' => 'image/x-icon', 'txt' => 'text/plain', 'xml' => 'application/xml', 'map' => 'application/json'];
+
+        return response()->file($full, [
+            'Content-Type' => $types[pathinfo($full, PATHINFO_EXTENSION)] ?? 'application/octet-stream',
+            'Cache-Control' => request()->is('assets/*', 'docs/assets/*') ? 'public, max-age=31536000, immutable' : 'no-cache, public',
+        ]);
     }
 
     public function docs(?string $path = '')
@@ -38,10 +47,7 @@ class DemoController extends Controller
         foreach ([$path, $path.'.html', $path.'/index.html'] as $c) {
             $full = realpath($root.'/'.$c);
             if ($full && is_file($full) && str_starts_with($full, $root.DIRECTORY_SEPARATOR)) {
-                $types = ['css' => 'text/css', 'js' => 'text/javascript', 'mjs' => 'text/javascript', 'json' => 'application/json', 'svg' => 'image/svg+xml', 'html' => 'text/html', 'woff2' => 'font/woff2', 'png' => 'image/png', 'ico' => 'image/x-icon', 'txt' => 'text/plain', 'xml' => 'application/xml'];
-                $type = $types[pathinfo($full, PATHINFO_EXTENSION)] ?? 'application/octet-stream';
-
-                return response()->file($full, ['Content-Type' => $type]);
+                return $this->file($full);
             }
         }
 

@@ -108,7 +108,9 @@ deletes the row; a lane that trusted the cookie alone would never see the logout
   - the real token,
   - `HMAC-SHA256(real, "!real_csrf_token")` (what `csrf_meta_tags` emits),
   - with `per_form_csrf_tokens`, `HMAC-SHA256(real, "<path without trailing />#<method, lowercase>")`
-    (what `form_with` emits). The method honours a `_method` override, as `Rack::MethodOverride` does.
+    (what `form_with` emits). The method is the one the lane routes on. For `form_with method: :delete`
+    (a `POST` with `_method`), Go lanes wrap the router in `MethodOverride`, which reroutes it as Rack does;
+    Rust lanes have no equivalent, so such a form is refused there.
 - Origin check (`forgery_protection_origin_check`): `Origin` must be absent or equal to
   `scheme://host`, taken from `X-Forwarded-Proto` / `X-Forwarded-Host` as the proxy sets them. `null` fails.
 - A lane cannot create a token. A session that Rails never rendered a token for has none, and every unsafe

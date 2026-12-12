@@ -18,6 +18,9 @@ return [
     'fallback_lane' => env('LANESHIFT_FALLBACK_LANE', 'php'),
     // 'php': retry a GET/HEAD once on PHP when the fallback lane answers 5xx or is unreachable.
     'fallback_failover' => env('LANESHIFT_FALLBACK_FAILOVER'),
+    // Opt-in: name a cookie and each visitor may pick their own fallback lane with it. Leave null in production unless
+    // every unmatched route is safe to serve from any lane.
+    'fallback_cookie' => null,
 
     // Read #[Lane] / #[PinnedToPhp] attributes from controllers (ARCHITECTURE §31A). Explicit `routes` above win.
     'attributes' => true,

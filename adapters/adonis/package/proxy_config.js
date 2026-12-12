@@ -1,13 +1,11 @@
 /**
  * Turns config/laneshift.ts into the JSON laneshift-proxy reads (ARCHITECTURE.md §1).
- *
- * The proxy calls its origin app "php" whatever it is written in. Adonis is exported
- * twice, as "php" (that slot) and "node" (the honest name), with "node" as the
- * fallback, so responses say `X-Laneshift-Lane: node` without changing the proxy.
+ * AdonisJS is the proxy's `origin`, under the lane name "node": it serves whatever no
+ * route matches.
  */
 export function toProxyConfig({ app_url: appUrl, lanes = {}, routes = [], ...rest }) {
-  const origin = { url: appUrl }
-  const all = { ...lanes, php: origin, node: origin }
+  const origin = rest.origin ?? 'node'
+  const all = { ...lanes, [origin]: { url: appUrl } }
 
   for (const [name, lane] of Object.entries(all)) {
     if (!/^https?:\/\/[^/]+/.test(lane?.url ?? '')) {
@@ -25,8 +23,8 @@ export function toProxyConfig({ app_url: appUrl, lanes = {}, routes = [], ...res
       throw new Error(`route ${i} (${route.path}): cache needs vary: ['Cookie'] on AdonisJS`)
     }
   }
-  const fallback = rest.fallback_lane ?? 'node'
+  const fallback = rest.fallback_lane ?? origin
   if (!Object.hasOwn(all, fallback)) throw new Error(`fallback_lane: unknown lane "${fallback}"`)
 
-  return { ...rest, lanes: all, routes, fallback_lane: fallback }
+  return { ...rest, origin, lanes: all, routes, fallback_lane: fallback }
 }

@@ -57,6 +57,7 @@ Keys inside the data:
 
 Shield does not compare against a stored token. A token is
 `<salt>-<b64url(sha1(salt + "-" + csrf-secret))>`, new on every request, all valid.
+So a lane can mint one itself (`CSRFToken` / `csrf_token`) for the forms it renders.
 Checked on POST/PUT/PATCH/DELETE, taken from the first of: the `_csrf` input, the
 `x-csrf-token` header, the `x-xsrf-token` header (only with `enableXsrfCookie`: the
 encrypted `XSRF-TOKEN` cookie value, purpose `XSRF-TOKEN`).
@@ -73,8 +74,8 @@ its own copy after a lane writes, because lanes do not publish on bentocache's b
 
 ## Proxy
 
-`laneshift-proxy` names its origin app `php` whatever it is. The export writes AdonisJS as
-both `lanes.php` and `lanes.node` with `fallback_lane: node`, so no proxy change is needed.
+The export names AdonisJS as the proxy's `origin`, lane `node` (ARCHITECTURE.md §1), so it
+serves every unmatched route and responses say `X-Laneshift-Lane: node`.
 
 Two proxy features recognise sessions by Laravel's cookie naming (`*_session`):
 

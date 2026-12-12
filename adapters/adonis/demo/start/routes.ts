@@ -2,30 +2,22 @@ import router from '@adonisjs/core/services/router'
 import hash from '@adonisjs/core/services/hash'
 import cache from '@adonisjs/cache/services/main'
 import User from '#models/user'
+import env from '#start/env'
+import { render } from '#app/render'
 
-router.get('/', async ({ auth, request }) => {
-  const token = request.csrfToken
-  const field = `<input type="hidden" name="_csrf" value="${token}">`
-  if (!(await auth.check())) {
-    return `<form method="post" action="/login">${field}
-      <input name="email" value="demo@example.com" aria-label="Email">
-      <input name="password" type="password" value="secret-password" aria-label="Password">
-      <button>Log in</button></form>`
-  }
-  return `<p>Logged in on AdonisJS.</p>
-    <ul><li><a href="/node/whoami">/node/whoami</a></li>
-    <li><a href="/rust/whoami">/rust/whoami</a></li>
-    <li><a href="/go/whoami">/go/whoami</a></li></ul>
-    <form method="post" action="/logout">${field}<button>Log out</button></form>`
+router.get('/', async ({ auth, request, response }) => {
+  if (await auth.check()) return response.redirect('/node/console')
+  const error = request.input('failed') ? 'Those credentials did not match.' : ''
+  return render('login.html', { csrf: request.csrfToken, error })
 })
 
 router.post('/login', async ({ auth, request, response }) => {
   const user = await User.findBy('email', request.input('email', ''))
   if (!user || !(await hash.verify(user.password, request.input('password', '')))) {
-    return response.unauthorized('Invalid credentials')
+    return response.redirect('/?failed=1', false)
   }
   await auth.use('web').login(user)
-  return response.redirect('/')
+  return response.redirect('/node/console')
 })
 
 router.post('/logout', async ({ auth, response }) => {
@@ -33,9 +25,29 @@ router.post('/logout', async ({ auth, response }) => {
   return response.redirect('/')
 })
 
+router.get('/node/console', async ({ auth, request, response, session }) => {
+  const started = performance.now()
+  if (!(await auth.check())) return response.redirect('/')
+  return render('page.html', {
+    lane: 'node',
+    runtime: `Node.js ${process.versions.node} · AdonisJS`,
+    email: auth.user!.email,
+    userId: String(auth.user!.id),
+    sessionId: session.sessionId.slice(0, 8),
+    driver: env.get('SESSION_DRIVER'),
+    csrf: request.csrfToken,
+    ms: (performance.now() - started).toFixed(1),
+  })
+})
+
 router.get('/node/whoami', async ({ auth, request }) => {
   await auth.check()
-  return { lane: 'node', userId: auth.user?.id ?? null, csrfToken: request.csrfToken }
+  return {
+    lane: 'node',
+    userId: auth.user?.id ?? null,
+    email: auth.user?.email ?? null,
+    csrfToken: request.csrfToken,
+  }
 })
 
 router.get('/node/cache/:key', async ({ params }) => {

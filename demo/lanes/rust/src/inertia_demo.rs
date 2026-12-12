@@ -28,7 +28,7 @@ fn inertia() -> &'static Inertia {
             let css: String = e["css"].as_array().into_iter().flatten().filter_map(|c| c.as_str())
                 .map(|c| format!("<link rel=\"stylesheet\" href=\"/build/{c}\">\n")).collect();
             let js = e["file"].as_str().map(|f| format!("<script type=\"module\" src=\"/build/{f}\"></script>\n")).unwrap_or_default();
-            format!("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Inertia · laneshift demo</title>\n{css}{js}</head>\n<body>\n{}</body>\n</html>\n", p.tag())
+            format!("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Inertia · laneshift demo</title>\n{css}{js}<script src=\"/shared/lane-switch.js\" defer></script>\n</head>\n<body>\n{}</body>\n</html>\n", p.tag())
         });
         Inertia::new(InertiaConfig { public_dir: Some("public".into()), root_view, ..Default::default() })
     })

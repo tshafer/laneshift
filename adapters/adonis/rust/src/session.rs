@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use aes_gcm::{
-    aead::{Aead, KeyInit, Payload},
+    aead::{rand_core::RngCore, Aead, KeyInit, OsRng, Payload},
     Aes256Gcm,
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64, Engine};
@@ -76,6 +76,14 @@ impl Session {
     /// Reads a dotted path, like `session.get('a.b')`.
     pub fn get(&self, path: &str) -> Option<&Value> {
         path.split('.').try_fold(&self.data, |v, key| v.get(key))
+    }
+
+    /// Mints a token Shield accepts, for forms in pages the lane renders. `None` until
+    /// AdonisJS has given the session a `csrf-secret`.
+    pub fn csrf_token(&self) -> Option<String> {
+        let secret = self.data.get("csrf-secret")?.as_str()?;
+        let salt = format!("{:08x}", OsRng.next_u32());
+        Some(token(&salt, secret))
     }
 
     /// The logged-in user of the configured guard.
@@ -240,15 +248,14 @@ fn hkdf32(ikm: &[u8], info: &[u8]) -> [u8; 32] {
     hmac(&hmac(&[0; 32], &[ikm]), &[info, &[1]])
 }
 
-fn valid_token(secret: &str, token: &str) -> bool {
-    let Some((salt, _)) = token.split_once('-') else {
-        return false;
-    };
-    let expected = format!(
-        "{salt}-{}",
-        B64.encode(Sha1::digest(format!("{salt}-{secret}")))
-    );
-    expected.as_bytes().ct_eq(token.as_bytes()).into()
+fn token(salt: &str, secret: &str) -> String {
+    let hash = Sha1::digest(format!("{salt}-{secret}"));
+    format!("{salt}-{}", B64.encode(hash))
+}
+
+fn valid_token(secret: &str, got: &str) -> bool {
+    got.split_once('-')
+        .is_some_and(|(salt, _)| token(salt, secret).as_bytes().ct_eq(got.as_bytes()).into())
 }
 
 /// Unwraps a MessageBuilder envelope, checking purpose and expiry.

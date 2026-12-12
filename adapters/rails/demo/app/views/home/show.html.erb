@@ -1,11 +1,62 @@
-<h1>Signed in on Rails as <%= Current.user.email_address %></h1>
-<ul>
-  <li><a href="/rails/whoami">/rails/whoami</a> (Rails)</li>
-  <li><a href="/rust/whoami">/rust/whoami</a> (Rust)</li>
-  <li><a href="/go/whoami">/go/whoami</a> (Go)</li>
-</ul>
-<p>Visits counted by the lanes: <%= @visits || 0 %>. Last write: <%= @last_write.inspect %></p>
-<% %w[rust go].each do |lane| %>
-  <%= form_with url: "/#{lane}/visit" do |f| %><%= f.submit "Count a visit on #{lane}" %><% end %>
-<% end %>
-<%= button_to "Sign out", session_path, method: :delete %>
+<h1>One sign-in. Three runtimes.</h1>
+<p class="lead">You signed in on Rails. Switch runtime: Rust and Go read the same cookie, check the same CSRF token and share <code>Rails.cache</code>.</p>
+
+<nav class="switch" aria-label="Answer with">
+  <% { "rails" => "the app you have", "rust" => "a lane", "go" => "a lane" }.each do |lane, note| %>
+    <a class="<%= lane %>" data-lane="<%= lane %>" href="/?lane=<%= lane %>"><b><%= lane.capitalize %></b><span><%= note %></span></a>
+  <% end %>
+</nav>
+
+<p class="flash" id="wrote" role="status" hidden></p>
+
+<div class="cols">
+  <section class="card" id="answer" aria-live="polite">
+    <h2>Who answered</h2>
+    <p class="big"><span class="badge" id="a-lane">…</span> <span id="a-runtime" class="mut"></span></p>
+    <dl>
+      <dt>signed in as</dt><dd id="a-user" class="user">…</dd>
+      <dt>user id</dt><dd id="a-id">…</dd>
+      <dt>how it knows</dt><dd id="a-how">…</dd>
+      <dt>proxy says</dt><dd><code id="a-header">…</code></dd>
+      <dt>round trip</dt><dd><b class="ms" id="a-ms">…</b></dd>
+    </dl>
+    <pre id="a-json" tabindex="0" aria-label="Raw response"></pre>
+  </section>
+
+  <section class="card">
+    <h2>Shared <code>Rails.cache</code></h2>
+    <p class="count"><b id="c-visits">…</b> <span class="mut">writes counted</span></p>
+    <p>last write <span id="c-last" class="mut">…</span></p>
+    <p>hash Rails cached <code id="c-greeting">…</code></p>
+
+    <h2>Post a Rails form to it</h2>
+    <p class="mut small">A plain <code>form_with</code> with Rails' own authenticity token.</p>
+    <% %w[rails rust go].each do |lane| %>
+      <%= form_with url: "/#{lane}/visit", class: "write", data: { for: lane } do |f| %>
+        <%= f.submit "Write with #{lane.capitalize}" %>
+      <% end %>
+    <% end %>
+    <p><button type="button" class="alt" id="forge">Try it without the token</button> <span id="forge-out" role="status"></span></p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>All three, same cookie</h2>
+  <table>
+    <thead><tr><th>runtime</th><th>signed in as</th><th>status</th><th>round trip</th></tr></thead>
+    <tbody>
+      <% %w[rails rust go].each do |lane| %>
+        <tr data-row="<%= lane %>"><td><span class="badge <%= lane %>"><%= lane %></span></td><td>…</td><td>…</td><td class="ms">…</td></tr>
+      <% end %>
+    </tbody>
+  </table>
+</section>
+
+<footer class="bar">
+  <span><span class="badge" id="sb-lane">…</span> answered</span>
+  <span class="pills" role="group" aria-label="Switch runtime"><span class="mut">switch to</span>
+    <% %w[rails rust go].each do |lane| %><a class="<%= lane %>" data-lane="<%= lane %>" href="/?lane=<%= lane %>"><%= lane %></a><% end %>
+  </span>
+  <span class="push mut">keys: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span>
+</footer>
+<script src="/app.js"></script>

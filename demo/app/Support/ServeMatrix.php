@@ -7,7 +7,8 @@ namespace App\Support;
  * mode: page   = full HTML page exported by `demo:export-pages`, served by Rust and Go from the exported shell
  *       static = file under public/, site/dist or docs dist, passed through by Rust and Go
  *       lane   = JSON/SSE/WS endpoint that a lane implements itself (its own route, already routed by the route map)
- *       pinned = PHP only, `why` says why
+ *       pinned = PHP only, `why` says why (sent as X-Laneshift-Pinned; the header badge shows it)
+ *       native = the Rust and Go lanes render it themselves (/shop, /cart)
  */
 class ServeMatrix
 {
@@ -23,6 +24,13 @@ class ServeMatrix
         '/demo/shadow' => ['DemoController@shadow', 'static shell; the report table is a PHP-pinned fragment (/demo/shadow/data)'],
         '/demo/edge' => ['DemoController@edge', 'static shell, JS calls /demo/edge/* and the lanes'],
         '/demo/rcache' => ['Round3Controller@rcache', 'static shell'],
+        '/demo/signed-rust' => ['view demo.signed-rust', 'static shell, JS calls /lane/rust/*'],
+        '/demo/crypt-rust' => ['view demo.crypt-rust', 'static shell, JS calls /lane/rust/*'],
+        '/demo/validation-rust' => ['view demo.validation-rust', 'static shell, JS calls /lane/rust/*'],
+        '/demo/resources-rust' => ['view demo.resources-rust', 'static shell, JS calls /lane/rust/*'],
+        '/demo/sanctum' => ['view demo.sanctum', 'static shell, JS calls /lane/*/tokens'],
+        '/demo/contracts' => ['ContractsDemoController@index', 'static shell; data and the matrix are PHP-pinned (/demo/contracts/*)'],
+        '/demo/rust-broadcast' => ['MediaController@broadcast', 'static shell (user id substituted)'],
         '/demo/console' => ['Round3Controller@console', 'static shell'],
         '/demo/doctor' => ['DemoController@doctor', 'static shell; the artisan output is a PHP-pinned fragment (/demo/doctor/data)'],
         '/demo/ops' => ['DemoController@ops', 'static shell; maintenance and flags use /lane/*, suggest and compose are a PHP-pinned fragment (/demo/ops/data)'],
@@ -36,9 +44,12 @@ class ServeMatrix
         '/' => 'marketing site (site/dist/index.html)',
         '/assets/*' => 'marketing site assets',
         '/favicon.svg' => 'marketing site',
+        '/shared/*' => 'shared header, menu, lane switch (site/dist/shared); /shared/demo-pages.json is the exported copy',
+        '/art/*' => 'isometric art sprites and images (site/dist/art)',
+        '/build/*' => 'public/build (Inertia assets)',
         '/favicon.ico' => 'public/',
         '/robots.txt' => 'public/',
-        '/demo/*.css|js' => 'public/demo (demo.css, demo.js, hero.js, tokens.css, serve-all.*)',
+        '/demo/*.css|js' => 'public/demo (demo.css, demo.js, hero.js, tokens.css)',
         '/site/*' => 'site/dist',
         '/docs/*' => 'docs/.vitepress/dist (x, x.html, x/index.html)',
     ];
@@ -56,25 +67,20 @@ class ServeMatrix
         ['/demo/canary-live/state', 'GET', 'PHP copy of the canary state; the pages use /lane/*/canary/state'],
         ['/demo/rcache/*', 'any', 'tag invalidation through Laneshift\Cache (PHP package)'],
         ['/demo/console/*', 'any', 'runs `php artisan laneshift:top`'],
-        ['/demo/serve-all', 'POST', 'writes the fallback override through Laneshift\Fallback'],
-        ['/shop*', 'any', 'Blade + Eloquent paginator; lane renderers (ws4-render-rust/go) are not on main yet'],
-        ['/cart*', 'any', 'session write and Blade; same'],
-        ['/checkout', 'any', 'review page; placing the order writes the database and the session'],
-        ['/order/*', 'GET', 'Blade; same'],
+        ['/demo/signed', 'GET', 'a redirect to /demo/signed-rust; the lanes export pages, not redirects'],
+        ['/demo/crypt', 'GET', 'a redirect to /demo/crypt-rust; same'],
+        ['/demo/validation', 'GET', 'a redirect to /demo/validation-rust; same'],
+        ['/demo/resources', 'GET', 'a redirect to /demo/resources-rust; same'],
+        ['/demo/storage', 'GET', 'a redirect to /demo/rust-storage; same'],
+        ['/demo/inertia*', 'any', 'rendered by the Inertia PHP adapter; the lanes serve their own at /lane/rust/inertia and /lane/go/inertia'],
+        ['/demo/rust-storage*', 'GET', 'lists and serves files through Laravel Storage'],
+        ['/demo/r3/*', 'any', 'the PHP side of the signed, crypt and validation comparisons'],
+        ['/demo/contracts/*', 'any', 'runs the PHP contract package and its test matrix'],
+        ['/storage/*', 'GET', 'Laravel public disk'],
+        ['/_inertia/*', 'GET', 'Inertia devtools, part of the PHP adapter'],
         ['/login', 'any', 'validation, flash and auth guard'],
         ['/logout', 'POST', 'auth guard'],
-        ['/demo/contracts*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/demo/crypt*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/demo/inertia*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/demo/livewire*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/demo/r3/*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/demo/resources*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/demo/rust-*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/demo/signed*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/demo/validation*', 'GET', 'not exported for the lanes; a fallback lane would 404 it'],
-        ['/shared/*', 'GET', 'the shared header, menu and art-token assets every page loads; PHP serves them from site/public so a fallback lane can never unstyle the site'],
-        ['/art/*', 'GET', 'the isometric art sprite the menu inlines; same reason'],
-        ['/build/*', 'GET', 'Vite output (the Inertia page); lanes do not serve it'],
+        ['/checkout', 'POST', 'places the order: database, session, cache lock and a queued job'],
         ['/up', 'GET', 'Laravel health route'],
         ['/*', 'POST, PUT, PATCH, DELETE', 'no lane implements writes outside /lane/*; one catch-all pin keeps them on PHP'],
     ];
@@ -85,21 +91,31 @@ class ServeMatrix
         return array_merge(array_keys(self::PAGES), ['/demo/doctor/data', '/demo/routes/data', '/demo/ops/data', '/demo/bench/results.json', '/shop', '/cart', '/login', '/', '/demo/demo.css', '/demo/demo.js', '/docs/']);
     }
 
+    /** Lanes that implement the exported pages and the native shop. A new runtime joins here once it does. */
+    public const IMPLEMENTS = ['rust', 'go'];
+
     public static function markdown(array $laneProbe = []): string
     {
-        $o = "# Serve matrix\n\nGenerated by `php artisan demo:serve-matrix`; do not edit. Which lanes can answer each demo route when the fallback lane is\n`php`, `rust` or `go` (ARCHITECTURE §29). \"pinned\" routes keep `lane: php` in `config/laneshift.php`, so they answer from PHP\nwhatever the fallback is; their pages say `pinned to PHP: needs artisan` where artisan is the reason.\n\n";
-        $o .= "## Pages (exported shells, parity-tested against PHP)\n\n| Route | php | rust | go | Why a lane can serve it |\n|---|---|---|---|---|\n";
+        $lanes = ['php', ...self::IMPLEMENTS];
+        $head = fn (string $first, string $last) => "| $first | ".implode(' | ', $lanes)." | $last |\n|".str_repeat('---|', count($lanes) + substr_count($first, '|') + 2)."\n";
+        $yes = str_repeat(' yes |', count($lanes));
+        $o = "# Serve matrix\n\nGenerated by `php artisan demo:serve-matrix`; do not edit. Which lanes can answer each demo route when the fallback lane is\n`php`, `rust` or `go` (ARCHITECTURE §29). \"pinned\" routes keep `lane: php` in `config/laneshift.php`, so they answer from PHP\nwhatever the visitor picked; the header badge says why.\n\n";
+        $o .= "## Pages (exported shells, parity-tested against PHP)\n\n".$head('Route', 'Why a lane can serve it');
         foreach (self::PAGES as $path => [, $why]) {
-            $o .= "| `$path` | yes | yes | yes | $why |\n";
+            $o .= "| `$path` |$yes $why |\n";
         }
-        $o .= "\n## Static pass-through\n\n| Route | php | rust | go | Source |\n|---|---|---|---|---|\n";
+        $o .= "\n## Rendered natively by every lane\n\n".$head('Route', 'Source');
+        foreach (['/shop', '/shop/{slug}', '/cart', '/checkout', '/order/{id}'] as $path) {
+            $o .= "| `$path` |$yes Blade, maud, html/template (demo/render-pages.md) |\n";
+        }
+        $o .= "\n## Static pass-through\n\n".$head('Route', 'Source');
         foreach (self::STATIC as $path => $src) {
-            $o .= "| `$path` | yes | yes | yes | $src |\n";
+            $o .= "| `$path` |$yes $src |\n";
         }
         $o .= "\n## Lane APIs (own routes, already mapped to their lane)\n\n`/search*`, `/export/*`, `/api/v2/*`, `/lane/rust/*`, `/lane/go/*`: routed by explicit route-map entries, unaffected by the fallback.\n";
-        $o .= "\n## Pinned to PHP\n\n| Route | Methods | php | rust | go | Why it is pinned |\n|---|---|---|---|---|---|\n";
+        $o .= "\n## Pinned to PHP\n\n".$head('Route | Methods', 'Why it is pinned');
         foreach (self::PINNED as [$path, $m, $why]) {
-            $o .= "| `$path` | $m | yes | no | no | $why |\n";
+            $o .= "| `$path` | $m | yes |".str_repeat(' no |', count(self::IMPLEMENTS))." $why |\n";
         }
 
         return $o;

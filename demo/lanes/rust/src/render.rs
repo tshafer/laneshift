@@ -12,7 +12,6 @@ use std::{collections::HashMap, time::Instant};
 const PER_PAGE: i64 = 12;
 const COLS: &str = "id, name, slug, description, printf('%.2f', price) AS price, stock, featured, tags, released_at, created_at, updated_at";
 const LANE: &str = "rust";
-const P: &str = "/lane/rust";
 
 /// Blade `{{ }}` escaping (`'` becomes `&#039;`), unlike maud's own which leaves `'` alone.
 fn e(s: &str) -> PreEscaped<String> {
@@ -52,18 +51,21 @@ struct Ctx {
     cart: Vec<(i64, i64)>,
     path: String, // request path, with prefix
     sw: String,   // switchable path + canonical query, no prefix
+    p: &'static str, // "" on /shop and /cart (this lane is the fallback), "/lane/rust" on the prefixed routes
 }
 
 fn csrf(c: &Ctx) -> Markup {
     html! { input type="hidden" name="_token" value=(c.token) autocomplete="off"; }
 }
 
-/// The shared site header, identical to demo/resources/views/layout.blade.php (Demo is current on every lane page).
-const SHARED_HEADER: &str = r##"<header id="lsh" class="lsh"><div class="lsh-in"><a class="lsh-brand" href="/" title="laneshift home" aria-label="laneshift home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg><span>laneshift</span></a><nav class="lsh-nav" aria-label="laneshift"><a data-s="home" href="/">Home</a><a data-s="features" href="/#features">Features</a><a data-s="docs" href="/docs/">Docs</a><a data-s="demo" href="/demo/home" aria-current="page">Demo</a><a data-s="shop" href="/shop">Shop</a><a class="lsh-gh-m" href="https://github.com/dply-io/laneshift">GitHub ↗</a></nav><span class="lsh-sp"></span><span class="lsh-tools">"##;
+/// The shared site header, identical to demo/resources/views/layout.blade.php.
+const SHARED_HEADER: &str = r##"<header id="lsh" class="lsh"><div class="lsh-in"><a class="lsh-brand" href="/" title="laneshift home" aria-label="laneshift home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg><span>laneshift</span></a><nav class="lsh-nav" aria-label="laneshift"><a data-s="home" href="/">Home</a><a data-s="features" href="/#features">Features</a><a data-s="docs" href="/docs/">Docs</a><a data-s="demo" href="/demo/home"DEMOCUR>Demo</a><a data-s="shop" href="/shop"SHOPCUR>Shop</a><a class="lsh-gh-m" href="https://github.com/dply-io/laneshift">GitHub ↗</a></nav><span class="lsh-sp"></span><span class="lsh-tools">"##;
 const SHARED_HEADER_END: &str = r##"<button class="lsh-btn" id="theme" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (t)"><span aria-hidden="true">◐</span></button></span><a class="lsh-gh" href="https://github.com/dply-io/laneshift">GitHub ↗</a></div></header>"##;
 
-/// The "Serve everything with" switch, same markup as demo/resources/views/demo/serve-all.blade.php.
-const SERVE_ALL: &str = r##"<link rel="stylesheet" href="/demo/serve-all.css"><div class="serve-all" id="serve-all" role="group" aria-label="Serve everything with"><span class="sa-label">Serve everything with:</span> <button type="button" class="pill php" data-lane="php">php</button><button type="button" class="pill rust" data-lane="rust">rust</button><button type="button" class="pill go" data-lane="go">go</button> <span class="sa-note mut" id="sa-note" aria-live="polite"></span> <span class="mut" id="sa-php" title="The PHP server that answered; benchmarks and the Compare panel measure this one"></span></div><script src="/demo/serve-all.js" defer></script>"##;
+fn header(p: &str) -> String {
+    let cur = " aria-current=\"page\"";
+    SHARED_HEADER.replace("DEMOCUR", if p.is_empty() { "" } else { cur }).replace("SHOPCUR", if p.is_empty() { cur } else { "" })
+}
 
 fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
     let n: i64 = c.cart.iter().map(|(_, q)| q).sum();
@@ -83,12 +85,12 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
             }
             body {
                 a class="skip" href="#main" { "Skip to content" }
-                (PreEscaped(SHARED_HEADER))
+                (PreEscaped(header(c.p)))
                 @if let Some(email) = &c.email {
                     span class="who-am-i" { (e(email)) }
                     form method="post" action="/logout" { (csrf(c)) button class="logout" type="submit" { "log out" } }
                 } @else { a class="logout" href="/login" { "log in" } }
-                a class="logout" href={ (P) "/cart" } { (e(&cart_label)) }
+                a class="logout" href={ (c.p) "/cart" } { (e(&cart_label)) }
                 (PreEscaped(SHARED_HEADER_END))
                 main id="main" { (content) }
                 (footer(c))
@@ -100,36 +102,48 @@ fn layout(c: &Ctx, title: &str, content: Markup) -> Markup {
     }
 }
 
+/// The footer of layout.blade.php, verbatim.
 fn footer(c: &Ctx) -> Markup {
-    html! {
-        footer class="statusbar" role="status" aria-label="Lane and timing" {
-            div class="statusbar-in" {
-                span title="Lane that rendered this page" { span class="badge rust" id="sb-lane" { "rust" } " " span class="hide-s" { "built this page" } }
-                span class="pills" role="group" aria-label="Render this page with" {
-                    span class="hide-s mut" { "switch to" }
-                    @for l in ["php", "rust", "go"] {
-                        a class={"pill " (l)} data-lane=(l) href={"/lane/" (l) (e(&c.sw))} aria-current=[(l == LANE).then_some("true")] { (l) }
-                    }
-                }
-                span title="Time until the first byte of this page arrived: proxy hop plus the lane building the page" { "first byte " b class="ms" id="sb-ttfb" { "…" } }
-                span class="hide-s" title="Time until the page and all its files finished loading" { "fully loaded " b class="ms" id="sb-load" { "…" } }
-                span class="hide-s" id="sb-hist" title="Your last 5 loads of this page per lane: first byte (server render)" {}
-                button type="button" class="alt cmp-btn" id="sb-help" aria-expanded="false" aria-controls="sb-explain" title="What do these numbers mean?" { "?" }
-                button type="button" class="alt cmp-btn" id="cmp-btn" aria-expanded="false" aria-controls="cmp" { "Compare" }
-                span id="sb-last" class="push" aria-live="polite" { span class="mut" { "no lane calls yet" } }
-                (PreEscaped(SERVE_ALL))
-                span class="hide-s" { kbd { "t" } " theme" }
-            }
-            div class="cmp" id="cmp" hidden data-path=(e(&c.sw)) {
-                div class="cmp-head" { b { "Same page, three lanes" } " " span class="mut" { "fetched 3 warm-up + 20 timed times per lane from this browser; dev machine, includes proxy hop; no caching" } }
-                div class="cmp-body" id="cmp-body" { span class="mut" { "press Compare" } }
-            }
-            (PreEscaped(EXPLAIN))
+    let mut o = String::new();
+    o.push_str(r##"<footer class="statusbar" role="status" aria-label="Lane and timing">
+  <div class="statusbar-in">
+    <span title="Lane that rendered this page"><span class="badge rust" id="sb-lane">rust</span> <span class="hide-s">built this page</span></span>
+    "##);
+    if !c.sw.is_empty() {
+        o.push_str(r##"
+    <span class="pills" role="group" aria-label="Render this page with"><span class="hide-s mut">switch to</span>"##);
+        for l in ["php", "rust", "go"] {
+            let cur = if l == LANE { " aria-current=\"true\"" } else { "" };
+            o.push_str(&format!("<a class=\"pill {l}\" data-lane=\"{l}\" href=\"/lane/{l}{}\"{cur}>{l}</a>", e(&c.sw).0));
         }
+        o.push_str(r##"</span>
+    "##);
     }
-}
-
-const EXPLAIN: &str = r#"<div class="sb-explain" id="sb-explain" hidden>
+    o.push_str(r##"    <span title="Time until the first byte of this page arrived: proxy hop plus the lane building the page">first byte <b class="ms" id="sb-ttfb">…</b></span>
+    <span class="hide-s" title="Time until the page and all its files finished loading">fully loaded <b class="ms" id="sb-load">…</b></span>
+    "##);
+    if !c.sw.is_empty() {
+        o.push_str(r##"
+    <span class="hide-s" id="sb-hist" title="Your last 5 loads of this page per lane: first byte (server render)"></span>
+    <button type="button" class="alt cmp-btn" id="sb-help" aria-expanded="false" aria-controls="sb-explain" title="What do these numbers mean?">?</button>
+    <button type="button" class="alt cmp-btn" id="cmp-btn" aria-expanded="false" aria-controls="cmp">Compare</button>
+    "##);
+    }
+    o.push_str(r##"    <span id="sb-last" class="push" aria-live="polite"><span class="mut">no lane calls yet</span></span>
+    <span class="hide-s"><kbd>t</kbd> theme</span>
+  </div>
+  "##);
+    if !c.sw.is_empty() {
+        o.push_str(r##"
+  <div class="cmp" id="cmp" hidden data-path=""##);
+        o.push_str(&e(&c.sw).0);
+        o.push_str(r##"">
+    <div class="cmp-head"><b>Same page, three lanes</b> <span class="mut">fetched 3 warm-up + 20 timed times per lane from this browser; dev machine, includes proxy hop; no caching</span></div>
+    <div class="cmp-body" id="cmp-body"><span class="mut">press Compare</span></div>
+  </div>
+  "##);
+    }
+    o.push_str(r##"  <div class="sb-explain" id="sb-explain" hidden>
     <b>Reading the bar</b>
     <dl>
       <dt><span class="badge php">lane</span> built this page</dt><dd>Which lane rendered the HTML you are looking at. Use <i>switch to</i> to render the same page with another lane.</dd>
@@ -138,7 +152,10 @@ const EXPLAIN: &str = r#"<div class="sb-explain" id="sb-explain" hidden>
       <dt>php 17 <i>(14)</i> 33 <i>(22)</i> …</dt><dd>Your last 5 loads of this page with that lane, oldest first. The big number is the first byte; the small one in brackets is how long the lane itself spent rendering (the <code>Server-Timing: render</code> header). The gap between them is the network and the proxy. A dash means that lane has not been tried yet: click its pill.</dd>
       <dt>last call</dt><dd>The most recent API request this page made: which lane answered it and how long it took.</dd>
     </dl>
-  </div>"#;
+  </div>
+</footer>"##);
+    PreEscaped(o)
+}
 
 struct Req {
     started: Instant,
@@ -162,7 +179,8 @@ async fn begin(s: &crate::AppState, headers: &HeaderMap, uri: &Uri, booted: bool
         Some(Value::Array(kv)) => kv.iter().filter_map(|(k, v)| Some((k.as_i64()?, v.as_i64()?))).collect(),
         _ => vec![],
     };
-    let ctx = Ctx { token: sess.csrf_token.unwrap_or_default(), email, cart, path: uri.path().to_string(), sw };
+    let p = if uri.path().starts_with("/lane/rust/") { "/lane/rust" } else { "" };
+    let ctx = Ctx { p, token: sess.csrf_token.unwrap_or_default(), email, cart, path: uri.path().to_string(), sw };
     Ok(Req { started, ctx })
 }
 
@@ -219,18 +237,18 @@ pub async fn shop(State(s): State<crate::AppState>, headers: HeaderMap, uri: Uri
         h1 { "Shop " span class="badge rust" { "rust" } }
         p class="lead" { "Rendered by Rust. Add things to the cart, then see the same cart from the Rust and Go lanes on the " a href="/demo/session" { "session page" } "." }
         @if !tag.is_empty() || !q.is_empty() {
-            p class="mut" { "Showing " @if !q.is_empty() { "“" (e(&q)) "”" } " " @if !tag.is_empty() { "tagged " (e(&tag)) } " · " a href={(P) "/shop"} { "clear" } }
+            p class="mut" { "Showing " @if !q.is_empty() { "“" (e(&q)) "”" } " " @if !tag.is_empty() { "tagged " (e(&tag)) } " · " a href={(r.ctx.p) "/shop"} { "clear" } }
         }
-        form method="get" action={(P) "/shop"} class="row" role="search" {
+        form method="get" action={(r.ctx.p) "/shop"} class="row" role="search" {
             @if !tag.is_empty() { input type="hidden" name="tag" value=(e(&tag)); }
             input name="q" value=(e(&q)) placeholder="Search products" aria-label="Search products"; button class="alt" { "Search" }
         }
         div class="grid" {
             @for p in &products {
-                div class="card" { a href={(P) "/shop/" (e(&p.slug))} { strong { (e(&p.name)) } } br;
+                div class="card" { a href={(r.ctx.p) "/shop/" (e(&p.slug))} { strong { (e(&p.name)) } } br;
                     span class="mut" { "$" (p.price) " · " (p.stock) " in stock" } br;
                     @for t in p.tags.as_array().into_iter().flatten().filter_map(|t| t.as_str()) {
-                        a class="badge" href={(P) "/shop" (e(&query(t, "", 1)))} { (e(t)) } " "
+                        a class="badge" href={(r.ctx.p) "/shop" (e(&query(t, "", 1)))} { (e(t)) } " "
                     }
                     form method="post" action="/cart/add" class="row" { (csrf(&r.ctx)) input type="hidden" name="product_id" value=(p.id); button { "Add to cart" } }
                 }
@@ -238,9 +256,9 @@ pub async fn shop(State(s): State<crate::AppState>, headers: HeaderMap, uri: Uri
         }
         @if last > 1 {
             nav class="pager row" aria-label="Pages" {
-                @if want > 1 { a class="btn alt" href={(P) "/shop" (e(&query(&tag, &q, want - 1)))} { "‹ prev" } }
+                @if want > 1 { a class="btn alt" href={(r.ctx.p) "/shop" (e(&query(&tag, &q, want - 1)))} { "‹ prev" } }
                 span class="mut" { "page " (want) " of " (last) }
-                @if want < last { a class="btn alt" href={(P) "/shop" (e(&query(&tag, &q, want + 1)))} { "next ›" } }
+                @if want < last { a class="btn alt" href={(r.ctx.p) "/shop" (e(&query(&tag, &q, want + 1)))} { "next ›" } }
             }
         }
     };
@@ -261,7 +279,7 @@ pub async fn show(State(s): State<crate::AppState>, headers: HeaderMap, uri: Uri
         h1 { (e(&p.name)) } p class="lead" { (e(&p.description)) }
         p { "$" (p.price) " · released " (p.released_at.format("%b %-d, %Y").to_string()) }
         form method="post" action="/cart/add" { (csrf(&r.ctx)) input type="hidden" name="product_id" value=(p.id); button { "Add to cart" } }
-        p { a href={(P) "/shop"} { "‹ back to the shop" } }
+        p { a href={(r.ctx.p) "/shop"} { "‹ back to the shop" } }
     };
     finish(r, &p.name, content)
 }
@@ -288,10 +306,10 @@ pub async fn cart(State(s): State<crate::AppState>, headers: HeaderMap, uri: Uri
     let content = html! {
         h1 { "Cart " span class="badge rust" { "rust" } }
         @for (p, qty) in &lines { div class="card" { (qty) " × " (e(&p.name)) " — $" (p.price) } }
-        @if lines.is_empty() { p class="mut" { "Empty. " a href={(P) "/shop"} { "Go shopping." } } }
+        @if lines.is_empty() { p class="mut" { "Empty. " a href={(r.ctx.p) "/shop"} { "Go shopping." } } }
         @else {
             div class="row" {
-                a class="btn" href={(P) "/checkout"} { "Check out" }
+                a class="btn" href={(r.ctx.p) "/checkout"} { "Check out" }
                 form method="post" action="/cart/clear" { (csrf(&r.ctx)) button class="alt" { "Clear" } }
             }
         }
@@ -317,7 +335,7 @@ pub async fn checkout(State(s): State<crate::AppState>, headers: HeaderMap, uri:
     let content = html! {
         h1 { "Checkout " span class="badge rust" { "rust" } }
         p class="lead" { "Rendered by Rust. Check the order, then place it. The next page shows what happened, step by step." }
-        @if lines.is_empty() { p class="mut" { "Empty. " a href={(P) "/shop"} { "Go shopping." } } }
+        @if lines.is_empty() { p class="mut" { "Empty. " a href={(r.ctx.p) "/shop"} { "Go shopping." } } }
         @else {
             table {
                 thead { tr { th { "Item" } th { "Qty" } th { "Price" } th { "Line total" } } }
@@ -326,7 +344,7 @@ pub async fn checkout(State(s): State<crate::AppState>, headers: HeaderMap, uri:
             }
             div class="row" {
                 form method="post" action="/checkout" { (csrf(&r.ctx)) button { "Place order" } } " "
-                a href={(P) "/cart"} { "Back to cart" }
+                a href={(r.ctx.p) "/cart"} { "Back to cart" }
             }
         }
     };
