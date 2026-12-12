@@ -3,6 +3,7 @@ package laneshift
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"net"
@@ -200,11 +201,6 @@ func normalizeInput(v any) any {
 
 // getPath is Arr::get with presence: dot paths through maps and lists.
 func getPath(data any, path string) (any, bool) {
-	if m, ok := data.(map[string]any); ok { // a literal key with dots wins
-		if v, ok := m[path]; ok {
-			return v, true
-		}
-	}
 	cur := data
 	for _, seg := range strings.Split(path, ".") {
 		switch c := cur.(type) {
@@ -376,6 +372,8 @@ func (v *Validator) prepare() {
 // ---- running ----
 
 var implicitRules = map[string]bool{"accepted": true, "declined": true, "filled": true, "present": true, "required": true}
+var errNoColumn = errors.New("laneshift: exists/unique on a wildcard ending in * needs an explicit column")
+
 var numericRuleNames = []string{"numeric", "integer", "decimal"}
 
 // Validate runs the rules. A non-nil *ValidationErrors is the 422 payload.
@@ -801,8 +799,19 @@ func filterInt(v any) bool {
 	return false
 }
 
+// ratOf parses a decimal exactly, refusing inputs whose exponent or length could make big.Rat
+// allocate without bound (Laravel's ensureExponentWithinAllowedRange does the same job).
 func ratOf(s string) (*big.Rat, bool) {
 	s = strings.TrimSpace(s)
+	if len(s) > 256 {
+		return nil, false
+	}
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		exp, err := strconv.Atoi(strings.TrimPrefix(s[i+1:], "+"))
+		if err != nil || exp > 1000 || exp < -1000 {
+			return nil, false
+		}
+	}
 	if strings.HasPrefix(s, "+") {
 		s = s[1:]
 	}
@@ -1168,17 +1177,22 @@ func checkDate(m, d, y int) bool {
 
 // ---- exists / unique ----
 
-func (v *Validator) queryColumn(attr string, p []string) string {
+// queryColumn picks the column for exists/unique: the explicit parameter, else the attribute
+// name. For a wildcard attribute Laravel uses the last segment of the expanded name, which can
+// be an input-controlled key; here only the pattern's literal last segment is used (never a
+// segment taken from the input), and a pattern ending in `*` must name the column explicitly.
+func (v *Validator) queryColumn(attr string, p []string) (string, bool) {
 	if len(p) > 1 && p[1] != "NULL" {
-		return p[1]
+		return p[1], true
 	}
-	if _, wild := v.implicit[attr]; wild {
-		parts := strings.Split(attr, ".")
-		if last := parts[len(parts)-1]; !vIsNumeric(last) {
-			return last
+	if pat, wild := v.implicit[attr]; wild {
+		parts := strings.Split(pat, ".")
+		if last := parts[len(parts)-1]; last != "*" {
+			return last, true
 		}
+		return "", false
 	}
-	return attr
+	return attr, true
 }
 
 func parseTable(t string) string {
@@ -1214,7 +1228,12 @@ func (v *Validator) exists(attr string, value any, p []string) bool {
 		v.errs.Err = errNoPresence
 		return false
 	}
-	table, col := parseTable(p[0]), v.queryColumn(attr, p)
+	table := parseTable(p[0])
+	col, okCol := v.queryColumn(attr, p)
+	if !okCol {
+		v.errs.Err = errNoColumn
+		return false
+	}
 	var extra []Cond
 	if len(p) > 2 {
 		extra = extraConds(p[2:])
@@ -1250,7 +1269,12 @@ func (v *Validator) unique(attr string, value any, p []string) bool {
 		v.errs.Err = errNoPresence
 		return false
 	}
-	table, col := parseTable(p[0]), v.queryColumn(attr, p)
+	table := parseTable(p[0])
+	col, okCol := v.queryColumn(attr, p)
+	if !okCol {
+		v.errs.Err = errNoColumn
+		return false
+	}
 	var id any
 	idCol := "id"
 	if len(p) > 2 {

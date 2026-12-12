@@ -191,6 +191,8 @@ func TestValidationAgainstLaravel(t *testing.T) {
 		{name: "integer-min-decimal", data: `{"a":"15.5","b":1.5}`, rules: rl("a", "numeric|min:15.6", "b", "numeric|max:1.4")},
 		{name: "not-in-array", data: `{"a":["x","y"]}`, rules: rl("a", "not_in:y")},
 		{name: "in-array", data: `{"a":["x","y"],"b":["x","q"]}`, rules: rl("a", "array|in:x,y", "b", "array|in:x,y")},
+		{name: "literal-dotted-key", data: `{"a.b":"x","c":{"d":"y"}}`, rules: rl("a.b", "integer", "c.d", "integer")},
+		{name: "huge-exponent", data: `{"a":"1e999999999"}`, rules: rl("a", "numeric|min:1")},
 		{name: "unicode-length", data: `{"a":"日本語"}`, rules: rl("a", "min:4")},
 	}
 	for _, c := range cases {
