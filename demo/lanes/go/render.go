@@ -4,8 +4,10 @@ package main
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"html/template"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -26,19 +28,25 @@ type navLink struct {
 	Current     bool
 }
 
-// pageData is what every template receives.
-type pageData struct {
-	Title, CSRF, Email, Path string
-	Nav                      []navLink
-	Products                 []productView
-	Pager                    pager
-	Product                  productView
-	Released                 string
-	Lines                    []cartLine
+type pill struct {
+	Lane, Href string
+	Current    bool
 }
 
-// URL keeps a link inside this lane's prefix.
-func (pageData) URL(p string) string { return lanePrefix + p }
+// pageData is what every template receives.
+type pageData struct {
+	Lane, P, Title, CSRF, Email string
+	Nav                         []navLink
+	Switch                      string // canonical path+query without prefix; "" = page is not switchable
+	Pills                       []pill
+	Tag, Q                      string
+	Page, Last                  int
+	PrevHref, NextHref          string
+	Products                    []productView
+	Product                     productView
+	Released                    string
+	Lines                       []cartLine
+}
 
 type productView struct {
 	models.Product
@@ -50,38 +58,35 @@ type cartLine struct {
 	Qty     int64
 }
 
-type pageLink struct {
-	N       int
-	Href    string
-	Current bool
-}
-
-type pager struct {
-	Last       int
-	Prev, Next string
-	Pages      []pageLink
-}
-
-// navItems is the shared layout nav; prefixed marks the pages every lane renders.
-var navItems = []struct {
-	href, label string
-	prefixed    bool
-}{
-	{"/shop", "Shop", true}, {"/cart", "Cart", true}, {"/demo/routes", "Route map", false}, {"/demo/search", "Search", false},
-	{"/demo/export", "Export", false}, {"/demo/session", "Session", false}, {"/demo/cache", "Cache", false}, {"/demo/queue", "Queues", false},
-	{"/demo/models", "Models", false}, {"/demo/shadow", "Shadow", false}, {"/demo/ops", "Ops", false}, {"/demo/edge", "Edge", false},
-	{"/demo/bench", "Bench", false}, {"/demo/doctor", "Doctor", false}, {"/site/", "Site", false}, {"/docs/", "Docs", false},
-}
-
 type renderer struct {
 	*app
 	pages map[string]*template.Template
 }
 
+// canon builds the query string like the PHP Lane::query: fixed order tag, q, page; empty values and page 1 dropped,
+// PHP urlencode (space = +, ~ = %7E).
+func canon(tag, q string, page int) string {
+	var out []string
+	enc := func(v string) string { return strings.ReplaceAll(url.QueryEscape(v), "~", "%7E") }
+	if tag != "" {
+		out = append(out, "tag="+enc(tag))
+	}
+	if q != "" {
+		out = append(out, "q="+enc(q))
+	}
+	if page > 1 {
+		out = append(out, "page="+strconv.Itoa(page))
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "?" + strings.Join(out, "&")
+}
+
 func newRenderer(a *app) (*renderer, error) {
 	r := &renderer{app: a, pages: map[string]*template.Template{}}
 	for _, name := range []string{"shop_index", "shop_show", "cart"} {
-		t, err := template.New("layout").ParseFS(tplFS, "templates/layout.html", "templates/"+name+".html")
+		t, err := template.New("layout").Funcs(template.FuncMap{"canon": canon}).ParseFS(tplFS, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -96,6 +101,19 @@ func (r *renderer) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+lanePrefix+"/cart", r.cart)
 }
 
+// entities makes html/template's escapes byte-identical to Blade's e(): " -> &quot;, ' -> &#039;, and + is not escaped.
+var entities = strings.NewReplacer("&#34;", "&quot;", "&#39;", "&#039;", "&#43;", "+")
+
+// boot sends a visitor without a session to PHP, which creates one and comes back with booted=1 (render-pages.md).
+// It reports whether it answered.
+func boot(w http.ResponseWriter, req *http.Request) bool {
+	if laneshift.FromContext(req.Context()) != nil || req.URL.Query().Get("booted") == "1" {
+		return false
+	}
+	http.Redirect(w, req, "/lane/boot?next="+url.QueryEscape(req.URL.RequestURI()), http.StatusFound)
+	return true
+}
+
 // render executes the template into a buffer first so Server-Timing covers the whole render
 // (queries + templates) and is sent before the body. Nothing here is cached.
 func (r *renderer) render(w http.ResponseWriter, req *http.Request, start time.Time, name string, d *pageData, status int) {
@@ -105,18 +123,20 @@ func (r *renderer) render(w http.ResponseWriter, req *http.Request, start time.T
 		http.Error(w, err.Error(), 500)
 		return
 	}
+	body := entities.Replace(buf.String())
 	h := w.Header()
-	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Type", "text/html; charset=UTF-8")
 	h.Set("X-Served-By", "go")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Server-Timing", fmt.Sprintf("render;dur=%.2f", float64(time.Since(start).Microseconds())/1000))
 	w.WriteHeader(status)
-	w.Write(buf.Bytes())
+	io.WriteString(w, body)
 }
 
-// fill adds what the layout needs: CSRF token, the logged-in user and the nav.
+// fill adds what the layout needs: CSRF token, the logged-in user, cart count, nav and the lane pills.
 func (r *renderer) fill(req *http.Request, d *pageData) {
-	d.Path = strings.TrimPrefix(req.URL.Path, lanePrefix)
+	d.Lane, d.P = "go", lanePrefix
+	var cartN int64
 	if s := laneshift.FromContext(req.Context()); s != nil {
 		d.CSRF = s.CSRFToken
 		if id, ok := s.UserIDInt(); ok {
@@ -125,32 +145,65 @@ func (r *renderer) fill(req *http.Request, d *pageData) {
 				d.Email = email
 			}
 		}
-	}
-	for _, n := range navItems {
-		href := n.href
-		if n.prefixed {
-			href = lanePrefix + href
+		for _, l := range cartOf(s) {
+			cartN += l.qty
 		}
-		cur := strings.Trim(n.href, "/") != "" && strings.HasPrefix(strings.Trim(d.Path, "/"), strings.Trim(n.href, "/"))
-		d.Nav = append(d.Nav, navLink{Href: href, Label: n.label, Current: cur})
+	}
+	cart := "Cart"
+	if cartN > 0 {
+		cart += fmt.Sprintf(" (%d)", cartN)
+	}
+	cur := strings.TrimPrefix(req.URL.Path, "/")
+	for _, n := range []struct{ href, label string }{
+		{lanePrefix + "/shop", "Shop"}, {lanePrefix + "/cart", cart}, {"/demo/routes", "Route map"}, {"/demo/search", "Search"},
+		{"/demo/export", "Export"}, {"/demo/session", "Session"}, {"/demo/cache", "Cache"}, {"/demo/queue", "Queues"},
+		{"/demo/models", "Models"}, {"/demo/shadow", "Shadow"}, {"/demo/ops", "Ops"}, {"/demo/edge", "Edge"},
+		{"/demo/bench", "Bench"}, {"/demo/doctor", "Doctor"}, {"/site/", "Site"}, {"/docs/", "Docs"},
+	} {
+		t := strings.Trim(n.href, "/")
+		d.Nav = append(d.Nav, navLink{Href: n.href, Label: n.label, Current: t != "" && strings.HasPrefix(cur, t)})
+	}
+	if d.Switch != "" {
+		for _, l := range []string{"php", "rust", "go"} {
+			d.Pills = append(d.Pills, pill{Lane: l, Href: "/lane/" + l + d.Switch, Current: l == "go"})
+		}
 	}
 }
 
 func view(p models.Product) productView {
 	var tags []string
-	_ = jsonUnmarshal(p.Tags, &tags)
+	_ = json.Unmarshal(p.Tags, &tags)
+	if f, err := strconv.ParseFloat(p.Price, 64); err == nil {
+		p.Price = strconv.FormatFloat(f, 'f', 2, 64) // "12.50", always two decimals
+	}
 	return productView{Product: p, TagList: tags}
 }
 
 const perPage = 12
 
+func likeEscape(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
 func (r *renderer) shopIndex(w http.ResponseWriter, req *http.Request) {
 	start := time.Now()
-	tag := req.URL.Query().Get("tag")
-	where, args := "", []any{}
+	if boot(w, req) {
+		return
+	}
+	tag, q := req.URL.Query().Get("tag"), req.URL.Query().Get("q")
+	var conds []string
+	var args []any
 	if tag != "" {
 		// Laravel: where tags like '%"<tag>"%' (LIKE wildcards in the tag are not escaped there either)
-		where, args = "WHERE tags LIKE ? ", append(args, `%"`+tag+`"%`)
+		conds, args = append(conds, "tags LIKE ?"), append(args, `%"`+tag+`"%`)
+	}
+	if q != "" {
+		like := "%" + likeEscape(q) + "%"
+		conds, args = append(conds, `(name LIKE ? ESCAPE '\' OR description LIKE ? ESCAPE '\')`), append(args, like, like)
+	}
+	where := ""
+	if len(conds) > 0 {
+		where = "WHERE " + strings.Join(conds, " AND ") + " "
 	}
 	var total int
 	if err := r.db.QueryRowContext(req.Context(), `SELECT COUNT(*) FROM products `+where, args...).Scan(&total); err != nil {
@@ -161,84 +214,85 @@ func (r *renderer) shopIndex(w http.ResponseWriter, req *http.Request) {
 	if page < 1 {
 		page = 1
 	}
+	last := max(1, (total+perPage-1)/perPage)
 	ps, err := r.products(req.Context(), where+"ORDER BY name LIMIT ? OFFSET ?", append(args, perPage, (page-1)*perPage)...)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	d := &pageData{Title: "Shop", Pager: makePager(req, total, page)}
+	d := &pageData{Title: "Shop", Tag: tag, Q: q, Page: page, Last: last,
+		Switch:   "/shop" + canon(tag, q, page),
+		PrevHref: lanePrefix + "/shop" + canon(tag, q, page-1), NextHref: lanePrefix + "/shop" + canon(tag, q, page+1)}
 	for _, p := range ps {
 		d.Products = append(d.Products, view(p))
 	}
 	r.render(w, req, start, "shop_index", d, 200)
 }
 
-// makePager mirrors Laravel's paginate(12)->withQueryString() links, kept under the lane prefix.
-func makePager(req *http.Request, total, page int) pager {
-	last := (total + perPage - 1) / perPage
-	if last < 1 {
-		last = 1
-	}
-	link := func(n int) string {
-		q := url.Values{}
-		for k, v := range req.URL.Query() {
-			q[k] = v
-		}
-		q.Set("page", strconv.Itoa(n))
-		return req.URL.Path + "?" + q.Encode()
-	}
-	pg := pager{Last: last}
-	if page > 1 {
-		pg.Prev = link(page - 1)
-	}
-	if page < last {
-		pg.Next = link(page + 1)
-	}
-	for n := 1; n <= last; n++ {
-		pg.Pages = append(pg.Pages, pageLink{N: n, Href: link(n), Current: n == page})
-	}
-	return pg
-}
-
 func (r *renderer) shopShow(w http.ResponseWriter, req *http.Request) {
 	start := time.Now()
+	if boot(w, req) {
+		return
+	}
 	ps, err := r.products(req.Context(), "WHERE slug = ? LIMIT 1", req.PathValue("slug"))
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 	if len(ps) == 0 {
-		r.render(w, req, start, "shop_show", &pageData{Title: "Not found"}, 404)
+		http.NotFound(w, req)
 		return
 	}
 	p := ps[0]
-	r.render(w, req, start, "shop_show", &pageData{Title: p.Name, Product: view(p), Released: p.ReleasedAt.Format("Jan 2, 2006")}, 200)
+	qv := req.URL.Query()
+	page, _ := strconv.Atoi(qv.Get("page"))
+	r.render(w, req, start, "shop_show", &pageData{Title: p.Name, Product: view(p), Released: p.ReleasedAt.UTC().Format("Jan 2, 2006"),
+		Switch: "/shop/" + p.Slug + canon(qv.Get("tag"), qv.Get("q"), page)}, 200)
+}
+
+type cartEntry struct{ id, qty int64 }
+
+// cartOf decodes the session cart; PHP serializes {id: qty} as a list when ids are sequential, so keys may be ints or strings.
+func cartOf(s *laneshift.Session) []cartEntry {
+	c, ok := s.Get("cart")
+	if !ok {
+		return nil
+	}
+	arr, ok := c.(*laneshift.Array)
+	if !ok {
+		return nil
+	}
+	var out []cartEntry
+	for i, k := range arr.Keys {
+		id, _ := toInt(k)
+		q, _ := toInt(arr.Values[i])
+		out = append(out, cartEntry{id, q})
+	}
+	return out
 }
 
 func (r *renderer) cart(w http.ResponseWriter, req *http.Request) {
 	start := time.Now()
-	d := &pageData{Title: "Cart"}
+	if boot(w, req) {
+		return
+	}
+	d := &pageData{Title: "Cart", Switch: "/cart"}
 	if s := laneshift.FromContext(req.Context()); s != nil {
-		if c, ok := s.Get("cart"); ok {
-			if arr, ok := c.(*laneshift.Array); ok {
-				var ids []any
-				qty := map[int64]int64{}
-				for i, k := range arr.Keys {
-					id, _ := toInt(k)
-					q, _ := toInt(arr.Values[i])
-					qty[id] = q
-					ids = append(ids, id)
-				}
-				if len(ids) > 0 {
-					ps, err := r.products(req.Context(), "WHERE id IN ("+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+") ORDER BY id", ids...)
-					if err != nil {
-						http.Error(w, err.Error(), 500)
-						return
-					}
-					for _, p := range ps {
-						d.Lines = append(d.Lines, cartLine{Product: view(p), Qty: qty[p.ID]})
-					}
-				}
+		entries := cartOf(s)
+		qty := map[int64]int64{}
+		var ids []any
+		for _, e := range entries {
+			qty[e.id] = e.qty
+			ids = append(ids, e.id)
+		}
+		if len(ids) > 0 {
+			ps, err := r.products(req.Context(), "WHERE id IN ("+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+") ORDER BY id", ids...)
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			for _, p := range ps {
+				d.Lines = append(d.Lines, cartLine{Product: view(p), Qty: qty[p.ID]})
 			}
 		}
 	}

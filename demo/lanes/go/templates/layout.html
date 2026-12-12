@@ -11,7 +11,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="topbar-in">
-  <a class="brand" href="{{.URL "/demo/home"}}" aria-label="laneshift demo home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg>laneshift<b>/demo</b></a>
+  <a class="brand" href="/demo/home" aria-label="laneshift demo home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h6l4 6h4M2 9h6M2 15h6l4-6"/></svg>laneshift<b>/demo</b></a>
   <nav class="navbar" aria-label="Main">
     {{range .Nav}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
   </nav>
@@ -27,15 +27,27 @@
 <main id="main">
 {{block "content" .}}{{end}}
 </main>
-{{template "footer" .}}
-<script src="/demo/demo.js"></script>
-</body></html>{{end}}
-{{define "footer"}}<footer class="statusbar" role="status" aria-label="Lane and timing">
+<footer class="statusbar" role="status" aria-label="Lane and timing">
   <div class="statusbar-in">
-    <span title="Lane that rendered this page"><span class="badge go" id="sb-lane">go</span> <span class="hide-s">rendered this page</span></span>
+    <span title="Lane that rendered this page"><span class="badge {{.Lane}}" id="sb-lane">{{.Lane}}</span> <span class="hide-s">rendered this page</span></span>
+    {{if .Switch}}
+    <span class="pills" role="group" aria-label="Render this page with"><span class="hide-s mut">render with</span>{{range .Pills}}<a class="pill {{.Lane}}" data-lane="{{.Lane}}" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{.Lane}}</a>{{end}}</span>
+    {{end}}
     <span>ttfb <b class="ms" id="sb-ttfb">…</b></span>
     <span class="hide-s">load <b class="ms" id="sb-load">…</b></span>
+    {{if .Switch}}
+    <span class="hide-s" id="sb-hist" title="Last 5 loads per lane: ttfb / server render"></span>
+    <button type="button" class="alt cmp-btn" id="cmp-btn" aria-expanded="false" aria-controls="cmp">Compare</button>
+    {{end}}
     <span id="sb-last" class="push" aria-live="polite"><span class="mut">no lane calls yet</span></span>
     <span class="hide-s"><kbd>t</kbd> theme</span>
   </div>
-</footer>{{end}}
+  {{if .Switch}}
+  <div class="cmp" id="cmp" hidden data-path="{{.Switch}}">
+    <div class="cmp-head"><b>Same page, three lanes</b> <span class="mut">fetched 3 warm-up + 20 timed times per lane from this browser; dev machine, includes proxy hop; no caching</span></div>
+    <div class="cmp-body" id="cmp-body"><span class="mut">press Compare</span></div>
+  </div>
+  {{end}}
+</footer>
+<script src="/demo/demo.js"></script>
+</body></html>{{end}}

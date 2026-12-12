@@ -1,8 +1,8 @@
 {{define "content"}}
-<h1>Cart <span class="badge go">go</span></h1>
+<h1>Cart <span class="badge {{.Lane}}">{{.Lane}}</span></h1>
 {{range .Lines}}
 <div class="card">{{.Qty}} × {{.Product.Name}} — ${{.Product.Price}}</div>
-{{else}} <p class="mut">Empty. <a href="{{.URL "/shop"}}">Go shopping.</a></p>
+{{else}} <p class="mut">Empty. <a href="{{.P}}/shop">Go shopping.</a></p>
 {{end}}
 {{if .Lines}}
 <div class="row"><form method="post" action="/checkout"><input type="hidden" name="_token" value="{{.CSRF}}" autocomplete="off"><button>Check out (queues a Laravel job)</button></form>
