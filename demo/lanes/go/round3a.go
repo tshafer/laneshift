@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -166,6 +167,10 @@ func (r *round3a) hashMake(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, map[string]any{"lane": "go", "hash": h, "needs_rehash": r.hash.NeedsRehash(h)})
 }
 
+var demoBcrypt = regexp.MustCompile(`^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$`)
+
+func bcryptCost(h string) int { n, _ := strconv.Atoi(h[4:6]); return n }
+
 func (r *round3a) hashCheck(w http.ResponseWriter, req *http.Request) {
 	var in struct {
 		Plain string `json:"plain"`
@@ -175,13 +180,19 @@ func (r *round3a) hashCheck(w http.ResponseWriter, req *http.Request) {
 		reply(w, 400, map[string]any{"lane": "go", "error": "bad json"})
 		return
 	}
+	if !demoBcrypt.MatchString(in.Hash) || bcryptCost(in.Hash) > 12 {
+		// Hash.Check would burn 2^cost rounds for whatever cost the caller wrote into the hash.
+		reply(w, 422, map[string]any{"lane": "go", "error": "Only bcrypt hashes up to cost 12 are accepted by the demo."})
+		return
+	}
 	reply(w, 200, map[string]any{"lane": "go", "match": r.hash.Check(in.Plain, in.Hash), "needs_rehash": r.hash.NeedsRehash(in.Hash)})
 }
 
 // demoRules are the rules the validation page posts against, identical in PHP and Go.
 var demoRules = []laneshift.FieldRule{
 	{Field: "name", Rules: "required|string|min:2|max:40"},
-	{Field: "email", Rules: "required|email|unique:users,email"},
+	{Field: "email", Rules: "required|email"},
+	{Field: "slug", Rules: "required|alpha_dash|max:40|unique:products,slug"},
 	{Field: "age", Rules: "required|integer|between:18,120"},
 	{Field: "website", Rules: "nullable|url"},
 	{Field: "password", Rules: "required|string|min:8|confirmed"},

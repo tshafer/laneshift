@@ -17,7 +17,8 @@ class Round3GoController extends Controller
     /** The rules the validation page posts against; the Go lane uses the same list. */
     public const RULES = [
         'name' => 'required|string|min:2|max:40',
-        'email' => 'required|email|unique:users,email',
+        'email' => 'required|email',
+        'slug' => 'required|alpha_dash|max:40|unique:products,slug',
         'age' => 'required|integer|between:18,120',
         'website' => 'nullable|url',
         'password' => 'required|string|min:8|confirmed',
@@ -95,6 +96,10 @@ class Round3GoController extends Controller
     public function hashCheck(Request $r)
     {
         $hash = (string) $r->input('hash', '');
+        // Hash::check would spend 2^cost rounds for whatever cost the caller wrote into the hash.
+        if (! preg_match('/^\$2[aby]\$(\d{2})\$[.\/A-Za-z0-9]{53}$/', $hash, $m) || (int) $m[1] > 12) {
+            return response()->json(['lane' => 'php', 'error' => 'Only bcrypt hashes up to cost 12 are accepted by the demo.'], 422)->header('X-Served-By', 'php');
+        }
         try {
             $match = Hash::check((string) $r->input('plain', ''), $hash);
             $rehash = Hash::needsRehash($hash);

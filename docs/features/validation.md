@@ -9,7 +9,7 @@ Rules: required, present, filled, nullable, sometimes, bail, accepted, declined,
 ::: code-group
 ```php [PHP]
 $data = $request->validate([
-    'email' => 'required|email|unique:users,email',
+    'slug' => 'required|alpha_dash|unique:products,slug',
     'items.*.qty' => 'integer|min:1',
 ]);
 ```
@@ -22,7 +22,7 @@ match v.validate() {
 ```
 ```go [Go]
 v := laneshift.ValidatorMake(input, map[string]string{
-    "email":       "required|email|unique:users,email",
+    "slug":        "required|alpha_dash|unique:products,slug",
     "items.*.qty": "integer|min:1",
 })
 v.DB = &laneshift.SQLPresence{DB: db}

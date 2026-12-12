@@ -53,7 +53,7 @@ Route::prefix('demo')->group(function () {
     Route::get('/resources', [DemoController::class, 'resources'])->name('demo.resources');
 
     // Laravel's side of features 24-27: the Go lane serves the same operations under /lane/go/...
-    Route::prefix('r3')->group(function () {
+    Route::prefix('r3')->middleware('throttle:60,1')->group(function () {
         Route::get('/signed/make', [Round3GoController::class, 'signedMake']);
         Route::get('/signed/dl/{id}', [Round3GoController::class, 'signedDownload'])->name('r3.signed.dl')->middleware('signed');
         Route::post('/crypt', [Round3GoController::class, 'crypt']);
