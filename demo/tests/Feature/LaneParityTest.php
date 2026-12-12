@@ -23,7 +23,7 @@ class LaneParityTest extends TestCase
         }
     }
 
-    private function get(CookieJar $jar, string $url)
+    private function fetch(CookieJar $jar, string $url)
     {
         return Http::withOptions(['cookies' => $jar])->get($this->base.$url);
     }
@@ -47,7 +47,7 @@ class LaneParityTest extends TestCase
     public function test_pages_render_identically_in_every_lane(): void
     {
         $jar = new CookieJar;
-        $shop = $this->get($jar, '/shop')->body();           // starts the shared session
+        $shop = $this->fetch($jar, '/shop')->body();           // starts the shared session
         preg_match('#name="csrf-token" content="([^"]+)"#', $shop, $t);
         preg_match('#/shop/([a-z0-9-]+)"#', $shop, $slug);
         preg_match('#href="/shop\?tag=([^"]+)"#', $shop, $tag);
@@ -56,7 +56,7 @@ class LaneParityTest extends TestCase
         $check = function (string $page) use ($jar) {
             $out = [];
             foreach (['php', 'rust', 'go'] as $l) {
-                $r = $this->get($jar, "/lane/$l$page");
+                $r = $this->fetch($jar, "/lane/$l$page");
                 $this->assertSame(200, $r->status(), "$l $page");
                 $this->assertSame($l, $r->header('X-Served-By'), "$l $page served by");
                 $this->assertMatchesRegularExpression('/^render;dur=\d+(\.\d+)?$/', $r->header('Server-Timing'), "$l $page Server-Timing");
