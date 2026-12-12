@@ -57,7 +57,8 @@ function fileLinks(r){ if(r.data&&r.data.files){const f=r.data.files[r.data.file
 $('up').onclick=async()=>{const f=$('file').files[0]; if(!f){show('#st-out',{ok:false,status:0,lane:'—',ms:0,body:'{"error":"choose a file first"}'});return;}
   const fd=new FormData(); fd.append('file',f); const r=await lane('/lane/go/storage/upload'+diskQ(),{method:'POST',headers:D,body:fd}); show('#st-out',r); fileLinks(r);};
 $('ls').onclick=async()=>{const r=await lane('/lane/go/storage/list'+diskQ()); show('#st-out',r); fileLinks(r);};
-async function probe(label,url){const r=await lane(url); r.body=r.body.slice(0,300); show('#fetch-out',r,`<span class="mut">${esc(label)}</span>`);}
+// signed URLs carry APP_URL's origin, not necessarily this page's: fetch the path only
+async function probe(label,url){const x=new URL(url,location.href); const r=await lane(x.pathname+x.search); r.body=r.body.slice(0,300); show('#fetch-out',r,`<span class="mut">${esc(label)}</span>`);}
 const base=u=>u.split('?')[0];
 $('open-plain').onclick=()=>last&&probe('no signature',base(last.temporary_url));
 $('open-signed').onclick=()=>last&&probe('valid signature',last.temporary_url);

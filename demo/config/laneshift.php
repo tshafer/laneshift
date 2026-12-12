@@ -18,7 +18,7 @@ return [
             'rollback' => ['max_error_rate' => 0.3, 'min_requests' => 10, 'window_seconds' => 60],
         ]],
         ['path' => '/lane/rust/ping', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]],
-        ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'POST']],
+        ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'POST', 'DELETE']], // DELETE: the lab's "clear limiter"
         ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Canary (feature 21): 30% of /lane/go/ping goes to PHP instead, per request; the proxy rolls it back on errors.
         ['path' => '/lane/go/ping', 'lane' => 'go', 'canary' => ['percent' => 30, 'lane' => 'php', 'sticky' => 'none',

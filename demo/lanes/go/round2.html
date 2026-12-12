@@ -78,7 +78,7 @@ const H = {'X-Laneshift-Demo':'1','Content-Type':'application/json'};
 const show = (id, r, body) => { document.getElementById(id).textContent = r.status + ' ' + r.statusText + '\n' + [...r.headers].filter(([k])=>/^(x-ratelimit|retry-after|x-laneshift|traceparent|x-served|refresh)/i.test(k)).map(([k,v])=>k+': '+v).join('\n') + '\n\n' + body; };
 async function call(method, url, id, body, headers) {
   const r = await fetch(url, {method, headers: {...(method==='POST'?H:{}), ...headers}, body: body ? JSON.stringify(body) : undefined});
-  const t = await r.text(); let pretty = t; try { pretty = JSON.stringify(JSON.parse(t), null, 2); } catch {}
+  const t = await r.clone().text(); let pretty = t; try { pretty = JSON.stringify(JSON.parse(t), null, 2); } catch {}
   show(id, r, pretty); return r;
 }
 document.querySelectorAll('[data-call]').forEach(b => b.onclick = () => { const [m,u] = b.dataset.call.split(' '); call(m,u,b.dataset.out); });

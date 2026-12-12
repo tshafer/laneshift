@@ -58,7 +58,8 @@ document.getElementById('phpput').onclick = async () => { show('#upout', await l
 let cur = null;
 document.getElementById('mk').onclick = async () => { await lists(); const f = links.filter(x => x.signed_url).pop(); cur = f ? f.signed_url : null;
   document.getElementById('signout').innerHTML = cur ? `<code style="word-break:break-all">${esc(cur)}</code>` : '<span class="mut">upload something first</span>'; };
-const open_ = async (u, label) => { if (!u) return; const r = await fetch(u); const ct = r.headers.get('content-type') || ''; const by = r.headers.get('x-served-by') || 'rust';
+// signed URLs carry APP_URL's origin (not necessarily this page's); the signature is checked against APP_URL, so fetch the path only
+const open_ = async (u, label) => { if (!u) return; const x = new URL(u, location.href); const r = await fetch(x.pathname + x.search); const ct = r.headers.get('content-type') || ''; const by = r.headers.get('x-served-by') || 'rust';
   document.getElementById('signout').insertAdjacentHTML('beforeend', `<div><span class="badge ${r.ok ? 'ok' : 'bad'}">${label}: HTTP ${r.status}</span> <span class="badge ${by}">answered by ${by}</span> <span class="mut">${esc(ct)}</span></div>`); };
 document.getElementById('openok').onclick = () => open_(cur, 'valid');
 document.getElementById('opentamper').onclick = () => open_(cur && cur.replace(/signature=./, 'signature=0'), 'tampered');

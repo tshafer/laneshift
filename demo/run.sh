@@ -99,6 +99,9 @@ CONF
   octane) start php php artisan octane:start --server="$OCTANE_SERVER" --host=127.0.0.1 --port="$PHP_PORT" --workers=4 ;;
 esac
 start queue php artisan queue:work redis --queue=default --sleep=1 --tries=3
+# A visitor who presses "go down" and leaves must not take the site down for everyone: lift maintenance after ~1-2 minutes, however it was set.
+# ponytail: fixed TTL, also lifts an operator's own `artisan down`; fine for a demo.
+start reaper bash -c 'while sleep 5; do [ -n "$(find storage/framework/down -mmin +1 2>/dev/null)" ] && rm -f storage/framework/down; done'
 start rust env PORT="$RUST_PORT" lanes/rust/target/release/laneshift-demo-rust
 start go env PORT="$GO_PORT" lanes/go/bin/lane-go
 mkdir -p storage/laneshift; : > storage/laneshift/access.jsonl
@@ -126,7 +129,7 @@ cat <<EOF
   Edge (SSE, WS) $B/demo/edge
   Canary rollout  $B/demo/canary
   Response cache  $B/demo/rcache
-  Live console    $B/__laneshift/console
+  Live console    $B/__laneshift/console?token=demo
   Benchmarks      $B/demo/bench
   Doctor          $B/demo/doctor
   Fallback lane   footer "Serve everything with: php | rust | go" on every page (php server: $PHP_LABEL)

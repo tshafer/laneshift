@@ -23,5 +23,5 @@
 @endsection
 @push('scripts')<script>
 topbtn.onclick=async()=>{const r=await lane('/demo/console/top');show('#top-out',r,'');document.querySelector('#top-out pre').textContent=r.data.output;};
-jsonbtn.onclick=async()=>show('#json-out',await fetch('/__laneshift/stats',{headers:{Authorization:'Bearer demo'}}).then(r=>r.json()));
+jsonbtn.onclick=async()=>show('#json-out',{...await lane('/__laneshift/stats',{headers:{Authorization:'Bearer demo'}}),lane:'proxy'});
 </script>@endpush

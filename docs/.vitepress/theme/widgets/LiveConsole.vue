@@ -21,7 +21,22 @@ const ann = ref('')
 // live mode: the proxy's real /__laneshift/stream (SSE, one snapshot per second). The model below only runs when the stack is offline.
 const { st, call } = useLive()
 const isLive = computed(() => st.value.mode === 'live')
-let es: EventSource | undefined
+// The demo stack sets console.token='demo' (demo/config/laneshift.php). EventSource cannot send headers, so read the SSE with fetch.
+const AUTH = { Authorization: 'Bearer demo' }
+let es: AbortController | undefined
+async function follow(signal: AbortSignal) {
+  while (!signal.aborted) {
+    try {
+      const rd = (await fetch(stackBase() + '/__laneshift/stream', { headers: AUTH, signal, cache: 'no-store' })).body!.pipeThrough(new TextDecoderStream()).getReader()
+      let buf = ''
+      for (let r = await rd.read(); !r.done; r = await rd.read()) {
+        const chunks = (buf + r.value).split('\n\n'); buf = chunks.pop()!
+        for (const c of chunks) if (c.startsWith('data: ') && !paused.value) ingest(JSON.parse(c.slice(6)))
+      }
+    } catch { /* aborted, or the stack went away: retry */ }
+    await new Promise((ok) => setTimeout(ok, 2000))
+  }
+}
 function ingest(d: any) {
   state.uptime = Math.round(d.uptime || 0)
   const lanes: Record<string, any> = {}
@@ -34,12 +49,11 @@ function ingest(d: any) {
     canary: r.canary ? (r.canary.rolled_back ? 'rolled_back' : `${r.canary.percent}% → ${r.canary.lane}`) : null, cache_hit_rate: r.cache_hit_rate ?? null, shadow_diff_rate: r.shadow_diff_rate ?? null })) }
 }
 watch(isLive, (v) => {
-  es?.close(); es = undefined
+  es?.abort(); es = undefined
   if (!v) return
   for (const l of LANES) { hist[l].rps = []; hist[l].p95 = [] }
-  call('/__laneshift/stats').then((h) => h && ingest(h.json))
-  es = new EventSource(stackBase() + '/__laneshift/stream')
-  es.onmessage = (e) => { if (!paused.value) ingest(JSON.parse(e.data)) }
+  call('/__laneshift/stats', { headers: AUTH }).then((h) => h?.ok && ingest(h.json))
+  if (typeof window !== 'undefined') follow((es = new AbortController()).signal)
 }, { immediate: true })
 const TRAFFIC = ['/lane/php/ping', '/lane/go/ping', '/lane/rust/products', '/api/v2/products', '/search?q=lamp', '/lane/go/tagged', '/demo/canary-live/hit', '/lane/php/products']
 async function traffic(n = 40) { for (let i = 0; i < n; i++) await call(TRAFFIC[i % TRAFFIC.length] + (i < TRAFFIC.length ? '' : '')) }
@@ -79,7 +93,7 @@ function tick() {
 for (let i = 0; i < H; i++) tick()
 state.uptime = 0
 const timer = window.setInterval(() => { if (!paused.value && !isLive.value) tick() }, 1000)
-onBeforeUnmount(() => { clearInterval(timer); es?.close() })
+onBeforeUnmount(() => { clearInterval(timer); es?.abort() })
 
 const spark = (v: number[], w = 120, h = 30) => {
   const max = Math.max(...v, 1), min = Math.min(...v), span = Math.max(max - min, max * 0.2, 1)

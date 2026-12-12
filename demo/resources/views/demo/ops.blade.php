@@ -12,7 +12,7 @@
 </x-steps>
 
 <h2>Maintenance mode <span id="dstate" class="badge {{ $down ? 'bad' : 'ok' }}">{{ $down ? 'DOWN' : 'up' }}</span></h2>
-<p class="sec-sub"><code>php artisan down --retry=30</code> writes <code>storage/framework/down</code>. PHP, the Rust lane and the Go lane then answer <b>503</b> with <code>Retry-After: 30</code>. This page and <code>/__laneshift/health</code> stay reachable.</p>
+<p class="sec-sub"><code>php artisan down --retry=30</code> writes <code>storage/framework/down</code>. PHP, the Rust lane and the Go lane then answer <b>503</b> with <code>Retry-After: 30</code>. This page and <code>/__laneshift/health</code> stay reachable. So that no visitor can leave the site down, the demo lifts maintenance mode by itself after a minute or two.</p>
 <div class="row"><button id="down">php artisan down</button><button id="up" class="alt">php artisan up</button><button id="probe" class="alt">Probe all lanes</button></div>
 <div class="lanecols">
 @foreach ([['php','/shop'],['rust','/search?q=lamp'],['go','/export/products.json']] as [$l,$u])

@@ -273,7 +273,7 @@ func (r *round3) s3sample(w http.ResponseWriter, req *http.Request) {
 	sample := true
 	name := ""
 	for n, d := range r.cfg.Disks {
-		if d.Driver == "s3" {
+		if d.Driver == "s3" && d.Bucket != "" && d.Key != "" && d.Secret != "" { // Laravel ships an empty `s3` disk
 			name, sample = n, false
 			break
 		}
