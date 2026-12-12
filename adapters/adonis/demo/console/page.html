@@ -16,7 +16,7 @@
   <h1>This page was built by <em id="name">{{lane}}</em></h1>
   <p class="sub">{{runtime}} · rendered in {{ms}} ms</p>
   <nav class="switch" aria-label="Render this page with">
-    <a data-c="node" href="/node/console"><b>Node</b><span>AdonisJS, where you logged in</span></a>
+    <a data-c="node" href="/node/console"><b>AdonisJS</b><span>Node, where you logged in</span></a>
     <a data-c="rust" href="/rust/console"><b>Rust</b><span>axum lane, same session</span></a>
     <a data-c="go" href="/go/console"><b>Go</b><span>net/http lane, same session</span></a>
   </nav>
@@ -63,7 +63,7 @@
 const lane = document.body.dataset.lane
 const csrf = document.body.dataset.csrf
 const lanes = ['node', 'rust', 'go']
-const names = { node: 'Node', rust: 'Rust', go: 'Go' }
+const names = { node: 'AdonisJS', rust: 'Rust', go: 'Go' }
 const $ = (id) => document.getElementById(id)
 
 $('name').textContent = names[lane]

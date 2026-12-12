@@ -60,6 +60,12 @@ for driver in cookie redis database; do
   check "rust whoami has the email" '"email":"demo@example.com"' "$(req $PROXY/rust/whoami)"
   check "go whoami has the email" '"email":"demo@example.com"' "$(req $PROXY/go/whoami)"
 
+  for lane in node rust go; do
+    button=(req $PROXY/$lane/cache/e2e-button -H 'accept: application/json' -H "referer: $PROXY/$lane/console" -d value=button)
+    check "$lane console: 'Try without CSRF token' is refused" '[403]' "$("${button[@]}")"
+    check "$lane console: 'Write' succeeds" '[200]' "$("${button[@]}" -H "x-csrf-token: $token")"
+  done
+
   xsrf=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$WORK/jar")
   for lane in rust go; do
     url=$PROXY/$lane/cache/from-$lane
