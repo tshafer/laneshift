@@ -26,7 +26,7 @@
 <p class="mut">Ranks this app's routes (from <code>route:list</code> and the shadow report) by safety and value of moving them to a lane. Already-mapped routes are skipped.</p>
 @if (!$suggest_raw['available'])<p class="err">{{ $suggest_raw['output'] }}</p>@else
 <div class="card" style="overflow:auto"><table><tr><th>score</th><th>safe</th><th>value</th><th>route</th><th>why</th></tr>
-@forelse ($suggest as $r)<tr><td><strong>{{ $r['score'] }}</strong></td><td>{{ $r['safe'] }}</td><td>{{ $r['value'] }}</td><td><code>{{ $r['methods'] }} {{ $r['route'] }}</code></td><td>{{ implode(', ', $r['why']) }}</td></tr>
+@forelse ($suggest as $r)<tr><td><strong>{{ $r['score'] ?? '-' }}</strong></td><td>{{ $r['safe'] ?? '-' }}</td><td>{{ $r['value'] ?? '-' }}</td><td><code>{{ $r['methods'] }} {{ $r['route'] }}</code></td><td>{{ isset($r['pinned']) ? 'pinned: '.$r['pinned'].' (served by php)' : implode(', ', $r['why']) }}</td></tr>
 @empty<tr><td colspan="5" class="mut">Nothing to suggest. {{ $suggest_raw['code'] ? $suggest_raw['output'] : '' }}</td></tr>@endforelse</table></div>@endif
 
 <h2><code>php artisan laneshift:make:lane rust|go &lt;name&gt;</code></h2>
