@@ -21,7 +21,7 @@
 <p class="sec-sub">Written by <code>php artisan laneshift:models</code>. You never edit these by hand.</p>
 @foreach ($generated as $name=>$code)
 <h3>{{ $name }}</h3>
-@if ($code)<details class="raw" open><summary>source</summary><pre>{{ $code }}</pre></details>@else<p class="err">Not generated yet: run <code>php artisan laneshift:models</code> (run.sh does this).</p>@endif
+@if ($code)<details class="raw" open><summary>source</summary><pre data-hl>{{ $code }}</pre></details>@else<p class="err">Not generated yet: run <code>php artisan laneshift:models</code> (run.sh does this).</p>@endif
 @endforeach
 
 <x-what>

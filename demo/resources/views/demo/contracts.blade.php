@@ -7,10 +7,10 @@
 <div class="card">
  <div class="row" id="ops">@foreach ($ops as $o)<button data-op="{{ $o }}" class="{{ $loop->first ? '' : 'alt' }}">{{ $o }}</button> @endforeach</div>
  <div class="ctgrid">
-  <div><h3>PHP: the contract <small class="mut" id="ph"></small></h3><pre class="out" id="c-php"></pre></div>
+  <div><h3>PHP: the contract <small class="mut" id="ph"></small></h3><pre class="out" id="c-php" data-hl="php"></pre></div>
   <div>
    <div class="row" id="tabs"><button data-t="schema">JSON Schema</button> <button data-t="rust" class="alt">Rust</button> <button data-t="go" class="alt">Go</button> <button data-t="formrequest" class="alt">PHP request</button></div>
-   <pre class="out" id="c-gen"></pre>
+   <pre class="out" id="c-gen" data-hl></pre>
   </div>
  </div>
 </div>
@@ -27,7 +27,7 @@
  <h2>Break the contract</h2>
  <p class="mut">Pick an edit; <code>laneshift:contracts:diff</code> compares it with the committed <code>contracts/openapi.json</code> and exits non-zero on a breaking change, so CI stops the merge.</p>
  <div class="row"><button data-b="rename">Rename total_cents to total</button> <button data-b="required" class="alt">Add a required request field</button> <button data-b="status" class="alt">Change create 201 to 200</button></div>
- <pre class="out" id="brk">$ php artisan laneshift:contracts:diff --git=main</pre>
+ <pre class="out" id="brk" data-hl="shell">$ php artisan laneshift:contracts:diff --git=main</pre>
 </div>
 <style>.ctgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.ctgrid pre{max-height:520px;overflow:auto;font-size:12px;background:var(--secondary);padding:12px;border:1px solid var(--border);margin:6px 0}.mx{border-collapse:collapse;margin:10px 0;font:12px var(--font-mono)}.mx th,.mx td{border:1px solid var(--border);padding:4px 10px;text-align:left}.okc{color:var(--ok)}.badc{color:var(--bad)}</style>
 @endsection

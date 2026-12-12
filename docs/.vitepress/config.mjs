@@ -6,6 +6,8 @@ export default defineConfig({
   base: '/docs/',
   cleanUrls: true,
   appearance: 'dark',
+  // shiki has no Caddyfile grammar; nginx's (directives, blocks, braces, comments) is the closest. env/redis/jsonl map to the nearest bundled ones.
+  markdown: { languageAlias: { caddy: 'nginx', caddyfile: 'nginx', env: 'ini', dotenv: 'ini', redis: 'shellsession', jsonl: 'json' } },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/docs/art/favicon.svg' }],
     ['link', { rel: 'apple-touch-icon', href: '/docs/art/apple-touch-icon.png' }],

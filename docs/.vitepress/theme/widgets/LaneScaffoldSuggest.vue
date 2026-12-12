@@ -59,7 +59,7 @@ const ann = computed(() => ranked.value.length ? `top candidate ${ranked.value[0
       <label v-if="kind === 'rust'" class="wg-check"><input v-model="models" type="checkbox" /> models</label>
     </div>
     <p v-if="err" class="wg-bad" role="alert">✗ {{ err }}</p>
-    <pre v-else class="wg-log" aria-label="scaffold tree">{{ tree }}</pre>
+    <Hl v-else block class="wg-log" aria-label="scaffold tree" lang="tree" :text="tree" />
     <h4 class="wg-label">suggest · routes (simulated traffic and shadow data)</h4>
     <div v-for="(r, i) in routes" :key="i" class="wg-row" style="gap:6px">
       <input v-model="r.uri" class="wg-input" style="width:130px" :aria-label="'route ' + (i + 1) + ' uri'" spellcheck="false" />
