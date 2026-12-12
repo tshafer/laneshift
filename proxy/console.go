@@ -47,6 +47,13 @@ func bearer(r *http.Request) string {
 // the token into sessionStorage and sends it as a bearer header.
 func consoleAllowed(cfgToken string, r *http.Request) bool {
 	if cfgToken == "" {
+		// A local TLS terminator or reverse proxy makes every visitor look like loopback; those add
+		// forwarding headers, so fail closed and demand a token instead.
+		for _, h := range []string{"X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-Ip"} {
+			if r.Header.Get(h) != "" {
+				return false
+			}
+		}
 		return isLoopback(r)
 	}
 	ok := func(got string) bool {

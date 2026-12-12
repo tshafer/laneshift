@@ -78,8 +78,28 @@ func cacheKey(prefix string, r *http.Request, vary []string) string {
 	for _, n := range names {
 		vs = append(vs, n+":"+strings.Join(r.Header.Values(n), ","))
 	}
-	sum := sha1.Sum([]byte(strings.Join([]string{r.Method, r.Host, r.URL.Path, strings.Join(qs, "&"), strings.Join(vs, "\n")}, "|")))
+	sum := sha1.Sum([]byte(strings.Join([]string{r.Method, r.Host, r.URL.Path, strings.Join(qs, "&"), strings.Join(vs, "\n"), fwdIdentity(r)}, "|")))
 	return prefix + "laneshift:rcache:" + hex.EncodeToString(sum[:])
+}
+
+// fwdIdentity is the X-Forwarded-Proto/Host the lane will actually see (only a loopback peer's
+// are honoured, see setForwarded). Lanes build absolute URLs from them, so they are part of the key.
+func fwdIdentity(r *http.Request) string {
+	if !isLoopback(r) {
+		return ""
+	}
+	return r.Header.Get("X-Forwarded-Proto") + "," + r.Header.Get("X-Forwarded-Host")
+}
+
+// hasSessionCookie: a browser session cookie means the lane may personalise the response.
+func hasSessionCookie(r *http.Request) bool {
+	for _, c := range r.Cookies() {
+		n := strings.ToLower(c.Name)
+		if strings.HasSuffix(n, "_session") || strings.HasPrefix(n, "remember_") {
+			return true
+		}
+	}
+	return false
 }
 
 func tagKey(prefix, tag string) string { return prefix + "laneshift:rctag:" + tag }
@@ -101,6 +121,9 @@ func cacheableRequest(r *http.Request, c *CacheCfg) bool {
 	if r.Header.Get("Authorization") != "" && !varies(c.Vary, "Authorization") {
 		return false
 	}
+	if hasSessionCookie(r) && !varies(c.Vary, "Cookie") {
+		return false
+	}
 	if headerHasToken(r.Header, "Cache-Control", "no-cache") || headerHasToken(r.Header, "Cache-Control", "no-store") {
 		return false
 	}
@@ -108,13 +131,22 @@ func cacheableRequest(r *http.Request, c *CacheCfg) bool {
 }
 
 // cacheableResponse: 200, no Set-Cookie, not encoded, not private/no-store, not a stream, bounded size.
-func cacheableResponse(resp *http.Response) bool {
+func cacheableResponse(resp *http.Response, vary []string) bool {
 	h := resp.Header
 	if resp.StatusCode != http.StatusOK || len(h.Values("Set-Cookie")) > 0 || h.Get("Content-Encoding") != "" || isEventStream(h) {
 		return false
 	}
 	if headerHasToken(h, "Cache-Control", "no-store") || headerHasToken(h, "Cache-Control", "private") {
 		return false
+	}
+	// An upstream Vary must be covered by the route's vary list, or the entry could be served to the wrong visitor.
+	for _, v := range h.Values("Vary") {
+		for _, n := range strings.Split(v, ",") {
+			n = strings.TrimSpace(n)
+			if n == "*" || (n != "" && !strings.EqualFold(n, "Accept-Encoding") && !varies(vary, n)) {
+				return false
+			}
+		}
 	}
 	return resp.ContentLength <= maxCacheBody
 }
@@ -299,7 +331,7 @@ func (p *Proxy) cacheOnResponse(c *cacheCall, rk string, resp *http.Response, ta
 		count("STALE")
 		return
 	}
-	if !c.eligible || !cacheableResponse(resp) {
+	if !c.eligible || !cacheableResponse(resp, c.cfg.Vary) {
 		resp.Header.Set(cacheStateHdr, "BYPASS")
 		count("BYPASS")
 		return
