@@ -50,6 +50,7 @@
 <x-what>
 <p>The proxy is the one place every request passes, so streaming, tracing and limits live there once instead of in three apps. Each lane still sees the trace id and can add its own spans.</p>
 </x-what>
+<x-lane-views id="lv" path="" title="Ask every lane" />
 </x-demo-page>
 @endsection
 @push('scripts')<script>

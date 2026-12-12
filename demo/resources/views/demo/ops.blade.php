@@ -46,6 +46,7 @@
 <p class="sec-sub"><code>php artisan laneshift:compose</code> previews the generated files.</p>
 <details class="card"><summary>docker-compose.laneshift.yml + Dockerfiles</summary>
 @if (!$compose['available'])<p class="err">{{ $compose['output'] }}</p>@else<pre>{{ $compose['output'] }}</pre>@endif</details>
+<x-lane-views id="lv" path="" title="Ask every lane" />
 </x-demo-page>
 @endsection
 @push('scripts')<script>
