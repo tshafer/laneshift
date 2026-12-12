@@ -16,15 +16,21 @@ type rawConfig struct {
 		URL string `json:"url"`
 	} `json:"lanes"`
 	Routes []struct {
-		Path    string   `json:"path"`
-		Lane    string   `json:"lane"`
-		Methods []string `json:"methods"`
-		Shadow  bool     `json:"shadow"`
+		Path    string     `json:"path"`
+		Lane    string     `json:"lane"`
+		Methods []string   `json:"methods"`
+		Shadow  bool       `json:"shadow"`
+		Limit   *RateLimit `json:"rate_limit"`
 	} `json:"routes"`
 	Shadow *struct {
 		Sample *float64 `json:"sample"`
 		Report string   `json:"report"`
 	} `json:"shadow"`
+	RateLimit *struct {
+		Redis   string     `json:"redis"`
+		Prefix  *string    `json:"prefix"`
+		Default *RateLimit `json:"default"`
+	} `json:"rate_limit"`
 }
 
 type Route struct {
@@ -33,6 +39,7 @@ type Route struct {
 	Lane    string
 	Methods map[string]bool // empty = any
 	Shadow  bool
+	Limit   *RateLimit // nil = inherit RateLimitDefault
 }
 
 type Config struct {
@@ -40,7 +47,12 @@ type Config struct {
 	Routes       []Route
 	ShadowSample float64
 	ShadowReport string
-	hash         [32]byte
+	// Edge rate limit (ARCHITECTURE.md §11). Redis/Prefix may also come from
+	// --redis/--cache-prefix (or REDIS_URL/CACHE_PREFIX), which win over the file.
+	RateLimitRedis   string
+	RateLimitPrefix  *string
+	RateLimitDefault *RateLimit
+	hash             [32]byte
 }
 
 const defaultShadowSample = 0.1
@@ -95,6 +107,12 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 		for _, m := range r.Methods {
 			rt.Methods[strings.ToUpper(m)] = true
 		}
+		if r.Limit != nil {
+			if !r.Limit.valid() {
+				return nil, fmt.Errorf("route %d (%s): rate_limit needs max > 0 and window > 0", i, r.Path)
+			}
+			rt.Limit = r.Limit
+		}
 		c.Routes = append(c.Routes, rt)
 	}
 	if rc.Shadow != nil {
@@ -105,6 +123,12 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 			c.ShadowSample = *s
 		}
 		c.ShadowReport = rc.Shadow.Report
+	}
+	if rl := rc.RateLimit; rl != nil {
+		if rl.Default != nil && !rl.Default.valid() {
+			return nil, fmt.Errorf("rate_limit.default needs max > 0 and window > 0")
+		}
+		c.RateLimitRedis, c.RateLimitPrefix, c.RateLimitDefault = rl.Redis, rl.Prefix, rl.Default
 	}
 	return c, nil
 }

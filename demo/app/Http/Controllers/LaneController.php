@@ -125,4 +125,36 @@ class LaneController extends Controller
             ->orderBy('name')->limit(max(1, min($limit, 100)))->get()
             ->map->toApi()->all();
     }
+
+    /** Echoes the ids the proxy attached, like the Rust and Go lanes do. */
+    public function ping(Request $request)
+    {
+        return response()->json(['lane' => 'php', 'pong' => true, 'request_id' => $request->header('X-Laneshift-Request-Id'),
+            'traceparent' => $request->header('Traceparent'), 'forwarded_for' => $request->header('X-Forwarded-For')]);
+    }
+
+    /** Server-Sent Events: `count` ticks, one every `interval` ms, flushed one by one. */
+    public function sse(Request $request)
+    {
+        $count = max(1, min(60, (int) $request->query('count', 8)));
+        $every = max(50, min(5000, (int) $request->query('interval', 500)));
+        $rid = $request->header('X-Laneshift-Request-Id');
+        set_time_limit(0);
+
+        return response()->stream(function () use ($count, $every, $rid) {
+            for ($i = 1; $i <= $count; $i++) {
+                usleep($every * 1000);
+                echo "id: $i\nevent: tick\ndata: ".json_encode(['lane' => 'php', 'n' => $i, 'of' => $count, 'at' => (int) (microtime(true) * 1000), 'request_id' => $rid])."\n\n";
+                while (ob_get_level() > 0) {
+                    ob_end_flush();
+                }
+                flush();
+                if (connection_aborted()) {
+                    return;
+                }
+            }
+            echo "event: done\ndata: {}\n\n";
+            flush();
+        }, 200, ['Content-Type' => 'text/event-stream', 'Cache-Control' => 'no-cache', 'X-Accel-Buffering' => 'no']);
+    }
 }

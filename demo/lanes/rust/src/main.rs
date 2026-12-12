@@ -3,9 +3,9 @@ mod lab;
 mod models;
 
 use axum::{
-    extract::{FromRef, Query, State},
+    extract::{ws::{Message, WebSocket, WebSocketUpgrade}, FromRef, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode},
-    response::{IntoResponse, Response},
+    response::{sse::{Event, KeepAlive, Sse}, IntoResponse, Response},
     routing::{get, post},
     middleware, Json, Router,
 };
@@ -100,6 +100,9 @@ async fn main() {
         .route("/lane/rust/limited", get(lab::limited).delete(lab::limited_reset))
         .route("/lane/rust/trace", get(lab::trace_info))
         .route("/lane/rust/flags", get(lab::flags))
+        .route("/lane/rust/ping", get(ping))
+        .route("/lane/rust/sse", get(sse))
+        .route("/lane/rust/ws", get(ws))
         .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer));
     let app = Router::new()
         .merge(laneshift::axum_support::health_router())
@@ -271,4 +274,70 @@ async fn queue_push(State(s): State<AppState>, Json(b): Json<QueueBody>) -> Resp
         Ok(id) => reply(200, json!({"lane": "rust", "pushed": true, "target": b.target, "queue": queue, "job": id})),
         Err(e) => fail(e),
     }
+}
+
+// ---- streaming: SSE, WebSocket and /ping, used by the demo's "Edge" page ----
+
+fn hdr(h: &HeaderMap, name: &str) -> Option<String> {
+    h.get(name).and_then(|v| v.to_str().ok()).map(str::to_string)
+}
+
+/// Echoes the ids the proxy attached, proving they reached the lane.
+async fn ping(headers: HeaderMap) -> Response {
+    reply(200, json!({"lane": "rust", "pong": true, "request_id": hdr(&headers, "x-laneshift-request-id"),
+        "traceparent": hdr(&headers, "traceparent"), "forwarded_for": hdr(&headers, "x-forwarded-for")}))
+}
+
+#[derive(Deserialize)]
+struct SseQ {
+    count: Option<u32>,
+    interval: Option<u64>,
+}
+
+/// `count` events, one every `interval` ms, then an explicit `done` event.
+async fn sse(headers: HeaderMap, Query(q): Query<SseQ>) -> Response {
+    let count = q.count.unwrap_or(8).clamp(1, 60);
+    let every = Duration::from_millis(q.interval.unwrap_or(500).clamp(50, 5000));
+    let rid = hdr(&headers, "x-laneshift-request-id");
+    let stream = futures_util::stream::unfold(0u32, move |i| {
+        let rid = rid.clone();
+        async move {
+            if i > count {
+                return None;
+            }
+            tokio::time::sleep(every).await;
+            let ev = if i == count {
+                Event::default().event("done").data("{}")
+            } else {
+                let now = chrono::Utc::now().timestamp_millis();
+                Event::default().id((i + 1).to_string()).event("tick")
+                    .data(json!({"lane": "rust", "n": i + 1, "of": count, "at": now, "request_id": rid}).to_string())
+            };
+            Some((Ok::<_, std::convert::Infallible>(ev), i + 1))
+        }
+    });
+    let mut r = Sse::new(stream).keep_alive(KeepAlive::default()).into_response();
+    r.headers_mut().insert("x-served-by", HeaderValue::from_static("rust"));
+    r
+}
+
+async fn ws(headers: HeaderMap, up: WebSocketUpgrade) -> Response {
+    let rid = hdr(&headers, "x-laneshift-request-id");
+    let tp = hdr(&headers, "traceparent");
+    up.on_upgrade(move |mut sock: WebSocket| async move {
+        let hello = json!({"lane": "rust", "hello": true, "request_id": rid, "traceparent": tp});
+        if sock.send(Message::Text(hello.to_string().into())).await.is_err() {
+            return;
+        }
+        let mut n = 0u32;
+        while let Some(Ok(msg)) = sock.recv().await {
+            if let Message::Text(t) = msg {
+                n += 1;
+                let out = json!({"lane": "rust", "echo": t.as_str(), "n": n, "at": chrono::Utc::now().timestamp_millis()});
+                if sock.send(Message::Text(out.to_string().into())).await.is_err() {
+                    break;
+                }
+            }
+        }
+    })
 }

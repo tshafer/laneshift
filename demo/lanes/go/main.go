@@ -84,6 +84,9 @@ func main() {
 	mux.HandleFunc("POST /lane/go/lock", a.lock)
 	mux.HandleFunc("POST /lane/go/queue", a.queuePush)
 	mux.HandleFunc("GET /lane/go/products", a.productsHandler)
+	mux.HandleFunc("GET /lane/go/ping", a.ping)
+	mux.HandleFunc("GET /lane/go/sse", a.sse)
+	mux.HandleFunc("GET /lane/go/ws", a.ws)
 	mux.HandleFunc("GET /export/products.csv", a.exportCSV)
 	mux.HandleFunc("GET /export/products.json", a.exportJSON)
 

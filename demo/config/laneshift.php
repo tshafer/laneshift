@@ -9,11 +9,20 @@ return [
     // First match wins; PHP is the fallback.
     'routes' => [
         ['path' => '/search*', 'lane' => 'rust'],
+        // Edge rate limit, enforced by the proxy against the same Redis keys Laravel's RateLimiter uses
+        // (5 requests per 20 s per client IP). See the "Edge" demo page.
+        ['path' => '/lane/rust/ping', 'lane' => 'rust', 'rate_limit' => ['max' => 5, 'window' => 20]],
         ['path' => '/lane/rust/*', 'lane' => 'rust', 'methods' => ['GET', 'POST']],
         ['path' => '/export/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         ['path' => '/lane/go/*', 'lane' => 'go', 'methods' => ['GET', 'POST']],
         // Shadowed: Rust answers, the proxy replays to PHP and diffs.
         ['path' => '/api/v2/*', 'lane' => 'rust', 'shadow' => true],
+    ],
+
+    // Read by the proxy (ARCHITECTURE.md §11). Redis URL and cache prefix default to $REDIS_URL / $CACHE_PREFIX.
+    'rate_limit' => [
+        'redis' => 'redis://127.0.0.1:'.env('REDIS_PORT', 6379).'/'.env('REDIS_CACHE_DB', 0),
+        'prefix' => env('CACHE_PREFIX', 'laneshift_demo_cache_'),
     ],
 
     'shadow' => [
