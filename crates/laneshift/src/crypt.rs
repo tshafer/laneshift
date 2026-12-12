@@ -1,0 +1,129 @@
+//! Laravel `Encrypter` (AES-256-CBC with HMAC, AES-256-GCM) and `EncryptCookies` value prefixes.
+use crate::{php, Error, Result};
+use aes::Aes256;
+use aes_gcm::{aead::Aead, Aes256Gcm, KeyInit, Nonce};
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use cbc::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyIvInit};
+use hmac::{Hmac, Mac};
+use rand::RngCore;
+use subtle::ConstantTimeEq;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cipher {
+    Cbc,
+    Gcm,
+}
+
+#[derive(Clone)]
+pub struct Encrypter {
+    /// Current key first, then `APP_PREVIOUS_KEYS`.
+    keys: Vec<[u8; 32]>,
+    cipher: Cipher,
+}
+
+fn parse_key(k: &str) -> Result<[u8; 32]> {
+    let k = k.trim();
+    let raw = match k.strip_prefix("base64:") {
+        Some(b) => B64.decode(b).map_err(|e| Error::Config(format!("APP_KEY base64: {e}")))?,
+        None => k.as_bytes().to_vec(),
+    };
+    raw.try_into().map_err(|_| Error::Config("only 32-byte (AES-256) keys are supported".into()))
+}
+
+impl Encrypter {
+    pub fn new(app_key: &str, previous: &[String], cipher: Cipher) -> Result<Self> {
+        let keys = std::iter::once(app_key).chain(previous.iter().map(String::as_str)).map(parse_key).collect::<Result<_>>()?;
+        Ok(Self { keys, cipher })
+    }
+
+    pub fn encrypt(&self, plain: &[u8]) -> Result<String> {
+        let key = &self.keys[0];
+        let mut j = serde_json::Map::new();
+        let mut iv = [0u8; 16];
+        rand::thread_rng().fill_bytes(&mut iv);
+        match self.cipher {
+            Cipher::Cbc => {
+                let ct = cbc::Encryptor::<Aes256>::new(key.into(), &iv.into()).encrypt_padded_vec_mut::<Pkcs7>(plain);
+                let (iv, value) = (B64.encode(iv), B64.encode(ct));
+                j.insert("mac".into(), mac(key, &iv, &value).into());
+                j.insert("iv".into(), iv.into());
+                j.insert("value".into(), value.into());
+                j.insert("tag".into(), "".into());
+            }
+            Cipher::Gcm => {
+                let iv = &iv[..12];
+                let mut ct = Aes256Gcm::new(key.into()).encrypt(Nonce::from_slice(iv), plain).map_err(|e| Error::Crypt(e.to_string()))?;
+                let tag = ct.split_off(ct.len() - 16);
+                j.insert("iv".into(), B64.encode(iv).into());
+                j.insert("value".into(), B64.encode(ct).into());
+                j.insert("mac".into(), "".into());
+                j.insert("tag".into(), B64.encode(tag).into());
+            }
+        }
+        Ok(B64.encode(serde_json::to_vec(&j)?))
+    }
+
+    /// Decrypt a Laravel payload, trying every configured key.
+    pub fn decrypt(&self, payload: &str) -> Result<Vec<u8>> {
+        let bad = |m: &str| Error::Crypt(m.into());
+        let j: serde_json::Value = serde_json::from_slice(&B64.decode(payload.trim()).map_err(|_| bad("payload not base64"))?)?;
+        let f = |n: &str| j.get(n).and_then(|v| v.as_str()).ok_or_else(|| bad("payload missing field"));
+        let (iv_s, val_s) = (f("iv")?, f("value")?);
+        let (iv, ct) = (B64.decode(iv_s).map_err(|_| bad("iv"))?, B64.decode(val_s).map_err(|_| bad("value"))?);
+        let tag = j.get("tag").and_then(|v| v.as_str()).unwrap_or("");
+        for key in &self.keys {
+            if !tag.is_empty() {
+                let mut buf = ct.clone();
+                buf.extend(B64.decode(tag).map_err(|_| bad("tag"))?);
+                if iv.len() == 12 {
+                    if let Ok(p) = Aes256Gcm::new(key.into()).decrypt(Nonce::from_slice(&iv), buf.as_slice()) {
+                        return Ok(p);
+                    }
+                }
+            } else if bool::from(mac(key, iv_s, val_s).as_bytes().ct_eq(f("mac")?.as_bytes())) && iv.len() == 16 {
+                if let Ok(p) = cbc::Decryptor::<Aes256>::new(key.into(), iv.as_slice().into()).decrypt_padded_vec_mut::<Pkcs7>(&ct) {
+                    return Ok(p);
+                }
+            }
+        }
+        Err(bad("could not decrypt payload (bad key, MAC or tag)"))
+    }
+
+    /// Encrypt a cookie value the way `EncryptCookies` does (HMAC prefix, not serialized).
+    pub fn encrypt_cookie(&self, name: &str, value: &str) -> Result<String> {
+        let key = &self.keys[0];
+        self.encrypt(format!("{}|{}", cookie_prefix(name, key), value).as_bytes())
+    }
+
+    /// Decrypt and validate a cookie / `X-XSRF-TOKEN` value (percent-decoded first). `None` if invalid.
+    pub fn decrypt_cookie(&self, name: &str, raw: &str) -> Option<String> {
+        let v = percent_encoding::percent_decode_str(raw).decode_utf8().ok()?;
+        let mut plain = self.decrypt(&v).ok()?;
+        // Cookies encrypted with `serialize=true` carry a PHP serialized string.
+        if plain.starts_with(b"s:") {
+            if let Ok(php::Value::Str(s)) = php::unserialize(&plain) {
+                plain = s;
+            }
+        }
+        let plain = String::from_utf8(plain).ok()?;
+        let (prefix, value) = plain.split_once('|')?;
+        self.keys
+            .iter()
+            .any(|k| bool::from(cookie_prefix(name, k).as_bytes().ct_eq(prefix.as_bytes())))
+            .then(|| value.to_string())
+    }
+}
+
+fn mac(key: &[u8; 32], iv: &str, value: &str) -> String {
+    let mut m = <Hmac<sha2::Sha256> as Mac>::new_from_slice(key).unwrap();
+    m.update(iv.as_bytes());
+    m.update(value.as_bytes());
+    hex::encode(m.finalize().into_bytes())
+}
+
+/// `CookieValuePrefix::create` without the trailing `|`.
+fn cookie_prefix(name: &str, key: &[u8; 32]) -> String {
+    let mut m = <Hmac<sha1::Sha1> as Mac>::new_from_slice(key).unwrap();
+    m.update(format!("{name}v2").as_bytes());
+    hex::encode(m.finalize().into_bytes())
+}
