@@ -6,7 +6,7 @@ const L: Record<Exclude<Lang, 'text'>, [string, string][]> = {
   php: [['c', '//[^\\n]*|#[^\\n]*|/\\*[\\s\\S]*?\\*/'], ['s', `'(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*"`], ['v', '\\$\\w+'], ['k', kw('function fn return if else elseif foreach for while match new use namespace class extends implements static public private protected const echo throw try catch null true false array abstract final')], ['t', '\\b[A-Z]\\w*(?=::|\\s*\\(|\\b)'], ['f', '\\b\\w+(?=\\()'], ['n', '\\b\\d[\\d_.]*\\b'], ['p', '->|=>|::']],
   rust: [['c', '//[^\\n]*|/\\*[\\s\\S]*?\\*/'], ['s', `b?"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)'`], ['k', kw('fn let mut pub use mod struct enum impl trait for in if else match return async await move ref self Self crate where const static as loop while break continue unsafe dyn true false None Some Ok Err')], ['t', '\\b[A-Z]\\w*\\b|\\b(?:u8|u16|u32|u64|usize|i32|i64|f64|bool|str|String|Vec|Option|Result)\\b'], ['f', '\\b\\w+(?=\\(|!)'], ['n', '\\b\\d[\\d_.]*\\b'], ['p', '->|=>|::|\\?']],
   go: [['c', '//[^\\n]*|/\\*[\\s\\S]*?\\*/'], ['s', '`[^`]*`|"(?:[^"\\\\]|\\\\.)*"'], ['k', kw('func package import return if else for range switch case default go defer chan map struct interface type var const select nil true false break continue')], ['t', '\\b[A-Z]\\w*\\b|\\b(?:string|int|int64|uint|bool|byte|error|any|float64)\\b'], ['f', '\\b\\w+(?=\\()'], ['n', '\\b\\d[\\d_.]*\\b'], ['p', ':=|<-|\\.\\.\\.']],
-  json: [['key', '"(?:[^"\\\\]|\\\\.)*"(?=\\s*:)'], ['s', '"(?:[^"\\\\]|\\\\.)*"'], ['n', '-?\\b\\d[\\d.eE+-]*\\b'], ['k', '\\b(?:true|false|null)\\b']],
+  json: [['c', '^#[^\\n]*'], ['key', '"(?:[^"\\\\]|\\\\.)*"(?=\\s*:)'], ['s', '"(?:[^"\\\\]|\\\\.)*"'], ['n', '-?\\b\\d[\\d.eE+-]*\\b'], ['k', '\\b(?:true|false|null)\\b']],
   shell: [['c', '(?:^|\\s)#[^\\n]*'], ['s', `'[^']*'|"(?:[^"\\\\]|\\\\.)*"`], ['v', '\\$\\{?\\w+\\}?'], ['f', '^(?:\\$ )?(?:curl|php|artisan|redis-cli|cargo|go|npm|git|laneshift\\S*)\\b'], ['k', '\\s--?[A-Za-z][\\w-]*'], ['n', '\\b\\d+\\b'], ['p', '\\||&&|>>?']],
   html: [['c', '<!--[\\s\\S]*?-->'], ['t', '<!DOCTYPE[^>]*>'], ['k', '</?[A-Za-z][\\w:-]*'], ['f', '\\s[\\w:@.-]+(?==)'], ['s', `"[^"]*"|'[^']*'`], ['p', '/?>'], ['v', '&[#\\w]+;']],
   rules: [['c', '#[^\n]*'], ['key', '^[ \\t]*[\\w.*\\-]+(?=[ \\t]*=>)'], ['p', '=>|\\|'], ['s', '(?<=:)[^|\\n]+'], ['p', ':'], ['f', '\\b[A-Za-z_]+(?=[:|]|[ \\t]*$)']],
@@ -47,7 +47,7 @@ export function guess(hint: string | undefined, text: string): Lang {
   if (/\.html?$|^html$/.test(h)) return 'html'
   if (/ya?ml|compose/.test(h)) return 'yaml'
   if (/^(sh|shell|bash|curl|cli|artisan|terminal)$/.test(h)) return 'shell'
-  const t = text.trimStart()
+  const t = text.trimStart().replace(/^(?:#[^\n]*\n)+/, '')  // leading # comment lines don't hide what follows
   if (/^<!doctype html|^<html|^<(?:div|p|ul|section|body|head|form|span|a|svg|script)\b/i.test(t)) return 'html'
   if (/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \S+(?: HTTP\/[\d.]+)?$/m.test(t.split('\n')[0]) || /^HTTP\/[\d.]+ \d{3}/.test(t)) return 'http'
   if (/^[A-Za-z_][\w.*]*\s*=>\s*[a-z_]+(?:[:|\n]|$)/.test(t)) return 'rules'
