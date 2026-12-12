@@ -418,6 +418,21 @@
             "glyph": "broadcasting"
         },
         {
+            "key": "inertia",
+            "group": "frameworks",
+            "title": "Inertia",
+            "desc": "One page served by PHP, Rust or Go.",
+            "see": "The same Inertia page rendered by each lane, with a form that posts back.",
+            "href": "/demo/inertia",
+            "lanes": [
+                "php",
+                "rust",
+                "go"
+            ],
+            "docs": "features/inertia",
+            "glyph": "inertia"
+        },
+        {
             "key": "livewire",
             "group": "frameworks",
             "title": "Livewire",

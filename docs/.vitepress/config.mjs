@@ -58,8 +58,9 @@ export default defineConfig({
         { text: '27. Resources and pagination', link: '/features/resources' },
         { text: '28. Storage and broadcasting', link: '/features/storage' },
         { text: '29. Fallback lane', link: '/features/fallback-lane' },
-        { text: '31. Contracts and lane attributes', link: '/features/contracts' },
         { text: '30. Livewire stays on PHP', link: '/features/livewire' },
+        { text: '31. Contracts and lane attributes', link: '/features/contracts' },
+        { text: '32. Inertia', link: '/features/inertia' },
       ]},
       { text: 'Guides', items: [
         { text: 'Migration guide', link: '/migration' },

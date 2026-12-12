@@ -1,0 +1,34 @@
+{
+    "name": "inertia-json",
+    "component": "Users/Index",
+    "version": "v1",
+    "props": {
+        "users": [
+            {
+                "id": 1,
+                "name": "Ann <b>é</b>"
+            }
+        ],
+        "title": "Users",
+        "price": 1.5,
+        "none": null,
+        "on": true
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/users/?page=2",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Index\",\"props\":{\"errors\":{},\"users\":[{\"id\":1,\"name\":\"Ann <b>\\u00e9<\\/b>\"}],\"title\":\"Users\",\"price\":1.5,\"none\":null,\"on\":true},\"url\":\"\\/users\\/?page=2\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}"
+    }
+}

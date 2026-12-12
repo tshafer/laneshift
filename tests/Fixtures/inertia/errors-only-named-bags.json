@@ -1,0 +1,37 @@
+{
+    "name": "errors-only-named-bags",
+    "component": "Users/Create",
+    "version": "v1",
+    "props": [],
+    "request": {
+        "method": "GET",
+        "uri": "/users/create",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        },
+        "session": {
+            "errors": {
+                "a": {
+                    "x": [
+                        "ax"
+                    ]
+                },
+                "b": {
+                    "y": [
+                        "by"
+                    ]
+                }
+            }
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Create\",\"props\":{\"errors\":{\"a\":{\"x\":\"ax\"},\"b\":{\"y\":\"by\"}}},\"url\":\"\\/users\\/create\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}"
+    }
+}
