@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httputil"
+	"sort"
 	"sync"
 	"time"
 )
@@ -131,9 +132,14 @@ func (p *Proxy) fallbackStatus(cfg *Config, w http.ResponseWriter, r *http.Reque
 	}
 	n := p.fb.failovers
 	p.fb.mu.Unlock()
+	lanes := make([]string, 0, len(cfg.Lanes))
+	for name := range cfg.Lanes {
+		lanes = append(lanes, name)
+	}
+	sort.Strings(lanes)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"lane": lane, "source": source, "configured": cfg.FallbackLane, "cookie": cfg.FallbackCookie,
+	_ = json.NewEncoder(w).Encode(map[string]any{"lane": lane, "source": source, "configured": cfg.FallbackLane, "cookie": cfg.FallbackCookie, "lanes": lanes,
 		"failover": cfg.FallbackFailover, "failovers": n, "served": served})
 }
 

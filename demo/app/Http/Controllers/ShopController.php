@@ -156,7 +156,7 @@ class ShopController extends Controller
     {
         $lane = $request->cookie(config('laneshift.fallback_cookie'));
 
-        return in_array($lane, ['php', 'rust', 'go'], true) ? $lane : app(Fallback::class)->effective(app(RouteMap::class));
+        return $lane === 'php' || isset(config('laneshift.lanes')[$lane ?? '']) ? $lane : app(Fallback::class)->effective(app(RouteMap::class));
     }
 
     private function lines(array $cart)

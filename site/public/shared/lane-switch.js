@@ -25,13 +25,12 @@
 .lsw summary::-webkit-details-marker{display:none}.lsw summary::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c,#888)}
 .lsw details>div{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:min(290px,80vw);margin:0;padding:10px;line-height:1.5;white-space:normal;text-transform:none;letter-spacing:0;color:var(--foreground,CanvasText);background:var(--card,Canvas);border:1px solid var(--edge,#8886);border-radius:4px;box-shadow:0 8px 30px #0005}
 .lsw p{margin:0;font:inherit}.lsw details>div .lsw-pick{display:block;margin-bottom:8px}
-.lsw [data-lane=php]{--c:var(--lane-php,var(--php,#8892bf))}.lsw [data-lane=rust]{--c:var(--lane-rust,var(--rust,#dea584))}.lsw [data-lane=go]{--c:var(--lane-go,var(--go,#00add8))}
 .lsw-float{position:fixed;left:10px;bottom:10px;z-index:70;padding:5px;background:var(--card,Canvas);color:var(--foreground,CanvasText);border-radius:4px}.lsw-float details>div{right:auto;left:0;top:auto;bottom:calc(100% + 6px)}
 @media(max-width:699px){.lsw summary span{display:none}.lsw summary{padding:0 6px}}`
 
   const el = document.createElement('span')
   el.className = 'lsw'
-  el.innerHTML = `<span class="lsw-pick"><select aria-label="Serve the whole site with" title="Serve the whole site with this lane (only for you)">${['php', 'rust', 'go'].map((l) => `<option value="${l}">${l}</option>`).join('')}</select></span>`
+  el.innerHTML = `<span class="lsw-pick"><select aria-label="Serve the whole site with" title="Serve the whole site with this lane (only for you)"></select></span>`
     + '<details><summary aria-live="polite"><b></b><span></span></summary><div><p></p></div></details>'
   const select = el.querySelector('select'), pick = el.firstElementChild, badge = el.querySelector('details')
   // phones: the header has no room for both, so the menu moves inside the badge's popover
@@ -41,8 +40,8 @@
   place()
 
   function why({ lane, pin, failover }) {
-    if (pin) return `Pinned to PHP: ${NAMES[pin] || pin.replaceAll('`', '')}.`
-    if (failover) return `The ${failover} lane failed, so the proxy retried this request on PHP.`
+    if (pin) return `Pinned to ${lane}: ${NAMES[pin] || pin.replaceAll('`', '')}.`
+    if (failover) return `The ${failover} lane failed, so the proxy retried this request on ${lane}.`
     if (lane !== state.lane) return `This URL has its own route to the ${lane} lane. Your choice (${state.lane}) applies to every URL without one.`
     return state.source === 'cookie' ? `Served by the lane you picked. Other visitors are not affected.` : `Served by the site's default lane.`
   }
@@ -51,7 +50,7 @@
     select.disabled = !state.cookie
     badge.hidden = !answered && !phone.matches
     if (!answered) return
-    badge.dataset.lane = answered.lane
+    badge.style.setProperty('--c', `var(--lane-${answered.lane},var(--${answered.lane},#888))`) // a lane with no colour is grey
     el.querySelector('b').textContent = answered.lane
     el.querySelector('summary span').textContent = answered.pin ? 'pinned' : answered.failover ? 'failover' : 'answered'
     el.querySelector('p').textContent = `The ${answered.lane} lane answered this page. ${why(answered)}`
@@ -70,7 +69,7 @@
 
   select.addEventListener('change', () => {
     document.cookie = `${state.cookie}=${select.value}; Path=/; Max-Age=31536000; SameSite=Lax`
-    const prefixed = location.pathname.match(/^\/lane\/(?:php|rust|go)(\/(?:shop|cart).*)$/) // a lane-prefixed shop page would ignore the choice
+    const prefixed = location.pathname.match(new RegExp(`^/lane/(?:${state.lanes.join('|')})(/(?:shop|cart).*)$`)) // a lane-prefixed shop page would ignore the choice
     if (prefixed) location.href = prefixed[1] + location.search
     else location.reload()
   })
@@ -78,6 +77,7 @@
   // no proxy (a static host): there are no lanes to switch, so show nothing
   fetch('/__laneshift/fallback', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject())).then(async (s) => {
     state = s
+    select.append(...s.lanes.map((l) => new Option(l))) // the proxy says which lanes exist
     window.laneshiftFallback = s.lane
     answered = fromNavigation() || await fromHeaders().catch(() => null)
     mount(); paint()

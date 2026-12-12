@@ -43,10 +43,18 @@ class ServeAllParityTest extends TestCase
             ->merge($docs)->merge(['/shared/header.js', '/shared/lane-switch.js', '/shared/select.js', '/checkout', '/order/1'])->unique()->values()->all();
     }
 
+    /** Every lane the proxy knows, the origin first (it is the baseline). */
+    private function lanes(): array
+    {
+        static $lanes;
+
+        return $lanes ??= array_values(array_unique(['php', ...Http::get($this->base.'/__laneshift/fallback')->json('lanes')]));
+    }
+
     /** null = this visitor's lane answers; else [lane, pinned] */
     private function fixedLane(string $path): ?array
     {
-        if (preg_match('#^/lane/(php|rust|go)/#', $path, $m) && $m[1] !== 'php') {
+        if (preg_match('#^/lane/([a-z0-9_-]+)/#', $path, $m) && in_array($m[1], $this->lanes(), true) && $m[1] !== 'php') {
             return [$m[1], false];
         }
         foreach ([...ServeMatrix::PINNED, ['/demo/livewire', 'GET', ''], ['/livewire*', 'any', '']] as [$glob, $methods]) {
@@ -113,7 +121,7 @@ class ServeAllParityTest extends TestCase
         $baseline = [];
         $errors = [];
         $phpOwn = ['/demo/', '/favicon.ico', '/robots.txt', '/build/']; // under lane=php these come from public/ via php -S, not Laravel
-        foreach ([['php', false], ['rust', false], ['go', false], ['php', true], ['rust', true], ['go', true]] as [$lane, $login]) {
+        foreach (collect([false, true])->crossJoin($this->lanes()) as [$login, $lane]) {
             $who = $login ? 'user' : 'guest';
             $jar = $this->visitor($lane, $login);
             $queue = $this->pages();
@@ -180,7 +188,7 @@ class ServeAllParityTest extends TestCase
         $php = $this->visitor('php');
         $expected = $uris->mapWithKeys(fn ($u) => [$u => $this->fetch($php, $u)->status()]);
         $errors = [];
-        foreach (['rust', 'go'] as $lane) {
+        foreach (array_diff($this->lanes(), ['php']) as $lane) {
             $jar = $this->visitor($lane);
             foreach ($uris as $u) {
                 $r = $this->fetch($jar, $u);

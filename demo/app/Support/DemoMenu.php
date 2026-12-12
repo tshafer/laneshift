@@ -65,7 +65,7 @@ class DemoMenu
         static $sym;
         if ($sym === null) {
             $sym = [];
-            foreach (['site/dist/art', 'site/public/art'] as $d) {
+            foreach (['site/public/art', 'site/dist/art'] as $d) { // source first: run.sh exports pages before it rebuilds dist
                 if (is_file($f = base_path("../$d/demo-iso.svg"))) {
                     preg_match_all('#<symbol id="dmi-([^"]+)"[^>]*>(.*?)</symbol>#s', file_get_contents($f), $m, PREG_SET_ORDER);
                     foreach ($m as $x) {
