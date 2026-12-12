@@ -153,6 +153,27 @@ fn contracts_data(uri: &Uri, req: &HeaderMap) -> Response {
 }
 
 /// Router fallback: every GET/HEAD no other route claims.
+/// One exported page filled for this visitor: guest or user variant, CSRF token, email, lane.
+async fn render(s: &AppState, set: &PageSet, sess: Option<&Session>) -> std::io::Result<String> {
+    let (mut file, mut csrf, mut uid, mut email) = (&set.guest, String::new(), String::new(), String::new());
+    if let Some(x) = sess {
+        csrf = x.csrf_token.clone().unwrap_or_default();
+        if let Some(id) = x.user_id {
+            if let Ok(Some(e)) = sqlx::query_scalar::<_, String>("SELECT email FROM users WHERE id = ?1").bind(id).fetch_optional(&s.pool).await {
+                (file, uid, email) = (&set.user, id.to_string(), e);
+            }
+        }
+    }
+    Ok(fill(&std::fs::read_to_string(dir().join(file))?, &csrf, &uid, &email))
+}
+
+/// The exported page at `path`, for handlers that put their own content into it.
+pub async fn shell(s: &AppState, headers: &HeaderMap, path: &str) -> Option<String> {
+    let m = manifest()?;
+    let sess = Session::load(&s.ls, headers).await.ok().filter(|x| x.exists);
+    render(s, m.pages.get(path)?, sess.as_ref()).await.ok()
+}
+
 pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers: HeaderMap) -> Response {
     if method != Method::GET && method != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
@@ -173,18 +194,9 @@ pub async fn serve(State(s): State<AppState>, method: Method, uri: Uri, headers:
             let enc: String = next.bytes().map(|c| if c.is_ascii_alphanumeric() || b"-_.~".contains(&c) { (c as char).to_string() } else { format!("%{c:02X}") }).collect();
             return (StatusCode::FOUND, [(header::LOCATION, format!("/lane/boot?next={enc}")), (header::HeaderName::from_static("x-served-by"), LANE.to_string())]).into_response();
         }
-        let (mut file, mut csrf, mut uid, mut email) = (&set.guest, String::new(), String::new(), String::new());
-        if let Some(x) = &sess {
-            csrf = x.csrf_token.clone().unwrap_or_default();
-            if let Some(id) = x.user_id {
-                if let Ok(Some(e)) = sqlx::query_scalar::<_, String>("SELECT email FROM users WHERE id = ?1").bind(id).fetch_optional(&s.pool).await {
-                    (file, uid, email) = (&set.user, id.to_string(), e);
-                }
-            }
-        }
-        return match std::fs::read_to_string(dir().join(file)) {
+        return match render(&s, set, sess.as_ref()).await {
             Ok(html) => {
-                let mut r = fill(&html, &csrf, &uid, &email).into_response();
+                let mut r = html.into_response();
                 let h = r.headers_mut();
                 h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=UTF-8"));
                 h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache, private"));

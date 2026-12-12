@@ -28,7 +28,7 @@ fn inertia() -> &'static Inertia {
             let css: String = e["css"].as_array().into_iter().flatten().filter_map(|c| c.as_str())
                 .map(|c| format!("<link rel=\"stylesheet\" href=\"/build/{c}\">\n")).collect();
             let js = e["file"].as_str().map(|f| format!("<script type=\"module\" src=\"/build/{f}\"></script>\n")).unwrap_or_default();
-            format!("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Inertia · laneshift demo</title>\n{css}{js}<script src=\"/shared/lane-switch.js\" defer></script>\n</head>\n<body>\n{}</body>\n</html>\n", p.tag())
+            format!("{css}{js}{}", p.tag()) // goes into the exported shell (page)
         });
         Inertia::new(InertiaConfig { public_dir: Some("public".into()), root_view, ..Default::default() })
     })
@@ -98,7 +98,14 @@ async fn page(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Respon
         .set("stats", Prop::defer(move || json!({"by_lane": by_lane}), "default"))
         .value("old", if old.as_object().is_some_and(|o| o.is_empty()) { json!({}) } else { old })
         .value("served_ms", (t.elapsed().as_secs_f64() * 100_000.0).round() / 100.0);
-    let res = inertia().finish(&req, inertia().render(&req, "Demo/Items", props));
+    let mut res = inertia().finish(&req, inertia().render(&req, "Demo/Items", props));
+    if res.headers.get("content-type").and_then(|v| v.to_str().ok()).is_some_and(|c| c.starts_with("text/html")) {
+        // a full page load, not an Inertia visit
+        let Some(shell) = crate::pages::shell(&s, &headers, "/demo/inertia/shell").await else {
+            return (StatusCode::SERVICE_UNAVAILABLE, "inertia page shell not exported: run php artisan demo:export-pages").into_response();
+        };
+        res.body = shell.replacen("<!--ls-inertia-->", &res.body, 1);
+    }
     if let Err(e) = st.commit(&s.ls, &session.id, &res).await {
         eprintln!("inertia commit: {e}");
     }

@@ -39,6 +39,7 @@ class ServeMatrix
         '/demo/canary' => ['Round3Controller@canary', 'static shell (route from config), state read and written by /lane/*/canary/*'],
         '/demo/canary-live' => ['ProxyDemoController@canary', 'static shell, state read and written by /lane/*/canary/*'],
         '/demo/contracts' => ['ContractsDemoController@index', 'static shell; lanes serve /demo/contracts/data from PHP output captured at export time'],
+        '/demo/inertia/shell' => ['view inertia', 'the layout around /demo/inertia; the lanes put their own Inertia data and Vite tags in it'],
         '/demo/livewire' => ['routes/livewire.php', 'static shell; the counter is a PHP-pinned fragment (/demo/livewire/counter) and /livewire/update'],
     ];
 
