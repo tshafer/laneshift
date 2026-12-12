@@ -54,6 +54,11 @@
     "rust",
     "go"
   ],
+  "fallback": [
+    "php",
+    "rust",
+    "go"
+  ],
   "inertia": [
     "php",
     "rust",

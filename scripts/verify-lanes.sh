@@ -195,7 +195,8 @@ for f in "$HERE"/scripts/verify-lanes.d/*.sh; do [ -f "$f" ] && . "$f"; done
 pk none
 
 # ---- the Demo menu's lane badges come from these results ----
-python3 - "$RES" "$HERE/demo/config/demo-lanes.json" "$WRITE" <<'PY' || fail=$((fail+1))
+PAGES=$(php -r 'foreach (include $argv[1] as $g) foreach ($g as $p) if (is_array($p) && isset($p["key"], $p["lanes"])) echo $p["key"], " "; ' "$HERE/demo/config/demo-pages.php" 2>/dev/null)
+python3 - "$RES" "$HERE/demo/config/demo-lanes.json" "$WRITE" "$PAGES" <<'PY' || fail=$((fail+1))
 import json, sys, collections, os
 res, out, write = sys.argv[1], sys.argv[2], sys.argv[3] == '1'
 st = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
@@ -203,6 +204,15 @@ for line in open(res):
     k, l, r = line.split()
     st[k][l][0 if r == 'ok' else 1] += 1
 lanes = {k: [l for l in ('php', 'rust', 'go') if v[l][0] and not v[l][1]] for k, v in sorted(st.items())}
+# every demo page must run in all three lanes. The one exception is listed here, with its reason; anything else missing a lane FAILS.
+PHP_ONLY = {'livewire': 'Livewire components only run in PHP; the proxy pins them there'}
+gaps = []
+assert len(sys.argv[4].split()) >= 20, 'could not read the page list from demo-pages.php'
+for k in sys.argv[4].split():
+    want_l = ['php'] if k in PHP_ONLY else ['php', 'rust', 'go']
+    if lanes.get(k) != want_l:
+        gaps.append('%s: proved %s, need %s' % (k, lanes.get(k), want_l))
+for g in gaps: print('FAIL  page missing a lane: ' + g)
 want = json.dumps(lanes, indent=2) + "\n"
 have = open(out).read() if os.path.exists(out) else ''
 if write:
@@ -213,7 +223,8 @@ elif have != want:
         a, b = lanes.get(k), json.loads(have or '{}').get(k)
         if a != b: print('        %s: committed %s, proved %s' % (k, b, a))
     sys.exit(1)
-else:
+if gaps: sys.exit(1)
+if not write and have == want:
     print('PASS  demo-lanes.json matches the proven lanes (%d pages)' % len(lanes))
 PY
 
