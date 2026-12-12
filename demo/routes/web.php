@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Route;
 // / is the marketing site (site/dist); the demo's own home lives at /demo/home.
 Route::get('/', [DemoController::class, 'site']);
 Route::get('/assets/{path}', fn (string $path) => app(DemoController::class)->site('assets/'.$path))->where('path', '[A-Za-z0-9._\-/]+');
+// Shared header assets (site/public/shared), reachable from every app on this origin.
+Route::get('/shared/{path}', fn (string $path) => app(DemoController::class)->site('shared/'.$path))->where('path', '[A-Za-z0-9._\-]+');
 Route::get('/favicon.svg', fn () => app(DemoController::class)->site('favicon.svg'));
 // /demo itself is public/demo/ (static assets): php -S answers 404 for a bare directory, so home is /demo/home.
 Route::get('/demo/home', [DemoController::class, 'home'])->name('home');

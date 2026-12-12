@@ -6,6 +6,7 @@ import BenchResults from './BenchResults.vue'
 import './tokens.css'
 import './console.css'
 import { registerWidgets } from './widgets/register'
+import './shared-header.css'
 
 export default {
   extends: DefaultTheme,

@@ -137,3 +137,13 @@ tr:last-child td{border-bottom:0}
 .js .rv{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
 .js .rv.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}.badge.live::before{animation:none}.pkt{display:none}}
+
+/* sub-bar: the demo's own pages, under the shared header (/shared/header.css) */
+.subbar{position:sticky;top:52px;z-index:40;border-bottom:1px solid var(--border);background:var(--card)}
+.subbar-in{display:flex;align-items:center;gap:12px;max-width:1280px;margin:0 auto;padding-inline:16px}
+.subbar-links{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.subbar-links a{position:relative;flex:none;display:flex;align-items:center;height:36px;padding:0 10px;font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted-foreground);text-decoration:none}
+.subbar-links a:hover,.subbar-links a[aria-current]{color:var(--foreground)}
+.subbar-links a[aria-current]{box-shadow:inset 0 -2px 0 var(--signal)}
+.subbar form{display:inline;margin:0}.subbar .logout{flex:none}
+@media(min-width:1100px){.subbar-in{padding-inline:24px}}
