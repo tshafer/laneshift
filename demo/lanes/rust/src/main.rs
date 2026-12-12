@@ -1,5 +1,6 @@
 //! Rust lane of the laneshift demo shop. Serves /search and /lane/rust/* (and the shadowed /api/v2/*).
 mod lab;
+mod media;
 mod models;
 
 use axum::{
@@ -100,6 +101,16 @@ async fn main() {
         .route("/lane/rust/limited", get(lab::limited).delete(lab::limited_reset))
         .route("/lane/rust/trace", get(lab::trace_info))
         .route("/lane/rust/flags", get(lab::flags))
+        .route("/lane/rust/upload", post(media::upload))
+        .route("/lane/rust/uploads", get(media::uploads))
+        .route("/lane/rust/uploads/delete", post(media::delete_upload))
+        .route("/lane/rust/signed/{*path}", get(media::signed_file))
+        .route("/lane/rust/s3/presign", get(media::s3_presign))
+        .route("/lane/rust/broadcast", post(media::send))
+        .route("/lane/rust/broadcast/auth", post(media::auth))
+        .route("/lane/rust/broadcast/log", get(media::log))
+        .route("/lane/rust/broadcast/ws", get(media::ws))
+        .route("/apps/{app_id}/events", post(media::receive))
         .route("/lane/rust/ping", get(ping))
         .route("/lane/rust/sse", get(sse))
         .route("/lane/rust/ws", get(ws))

@@ -555,6 +555,27 @@ fn channel_auth_matches_laravel_pusher_broadcaster() {
 }
 
 #[test]
+fn server_side_verification_accepts_the_php_sdk_and_rejects_tampering() {
+    let rx = pusher_receiver("app-1", "reverb-key", "reverb-secret");
+    php_bcast(rx.port, json!(["orders"]), json!({"id": 1}));
+    let (req, _) = rx.got.lock().unwrap().remove(0);
+    let b = bcast(1);
+    let q: Vec<(String, String)> = req.query.split('&').map(|p| p.split_once('=').unwrap()).map(|(k, v)| (k.into(), v.into())).collect();
+    let now = Utc::now().timestamp();
+    b.verify_request("POST", &req.path, &q, &req.body, now).unwrap();
+    assert!(b.verify_request("POST", &req.path, &q, b"{\"x\":1}", now).unwrap_err().contains("body_md5"));
+    assert!(b.verify_request("POST", "/apps/other/events", &q, &req.body, now).unwrap_err().contains("auth_signature"));
+    assert!(b.verify_request("POST", &req.path, &q, &req.body, now + 5000).unwrap_err().contains("window"));
+    // subscription auth produced by Laravel verifies; a different socket or channel does not
+    let php = r3b("auth", json!({"key": "reverb-key", "secret": "reverb-secret", "app_id": "app-1", "channel": "presence-room.1", "socket_id": "1.2", "user_id": 5, "info": {"n": 1}}));
+    let (auth, data) = (php["auth"].as_str().unwrap(), php["channel_data"].as_str().unwrap());
+    assert!(b.verify_auth("presence-room.1", "1.2", auth, Some(data)));
+    assert!(!b.verify_auth("presence-room.1", "1.3", auth, Some(data)));
+    assert!(!b.verify_auth("presence-room.2", "1.2", auth, Some(data)));
+    assert!(!b.verify_auth("presence-room.1", "1.2", auth, Some("{\"user_id\":\"6\"}")));
+}
+
+#[test]
 fn channel_name_rules() {
     use laneshift::broadcast::{normalize_channel_name as n, ChannelKind as K};
     assert_eq!(K::of("private-a"), K::Private);

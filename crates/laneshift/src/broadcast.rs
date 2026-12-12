@@ -189,6 +189,42 @@ impl Broadcast {
         Ok(last)
     }
 
+    /// Server side of the HTTP API (what Reverb/Pusher do): check `auth_key`, `auth_version`, `body_md5`, a
+    /// timestamp within 600 s and the HMAC over `METHOD\npath\nsorted-query`. `query` excludes nothing: pass it all.
+    pub fn verify_request(&self, method: &str, path: &str, query: &[(String, String)], body: &[u8], now: i64) -> std::result::Result<(), String> {
+        let mut q: Vec<(String, String)> = query.to_vec();
+        let sig = q.iter().position(|(k, _)| k == "auth_signature").map(|i| q.remove(i).1).ok_or("missing auth_signature")?;
+        let get = |k: &str| q.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str()).ok_or(format!("missing {k}"));
+        if get("auth_key")? != self.cfg.key {
+            return Err("unknown auth_key".into());
+        }
+        if get("auth_version")? != "1.0" {
+            return Err("unsupported auth_version".into());
+        }
+        if get("body_md5")? != hex::encode(Md5::digest(body)) {
+            return Err("body_md5 does not match the body".into());
+        }
+        let ts: i64 = get("auth_timestamp")?.parse().map_err(|_| "bad auth_timestamp")?;
+        if (ts - now).abs() > 600 {
+            return Err("auth_timestamp is outside the 600 s window".into());
+        }
+        q.sort();
+        let sts = format!("{method}\n{path}\n{}", q.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&"));
+        use subtle::ConstantTimeEq;
+        if bool::from(sign(&self.cfg.secret, &sts).as_bytes().ct_eq(sig.as_bytes())) { Ok(()) } else { Err("auth_signature does not match".into()) }
+    }
+
+    /// What a Pusher server checks when a client subscribes to a private/presence channel.
+    pub fn verify_auth(&self, channel: &str, socket_id: &str, auth: &str, channel_data: Option<&str>) -> bool {
+        use subtle::ConstantTimeEq;
+        let msg = match channel_data {
+            Some(d) => format!("{socket_id}:{channel}:{d}"),
+            None => format!("{socket_id}:{channel}"),
+        };
+        let want = format!("{}:{}", self.cfg.key, sign(&self.cfg.secret, &msg));
+        bool::from(want.as_bytes().ct_eq(auth.as_bytes()))
+    }
+
     /// `validAuthenticationResponse`: `{"auth":"<key>:<sig>"}`; presence channels add `channel_data`
     /// (`{"user_id":..,"user_info":..}`, signed as `socket:channel:channel_data`). Public channels are refused
     /// like Laravel (they never reach the auth endpoint). Whether the user may join is the caller's decision.

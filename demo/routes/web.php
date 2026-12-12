@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\Round3Controller;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +47,9 @@ Route::prefix('demo')->group(function () {
     Route::post('/edge/limiter/hit', [DemoController::class, 'edgeLimiterHit']);
     Route::post('/edge/limiter/clear', [DemoController::class, 'edgeLimiterClear']);
     Route::get('/bench', [DemoController::class, 'bench'])->name('demo.bench');
+    Route::get('/rust-storage', [MediaController::class, 'storage'])->name('demo.rust-storage');
+    Route::get('/rust-storage/file/{path}', [MediaController::class, 'file'])->where('path', 'uploads/[A-Za-z0-9._-]+');
+    Route::get('/rust-broadcast', [MediaController::class, 'broadcast'])->name('demo.rust-broadcast');
 });
 
 // Round 3 (PHP side): canary, response cache with tag invalidation, live console
@@ -80,6 +84,8 @@ Route::prefix('lane/php')->group(function () {
     Route::get('/search', [LaneController::class, 'search']);
     Route::get('/ping', [LaneController::class, 'ping']);
     Route::get('/sse', [LaneController::class, 'sse']);
+    Route::get('/storage/list', [MediaController::class, 'list']);
+    Route::post('/storage/put', [MediaController::class, 'put']);
 });
 
 // Shadow-diffed endpoint: the proxy sends it to Rust and replays it to this action.
