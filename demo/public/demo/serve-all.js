@@ -9,6 +9,13 @@
     if (row) { row.className = s.lane; const b = row.querySelector('.badge'); b.className = 'badge ' + s.lane; b.textContent = s.lane; } pills.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lane === s.lane)));
     note.textContent = `serving unmatched routes from ${s.lane} (${s.source})` + (s.failovers ? `, ${s.failovers} failover${s.failovers > 1 ? 's' : ''} to php` : ''); };
   const state = () => fetch('/__laneshift/fallback', { cache: 'no-store' }).then((r) => { if (!r.ok) throw 0; return r.json(); });
+  // which PHP server is behind "php" (header set by demo/run.sh from PHP_SERVER): never assumed, always read
+  fetch('/lane/php/ping', { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => {
+    const s = r.headers.get('X-Laneshift-Php-Server') || 'unknown php server';
+    window.laneshiftPhpServer = s; document.getElementById('sa-php').textContent = 'php server: ' + s;
+    const cmp = document.getElementById('cmp'); // the render-lane Compare panel, when present
+    if (cmp && !cmp.querySelector('.php-server')) cmp.insertAdjacentHTML('beforeend', `<p class="mut php-server">PHP measured on: ${esc(s)}</p>`);
+  }).catch(() => {});
   state().then(paint).catch(() => { note.textContent = 'needs the laneshift proxy (see demo/run.sh)'; pills.forEach((b) => (b.disabled = true)); });
   pills.forEach((b) => (b.onclick = async () => {
     pills.forEach((p) => (p.disabled = true)); note.textContent = `switching to ${b.dataset.lane}…`;
