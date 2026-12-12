@@ -1,13 +1,13 @@
 @extends('layout')
 @section('title','Signed URLs')
 @section('content')
-<x-pb.page docs="/docs/features/signed-urls-rust" docs-label="Signed URLs" next="/demo/crypt-rust" next-label="Crypt and Hash" title="Signed URLs" :lanes="['php','rust','go']" mod="pb-crypto" eyebrow="Security"
+<x-pb.page docs="/docs/features/signed-urls-rust" docs-label="Signed URLs" next="/demo/crypt" next-label="Crypt and Hash" title="Signed URLs" :lanes="['php','rust','go']" mod="pb-crypto" eyebrow="Security"
   :terms="['signed URL' => 'A link with a stamp (the <code>signature</code>) built from the link and a secret. Change the link and the stamp no longer fits.', 'HMAC-SHA256' => 'The recipe for the stamp: <code>hmac_sha256(url, APP_KEY)</code> over the URL with its query sorted.', 'APP_PREVIOUS_KEYS' => 'Older secrets still accepted, so rotating the key does not break links already handed out.', 'verifier' => 'The lane that checks the stamp. Any lane can, because they share the secret.']">
   <x-slot:promise>PHP, Rust and Go stamp links the same way, so either can check the other's work. Sign a download link, verify it in a lane of your choice, then change the file name and see it refused.</x-slot:promise>
 
 <x-steps>
 <li><b>Sign a download link</b>PHP signs with URL::temporarySignedRoute; Rust with Signed::make; Go with Signed.Make.</li>
-<li><b>Verify it, then tamper</b>Both lanes follow the same rules (hasValidSignature).</li>
+<li><b>Verify it, then tamper</b>Every lane follows the same rules (hasValidSignature).</li>
 <li><b>Every signer against every verifier</b>Nine combinations, each with an untouched and a tampered link.</li>
 </x-steps>
 
@@ -20,7 +20,7 @@
     <div id="signed" class="card out"><span class="mut">nothing signed yet</span></div>
   
   <h2>Verify it, then tamper</h2>
-<p class="sec-sub">Both lanes follow the same rules (<code>hasValidSignature</code>). Changing the file name breaks the stamp, so the second button should shake red.</p>
+<p class="sec-sub">All three lanes follow the same rules (<code>hasValidSignature</code>). Changing the file name breaks the stamp, so the second button should shake red.</p>
     <div class="row">verifier: <select id="verifier"><option>php</option><option>rust</option><option>go</option></select>
      <button id="verify">Verify the link</button> <button id="tamper" class="alt">Change the file name, then verify</button> <button id="dl" class="alt">Open the real download route</button></div>
     <div id="vout" class="card out"><span class="mut">sign a link first</span></div>
@@ -29,7 +29,7 @@
 <p class="sec-sub">Nine combinations, each with an untouched and a tampered link. The grid should read valid, then rejected, on every row.</p>
     <div class="row"><button id="matrix">Run all nine (and a tampered link each)</button></div>
     <div class="card"><table id="mtable"><tr><th>Signed by</th><th>Verified by</th><th>Untouched</th><th>Tampered</th></tr></table></div>
-    <p class="pb-hint">Expired links fail too: sign one for 3 seconds, wait, verify. <code>/lane/php/signed/download/{id}</code> uses Laravel's <code>signed</code> middleware; the Rust route checks the same thing. Both answer 403.</p>
+    <p class="pb-hint">Expired links fail too: sign one for 3 seconds, wait, verify. <code>/lane/php/signed/download/{id}</code> uses Laravel's <code>signed</code> middleware; the Rust and Go routes check the same thing. All answer 403.</p>
   
 <x-what>
 <p>PHP, Rust and Go build the stamp with the same recipe, so the grid is all green for untouched links and all red for tampered ones, whoever signed and whoever checked.</p>
@@ -39,6 +39,8 @@
 @push('scripts')<script>
 let link = null;
 const q = (id) => document.getElementById(id).value;
+const here = document.getElementById('sb-lane').textContent.trim(), other = here === 'php' ? 'rust' : 'php'; // the lane that rendered this page
+document.getElementById('signer').value = here; document.getElementById('verifier').value = other;
 const sign = (l) => lane(`/lane/${l}/signed/link?name=${encodeURIComponent(q('fname'))}&ttl=${encodeURIComponent(q('ttl'))}`);
 const verify = (l, url) => lane(`/lane/${l}/signed/verify`, {method: 'POST', json: {url}});
 const tamper = (url) => url.replace(/name=[^&]*/, 'name=stolen.txt');

@@ -1,7 +1,7 @@
 @extends('layout')
 @section('title','Crypt and Hash')
 @section('content')
-<x-pb.page docs="/docs/features/crypt-hash-rust" docs-label="Crypt and Hash" next="/demo/validation-rust" next-label="Validation" title="Crypt and Hash" :lanes="['php','rust','go']" mod="pb-crypto" eyebrow="Security"
+<x-pb.page docs="/docs/features/crypt-hash-rust" docs-label="Crypt and Hash" next="/demo/validation" next-label="Validation" title="Crypt and Hash" :lanes="['php','rust','go']" mod="pb-crypto" eyebrow="Security"
   :terms="['encrypt / decrypt' => 'Scramble text with a secret key, and unscramble it again. Without the key the bytes are noise.', 'payload' => 'The scrambled package: the data, a one-time value, and a tamper check, packed together.', 'encrypted cookie' => 'A cookie the browser stores but cannot read. Only the lanes with the key can.', 'hash' => 'A one-way scramble for passwords (bcrypt, argon2id): checkable, never reversible.']">
   <x-slot:promise>Laravel's <code>Encrypter</code> and <code>Hash</code>, in PHP, Rust and Go. Whatever one lane produces, the other reads: payloads, encrypted cookies and password hashes.</x-slot:promise>
 
@@ -38,6 +38,9 @@
 @endsection
 @push('scripts')<script>
 const v = (id) => document.getElementById(id).value;
+const here = document.getElementById('sb-lane').textContent.trim(), other = here === 'php' ? 'rust' : 'php'; // the lane that rendered this page
+for (const id of ['encl', 'cset', 'hl']) document.getElementById(id).value = here;
+for (const id of ['decl', 'cget', 'hc']) document.getElementById(id).value = other;
 document.getElementById('enc').onclick = async () => {
   const e = await lane(`/lane/${v('encl')}/crypt/encrypt`, {method: 'POST', json: {text: v('text')}});
   show('#eout', e);
@@ -54,9 +57,11 @@ document.getElementById('ck').onclick = async () => {
   show('#cg', g, `<span class="badge ${g.data && g.data.value ? 'ok' : 'bad'}">${g.data && g.data.value ? 'read OK' : 'rejected'}</span>`);
 };
 document.getElementById('ckx').onclick = async () => {
-  // a client-side cookie of the same name overrides nothing the lane trusts: the MAC fails and the value is null
-  document.cookie = 'lane_note=' + encodeURIComponent('eyJpdiI6IkFBQUEiLCJ2YWx1ZSI6IkJCQkIiLCJtYWMiOiJub3BlIiwidGFnIjoiIn0=') + '; path=/';
+  // the lane's cookie is HttpOnly (script cannot overwrite it), so add a forged one with a longer path, which is sent first
+  const forged = 'lane_note=' + encodeURIComponent('eyJpdiI6IkFBQUEiLCJ2YWx1ZSI6IkJCQkIiLCJtYWMiOiJub3BlIiwidGFnIjoiIn0=') + `; path=/lane/${v('cget')}/crypt`;
+  document.cookie = forged;
   const g = await lane(`/lane/${v('cget')}/crypt/cookie`);
+  document.cookie = forged + '; max-age=0';
   show('#cg', g, `<span class="badge ${g.data && g.data.value ? 'ok' : 'bad'}">${g.data && g.data.value ? 'read OK' : 'forged cookie rejected'}</span>`);
 };
 document.getElementById('hs').onclick = async () => {
