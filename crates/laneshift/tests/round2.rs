@@ -129,7 +129,7 @@ async fn sanctum_fixture(sanctum_cfg: J) -> (laneshift::Laneshift, String, J) {
         {"user": 1, "name": "old", "created_ago": 120},
         {"user": 2, "name": "fresh-expiry", "abilities": ["read", "write"], "expires": 3600},
     ]}));
-    let l = ls(json!({"database": {"url": format!("sqlite://{db}")}, "sanctum": sanctum_cfg})).await;
+    let l = ls(json!({"database": {"url": format!("sqlite://{db}")}, "sanctum": with(json!({"user_model": "Fixture\\User"}), sanctum_cfg)})).await;
     (l, db, tokens)
 }
 
@@ -182,6 +182,21 @@ async fn sanctum_expiration_minutes_and_last_used_tracking() {
     assert!(sanctum::find_token(&l, &plain(&t, 3)).await.unwrap().is_none(), "created 120 min ago, expiration 60");
     assert!(sanctum::find_token(&l, &plain(&t, 0)).await.unwrap().is_some());
     assert!(php("sanctum_check", json!({"db": db, "token": plain(&t, 0)}))["last_used_at"].is_null(), "tracking off");
+}
+
+#[tokio::test]
+async fn sanctum_user_id_needs_the_user_model_and_an_existing_user() {
+    let (l, _db, t) = sanctum_fixture(json!({})).await;
+    let mine = headers(&[("authorization", &format!("Bearer {}", plain(&t, 1)))]);
+    assert_eq!(l.authenticate(&mine).await.unwrap().user_id(), Some(2));
+    // Same token, but this lane only trusts a different model as "the user": the id must not be confused.
+    let (other, _db, t) = sanctum_fixture(json!({"user_model": "App\\Models\\Team"})).await;
+    let h = headers(&[("authorization", &format!("Bearer {}", plain(&t, 1)))]);
+    let a = other.authenticate(&h).await.unwrap();
+    assert!(matches!(a, Auth::Token(_)) && a.user_id().is_none(), "{a:?}");
+    // Deleted user: Sanctum rejects the token, so do we.
+    sqlx::query("DELETE FROM users WHERE id = 2").execute(l.db().unwrap()).await.unwrap();
+    assert!(matches!(l.authenticate(&mine).await.unwrap(), Auth::Guest));
 }
 
 #[tokio::test]

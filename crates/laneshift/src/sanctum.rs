@@ -1,7 +1,8 @@
 //! Laravel Sanctum personal access tokens, checked the way `Laravel\Sanctum\Guard` does:
 //! `Authorization: Bearer <id>|<plain>` -> row `id` in `personal_access_tokens` -> `hash_equals(token, sha256(plain))`,
 //! then `expires_at` / `sanctum.expiration`. A session user (cookie) wins over a bearer token, as in Sanctum.
-//! Not checked: that the tokenable row still exists, `tokenable_type` provider matching, UUID/ULID tokenable ids.
+//! A token only yields a user id when its `tokenable_type` is `sanctum.user_model`, and that user row must exist (as
+//! Sanctum requires). Not checked: other tokenable models' rows, UUID/ULID tokenable ids.
 //! Timestamps are compared in UTC; Laravel stores them in `app.timezone`, so keep that UTC.
 use crate::{Error, Laneshift, Result, Session};
 use http::HeaderMap;
@@ -14,6 +15,9 @@ pub struct AccessToken {
     pub id: i64,
     pub tokenable_type: String,
     pub tokenable_id: i64,
+    /// `Some(tokenable_id)` only when the token belongs to the configured user model (`sanctum.user_model`);
+    /// tokens issued to any other model never count as a user, so ids of different models can't be confused.
+    pub user_id: Option<i64>,
     pub name: String,
     pub abilities: Vec<String>,
 }
@@ -38,7 +42,7 @@ impl Auth {
     pub fn user_id(&self) -> Option<i64> {
         match self {
             Auth::Session(s) => s.user_id,
-            Auth::Token(t) => Some(t.tokenable_id),
+            Auth::Token(t) => t.user_id,
             Auth::Guest => None,
         }
     }
@@ -119,13 +123,20 @@ pub async fn find_token(ls: &Laneshift, bearer: &str) -> Result<Option<AccessTok
     let id = row.try_get::<i64, _>(0).or_else(|_| row.try_get::<i32, _>(0).map(i64::from))?;
     let abilities: Vec<String> =
         row.try_get::<Option<String>, _>(5)?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    let token = AccessToken {
-        id,
-        tokenable_type: row.try_get(1)?,
-        tokenable_id: row.try_get::<i64, _>(2).or_else(|_| row.try_get::<i32, _>(2).map(i64::from))?,
-        name: row.try_get(3)?,
-        abilities,
-    };
+    let tokenable_type: String = row.try_get(1)?;
+    let tokenable_id = row.try_get::<i64, _>(2).or_else(|_| row.try_get::<i32, _>(2).map(i64::from))?;
+    let mut user_id = None;
+    if tokenable_type == cfg.user_model {
+        if !cfg.users_table.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+            return Err(Error::Config("bad users table name".into()));
+        }
+        let q = format!("SELECT 1 FROM {} WHERE id = {}", cfg.users_table, ls.ph(1));
+        if sqlx::query(&q).bind(tokenable_id).fetch_optional(pool).await?.is_none() {
+            return Ok(None); // Sanctum: a token whose tokenable is gone is invalid
+        }
+        user_id = Some(tokenable_id);
+    }
+    let token = AccessToken { id, tokenable_type, tokenable_id, user_id, name: row.try_get(3)?, abilities };
     if cfg.track_last_used_at {
         let q = format!("UPDATE {} SET last_used_at = {} WHERE id = {}", cfg.table, ts(ls, 1), ls.ph(2));
         sqlx::query(&q).bind(now).bind(id).execute(pool).await?;

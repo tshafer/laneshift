@@ -62,10 +62,19 @@ pub struct SanctumCfg {
     pub expiration: Option<i64>,
     pub track_last_used_at: bool,
     pub table: String,
+    /// `tokenable_type` of the users this lane may treat as the logged-in user (morph alias or class name).
+    pub user_model: String,
+    pub users_table: String,
 }
 impl Default for SanctumCfg {
     fn default() -> Self {
-        Self { expiration: None, track_last_used_at: true, table: "personal_access_tokens".into() }
+        Self {
+            expiration: None,
+            track_last_used_at: true,
+            table: "personal_access_tokens".into(),
+            user_model: "App\\Models\\User".into(),
+            users_table: "users".into(),
+        }
     }
 }
 
