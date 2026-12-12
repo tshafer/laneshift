@@ -158,6 +158,17 @@ func resolve(s staticRule, rel string) string {
 	return ""
 }
 
+// cacheControl is the policy all three lanes use: Vite/VitePress output has content hashes in its names; everything else
+// revalidates, so switching lane and reloading really reaches the new lane.
+func cacheControl(path string) string {
+	for _, p := range []string{"/assets/", "/docs/assets/", "/build/assets/"} {
+		if strings.HasPrefix(path, p) {
+			return "public, max-age=31536000, immutable"
+		}
+	}
+	return "no-cache, public"
+}
+
 func serveFile(w http.ResponseWriter, r *http.Request, file string) {
 	f, err := os.Open(file)
 	if err != nil {
@@ -166,6 +177,7 @@ func serveFile(w http.ResponseWriter, r *http.Request, file string) {
 	}
 	defer f.Close()
 	st, _ := f.Stat()
+	w.Header().Set("Cache-Control", cacheControl(r.URL.Path))
 	if ct, ok := contentTypes[strings.ToLower(filepath.Ext(file))]; ok {
 		w.Header().Set("Content-Type", ct)
 	}

@@ -27,10 +27,12 @@ type rawConfig struct {
 		Limit      *RateLimit `json:"rate_limit"`
 		Canary     *Canary    `json:"canary"`
 		Cache      *CacheCfg  `json:"cache"`
+		Pinned     string     `json:"pinned"` // why an origin route is pinned; sent as X-Laneshift-Pinned
 	} `json:"routes"`
 	Origin           string `json:"origin"`
 	FallbackLane     string `json:"fallback_lane"`
 	FallbackFailover string `json:"fallback_failover"`
+	FallbackCookie   string `json:"fallback_cookie"`
 	Shadow           *struct {
 		Sample *float64 `json:"sample"`
 		Report string   `json:"report"`
@@ -69,7 +71,9 @@ type Config struct {
 	ShadowSample float64
 	// Fallback lane (§29): serves every request no route matches. FallbackFailover names the lane that retries its failed GET/HEAD.
 	FallbackLane, FallbackFailover string
-	ShadowReport                   string
+	// FallbackCookie (opt-in) names a cookie with which one visitor picks their own fallback lane.
+	FallbackCookie string
+	ShadowReport   string
 	// Edge rate limit (ARCHITECTURE.md §11). Redis/Prefix may also come from
 	// --redis/--cache-prefix (or REDIS_URL/CACHE_PREFIX), which win over the file.
 	RateLimitRedis   string
@@ -133,6 +137,7 @@ func ParseConfig(data []byte, originURL string) (*Config, error) {
 	if c.FallbackFailover = rc.FallbackFailover; c.FallbackFailover != "" && c.Lanes[c.FallbackFailover] == nil {
 		return nil, fmt.Errorf("fallback_failover: unknown lane %q", c.FallbackFailover)
 	}
+	c.FallbackCookie = rc.FallbackCookie
 	for i, r := range rc.Routes {
 		if r.Path == "" || !strings.HasPrefix(r.Path, "/") && !strings.HasPrefix(r.Path, "*") {
 			return nil, fmt.Errorf("route %d: path %q must start with / or *", i, r.Path)
@@ -144,6 +149,9 @@ func ParseConfig(data []byte, originURL string) (*Config, error) {
 			return nil, fmt.Errorf("route %d (%s): shadow_lane: unknown lane %q", i, r.Path, r.ShadowLane)
 		}
 		rt := Route{Pattern: r.Path, re: globToRegexp(r.Path), Lane: r.Lane, Shadow: r.Shadow, ShadowLane: r.ShadowLane, Methods: map[string]bool{}}
+		if r.Lane == c.Origin {
+			rt.Pinned = r.Pinned
+		}
 		for _, m := range r.Methods {
 			rt.Methods[strings.ToUpper(m)] = true
 		}
