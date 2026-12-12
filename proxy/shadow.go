@@ -129,11 +129,11 @@ var shadowClient = &http.Client{
 }
 
 // runShadow replays the request against the PHP lane and compares it to the primary result.
-func (p *Proxy) runShadow(cfg *Config, route Route, req *http.Request, reqID string, hdr http.Header, cap *capture, primaryDur time.Duration) {
+func (p *Proxy) runShadow(cfg *Config, route Route, lane string, req *http.Request, reqID string, hdr http.Header, cap *capture, primaryDur time.Duration, done func(diff bool)) {
 	rep := Report{
 		Time: time.Now().UTC().Format(time.RFC3339Nano), RequestID: reqID, Method: req.Method,
 		Path: req.URL.Path, Query: redactQuery(req.URL.RawQuery), Route: route.Pattern,
-		Primary: side{Lane: route.Lane, Status: cap.status, MS: primaryDur.Milliseconds()},
+		Primary: side{Lane: lane, Status: cap.status, MS: primaryDur.Milliseconds()},
 		Shadow:  side{Lane: "php"},
 	}
 	target := *cfg.Lanes["php"]
@@ -158,6 +158,9 @@ func (p *Proxy) runShadow(cfg *Config, route Route, req *http.Request, reqID str
 		rep.Error = err.Error()
 	}
 	rep.LatencyDelta = rep.Primary.MS - rep.Shadow.MS
+	if done != nil {
+		done(err != nil || !rep.StatusMatch || (rep.BodyMatch != nil && !*rep.BodyMatch))
+	}
 	if err := p.reporter.Append(cfg.ShadowReport, rep); err != nil {
 		p.logf("shadow report: %v", err)
 	}

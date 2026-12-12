@@ -1,12 +1,15 @@
 package main
 
 import (
+	"crypto/md5"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -21,6 +24,8 @@ type rawConfig struct {
 		Methods []string   `json:"methods"`
 		Shadow  bool       `json:"shadow"`
 		Limit   *RateLimit `json:"rate_limit"`
+		Canary  *Canary    `json:"canary"`
+		Cache   *CacheCfg  `json:"cache"`
 	} `json:"routes"`
 	Shadow *struct {
 		Sample *float64 `json:"sample"`
@@ -31,6 +36,9 @@ type rawConfig struct {
 		Prefix  *string    `json:"prefix"`
 		Default *RateLimit `json:"default"`
 	} `json:"rate_limit"`
+	Console *struct {
+		Token string `json:"token"`
+	} `json:"console"`
 }
 
 type Route struct {
@@ -40,6 +48,9 @@ type Route struct {
 	Methods map[string]bool // empty = any
 	Shadow  bool
 	Limit   *RateLimit // nil = inherit RateLimitDefault
+	Canary  *Canary    // ARCHITECTURE.md §21
+	Cache   *CacheCfg  // ARCHITECTURE.md §22
+	Key     string     // md5("<METHODS>|<path>"): canary state key and metrics id
 }
 
 type Config struct {
@@ -52,6 +63,7 @@ type Config struct {
 	RateLimitRedis   string
 	RateLimitPrefix  *string
 	RateLimitDefault *RateLimit
+	ConsoleToken     string // §23: when set, the console needs `Authorization: Bearer <token>`
 	hash             [32]byte
 }
 
@@ -113,6 +125,25 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 			}
 			rt.Limit = r.Limit
 		}
+		var ms []string
+		for m := range rt.Methods {
+			ms = append(ms, m)
+		}
+		sort.Strings(ms)
+		sum := md5.Sum([]byte(strings.Join(ms, ",") + "|" + r.Path))
+		rt.Key = hex.EncodeToString(sum[:])
+		if r.Canary != nil {
+			if err := r.Canary.validate(c.Lanes, r.Lane); err != nil {
+				return nil, fmt.Errorf("route %d (%s): canary: %w", i, r.Path, err)
+			}
+			rt.Canary = r.Canary
+		}
+		if r.Cache != nil {
+			if err := r.Cache.validate(); err != nil {
+				return nil, fmt.Errorf("route %d (%s): cache: %w", i, r.Path, err)
+			}
+			rt.Cache = r.Cache
+		}
 		c.Routes = append(c.Routes, rt)
 	}
 	if rc.Shadow != nil {
@@ -129,6 +160,9 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 			return nil, fmt.Errorf("rate_limit.default needs max > 0 and window > 0")
 		}
 		c.RateLimitRedis, c.RateLimitPrefix, c.RateLimitDefault = rl.Redis, rl.Prefix, rl.Default
+	}
+	if rc.Console != nil {
+		c.ConsoleToken = rc.Console.Token
 	}
 	return c, nil
 }

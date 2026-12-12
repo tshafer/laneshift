@@ -50,6 +50,7 @@
  ['/demo/rcache','Response cache','The proxy caches a route; one PHP action invalidates it by tag.','php'],
  ['/demo/console','Live console','Lane latency, route hits, canary and cache state, in the browser and as laneshift:top.','php'],
  ['/demo/storage','Storage, broadcasting, cache tags','Local and S3 disks with signed URLs, multipart uploads, Pusher/Reverb events and auth, response-cache tags, from the Go lane.','go'],
+ ['/demo/canary-live','Live canary rollback','Move the slider from PHP, break the canary lane on purpose, watch the proxy roll back, with the proxy console embedded.','go'],
  ['/demo/bench','Benchmarks','The same endpoint in PHP, Rust and Go through the proxy, measured on this machine.','go'],
  ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.','php'],
  ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.','php'],

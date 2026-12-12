@@ -1,0 +1,242 @@
+{
+    "buckets": [
+        {
+            "key": "",
+            "bucket": 0
+        },
+        {
+            "key": "127.0.0.1",
+            "bucket": 32
+        },
+        {
+            "key": "::1",
+            "bucket": 55
+        },
+        {
+            "key": "203.0.113.9",
+            "bucket": 37
+        },
+        {
+            "key": "eyJpdiI6IkFCQyIsInZhbHVlIjoiWFlaIn0%3D",
+            "bucket": 58
+        },
+        {
+            "key": "laneshift_demo_session",
+            "bucket": 27
+        },
+        {
+            "key": "a",
+            "bucket": 7
+        },
+        {
+            "key": "user-42",
+            "bucket": 35
+        },
+        {
+            "key": "Zm9vYmFy",
+            "bucket": 32
+        },
+        {
+            "key": "ünïcödé",
+            "bucket": 67
+        },
+        {
+            "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "bucket": 83
+        },
+        {
+            "key": "2001:db8::ff00:42:8329",
+            "bucket": 6
+        },
+        {
+            "key": "k0-cfcd208495d565ef66e7dff9f98764da",
+            "bucket": 67
+        },
+        {
+            "key": "k1-c4ca4238a0b923820dcc509a6f75849b",
+            "bucket": 87
+        },
+        {
+            "key": "k2-c81e728d9d4c2f636f067f89cc14862c",
+            "bucket": 82
+        },
+        {
+            "key": "k3-eccbc87e4b5ce2fe28308fd9f2a7baf3",
+            "bucket": 67
+        },
+        {
+            "key": "k4-a87ff679a2f3e71d9181a67b7542122c",
+            "bucket": 29
+        },
+        {
+            "key": "k5-e4da3b7fbbce2345d7772b0674a318d5",
+            "bucket": 55
+        },
+        {
+            "key": "k6-1679091c5a880faf6fb5e6087eb1b2dc",
+            "bucket": 22
+        },
+        {
+            "key": "k7-8f14e45fceea167a5a36dedd4bea2543",
+            "bucket": 59
+        },
+        {
+            "key": "k8-c9f0f895fb98ab9159f51fd0297e236d",
+            "bucket": 64
+        },
+        {
+            "key": "k9-45c48cce2e2d7fbdea1afc51c7c6ad26",
+            "bucket": 24
+        },
+        {
+            "key": "k10-d3d9446802a44259755d38e6d163e820",
+            "bucket": 12
+        },
+        {
+            "key": "k11-6512bd43d9caa6e02c990b0a82652dca",
+            "bucket": 84
+        },
+        {
+            "key": "k12-c20ad4d76fe97759aa27a0c99bff6710",
+            "bucket": 89
+        },
+        {
+            "key": "k13-c51ce410c124a10e0db5e4b97fc2af39",
+            "bucket": 18
+        },
+        {
+            "key": "k14-aab3238922bcc25a6f606eb525ffdc56",
+            "bucket": 29
+        },
+        {
+            "key": "k15-9bf31c7ff062936a96d3c8bd1f8f2ff3",
+            "bucket": 15
+        },
+        {
+            "key": "k16-c74d97b01eae257e44aa9d5bade97baf",
+            "bucket": 30
+        },
+        {
+            "key": "k17-70efdf2ec9b086079795c442636b55fb",
+            "bucket": 17
+        },
+        {
+            "key": "k18-6f4922f45568161a8cdf4ad2299f6d23",
+            "bucket": 62
+        },
+        {
+            "key": "k19-1f0e3dad99908345f7439f8ffabdffc4",
+            "bucket": 44
+        },
+        {
+            "key": "k20-98f13708210194c475687be6106a3b84",
+            "bucket": 64
+        },
+        {
+            "key": "k21-3c59dc048e8850243be8079a5c74d079",
+            "bucket": 71
+        },
+        {
+            "key": "k22-b6d767d2f8ed5d21a44b0e5886680cb9",
+            "bucket": 85
+        },
+        {
+            "key": "k23-37693cfc748049e45d87b8c7d8b9aacd",
+            "bucket": 38
+        },
+        {
+            "key": "k24-1ff1de774005f8da13f42943881c655f",
+            "bucket": 4
+        },
+        {
+            "key": "k25-8e296a067a37563370ded05f5a3bf3ec",
+            "bucket": 62
+        },
+        {
+            "key": "k26-4e732ced3463d06de0ca9a15b6153677",
+            "bucket": 34
+        },
+        {
+            "key": "k27-02e74f10e0327ad868d138f2b4fdd6f0",
+            "bucket": 87
+        },
+        {
+            "key": "k28-33e75ff09dd601bbe69f351039152189",
+            "bucket": 52
+        },
+        {
+            "key": "k29-6ea9ab1baa0efb9e19094440c317e21b",
+            "bucket": 68
+        },
+        {
+            "key": "k30-34173cb38f07f89ddbebc2ac9128303f",
+            "bucket": 95
+        },
+        {
+            "key": "k31-c16a5320fa475530d9583c34fd356ef5",
+            "bucket": 47
+        },
+        {
+            "key": "k32-6364d3f0f495b6ab9dcf8d3b5c6e0b01",
+            "bucket": 58
+        },
+        {
+            "key": "k33-182be0c5cdcd5072bb1864cdee4d3d6e",
+            "bucket": 7
+        },
+        {
+            "key": "k34-e369853df766fa44e1ed0ff613f563bd",
+            "bucket": 64
+        },
+        {
+            "key": "k35-1c383cd30b7c298ab50293adfecb7b18",
+            "bucket": 60
+        },
+        {
+            "key": "k36-19ca14e7ea6328a42e0eb13d585e4c22",
+            "bucket": 88
+        },
+        {
+            "key": "k37-a5bfc9e07964f8dddeb95fc584cd965d",
+            "bucket": 71
+        },
+        {
+            "key": "k38-a5771bce93e200c36f7cd9dfd0e5deaa",
+            "bucket": 54
+        },
+        {
+            "key": "k39-d67d8ab4f4c10bf22aa353e27879133c",
+            "bucket": 61
+        }
+    ],
+    "route_keys": [
+        {
+            "methods": [],
+            "path": "/canary/*",
+            "key": "ad30467ac5f1dc1d7f065ba1b82a814b"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "path": "/search*",
+            "key": "f84454130f1d24e3bca6c8337d97963a"
+        },
+        {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "path": "/export/*",
+            "key": "5a8c82130869b368ea69c13d7725c283"
+        },
+        {
+            "methods": [
+                "post",
+                "get"
+            ],
+            "path": "/api/v2/*",
+            "key": "673674b5918261ac1601eadf14977445"
+        }
+    ]
+}
