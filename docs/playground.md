@@ -1,5 +1,5 @@
 # Playground
 
-Every feature has a live widget. Each runs the real algorithm in your browser (WebCrypto, the proxy's glob matcher, Laravel's key formulas), not a recording. Click a card to open the feature page.
+Every feature has a live widget. With the stack up (`./run.sh`, then `/docs/`) they call the real proxy, lanes and artisan generators; on static hosting they run the same logic in your browser and say "offline". Click a card to open the feature page.
 
 <ClientOnly><PlaygroundGallery/></ClientOnly>

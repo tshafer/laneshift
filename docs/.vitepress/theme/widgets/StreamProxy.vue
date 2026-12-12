@@ -171,7 +171,7 @@ const ann = computed(() => announce.value)
 </script>
 
 <template>
-  <WidgetFrame title="proxy/stream.go · SSE and WebSocket" :announce="ann" note="offline sim: timers scaled, idle timeout 5m shown as seconds" :live="lv.st.value" @reset="reset">
+  <WidgetFrame title="proxy/stream.go · SSE and WebSocket" :announce="ann" :note="isLive ? '' : 'timers scaled: the 5 min idle timeout is shown as seconds'" :live="lv.st.value" @reset="reset">
     <div class="wg-row">
       <Presets v-model="mode" :items="modes" label="mode" />
       <Presets v-model="lane" :items="lanesOpt" label="lane" />

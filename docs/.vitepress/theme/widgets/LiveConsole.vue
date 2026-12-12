@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Feature 23: the proxy's live console. Numbers are SIMULATED from a small model (load, lane capacity, cache, canary, errors);
-// the snapshot shape follows §23's stats, one per second like /__laneshift/stream.
+// Feature 23: the proxy's live console, showing the proxy's own /__laneshift/stats. With no stack (static hosting) a small load
+// model (load, lane capacity, cache, canary, errors) produces snapshots of the same §23 shape instead.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useLive } from './kit/live'
 
@@ -18,9 +18,9 @@ const routeHits = reactive<Record<string, number>>({ '/search*': 0, '/export/*':
 const snap = ref<any>(null)
 const ann = ref('')
 
-// live mode: the proxy's real /__laneshift/stream (SSE, one snapshot per second). The model below only runs when the stack is offline.
+// live mode: the proxy's real stats, polled once a second. The model below only runs when the stack is offline.
 const { st, call } = useLive()
-const isLive = computed(() => st.value.mode === 'live')
+const isLive = computed(() => st.value.mode !== 'simulated')
 let es: ReturnType<typeof setInterval> | undefined
 // The demo's console token (demo/config/laneshift.php). Polled, not EventSource: EventSource cannot send the header.
 const stats = async () => { const h = await call('/__laneshift/stats', { headers: { Authorization: 'Bearer demo' } }); if (h?.ok && h.json && !paused.value) ingest(h.json) }
@@ -76,8 +76,7 @@ function tick() {
   } else state.errTicks = 0
   snap.value = { uptime_s: state.uptime, lanes, routes: Object.entries(rt).map(([path, r]) => ({ path, lane: r.lane, hits: r.hits, canary: r.canary, cache_hit_rate: r.cache, shadow_diff_rate: r.diff })) }
 }
-for (let i = 0; i < H; i++) tick()
-state.uptime = 0
+watch(isLive, (v) => { if (!v) { for (let i = 0; i < H; i++) tick(); state.uptime = 0 } })
 const timer = window.setInterval(() => { if (!paused.value && !isLive.value) tick() }, 1000)
 onBeforeUnmount(() => { clearInterval(timer); clearInterval(es) })
 
@@ -102,14 +101,14 @@ const json = computed(() => JSON.stringify(snap.value, null, 2))
 const code = computed(() => [
   { id: 'curl', label: 'curl', lane: 'proxy', code: `curl -N http://127.0.0.1:8080/__laneshift/stream\n# one JSON snapshot per second (SSE)\n# with a token (config console.token):\ncurl -N -H "Authorization: Bearer $LANESHIFT_CONSOLE_TOKEN" http://127.0.0.1:8080/__laneshift/stream` },
   { id: 'cfg', label: 'config', lane: 'php', code: `// config/laneshift.php\n'console' => ['token' => env('LANESHIFT_CONSOLE_TOKEN')],` },
-  { id: 'json', label: 'stream JSON', lane: 'proxy', code: `data: ${JSON.stringify(snap.value)}\n\n# pretty (simulated numbers):\n${json.value}` },
+  { id: 'json', label: 'stream JSON', lane: 'proxy', code: `data: ${JSON.stringify(snap.value)}\n\n# pretty:\n${json.value}` },
 ])
 const fmt = (n: number) => n.toLocaleString('en-US')
 </script>
 
 <template>
   <WidgetFrame title="127.0.0.1:8080/__laneshift/console" :announce="ann" 
-    :live="st" :note="isLive ? 'snapshots streamed from the proxy\'s /__laneshift/stats' : 'SIMULATED numbers from a small load model, not a real proxy'" @reset="reset">
+    :live="st" :note="isLive ? 'snapshots from the proxy\'s /__laneshift/stats' : ''" @reset="reset">
     <Presets v-if="!isLive" :items="presets" label="scenario" @pick="preset($event.id)" />
     <div v-else class="wg-row">
       <button type="button" class="wg-btn primary" @click="traffic(40)">send 40 real requests</button>
@@ -118,7 +117,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
     <div class="lc">
       <div class="lc-top">
         <span><b>{{ fmt(totalRps) }}</b> req/s</span><span class="wg-dim">uptime {{ hms(state.uptime) }}</span>
-        <span class="lc-stream" :class="{ off: paused }"><i />{{ paused ? 'paused' : isLive ? 'live SSE stream · 1/s' : 'simulated stream · 1/s' }}</span>
+        <span class="lc-stream" :class="{ off: paused }"><i />{{ paused ? 'paused' : isLive ? 'proxy stats · polled 1/s' : 'load model · 1/s' }}</span>
       </div>
       <div class="lc-lanes">
         <div v-for="l in LANES" :key="l" class="lc-card" :data-lane="l">

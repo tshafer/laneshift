@@ -115,7 +115,7 @@ const entryList = computed(() => Object.values(entries))
 </script>
 
 <template>
-  <WidgetFrame title="laneshift:rcache · X-Laneshift-Cache" :announce="ann" :live="st" note="sha1 via WebCrypto" @reset="reset">
+  <WidgetFrame title="laneshift:rcache · X-Laneshift-Cache" :announce="ann" :live="st" :note="isLive ? '' : 'sha1 via WebCrypto'" @reset="reset">
     <template v-if="isLive">
       <div class="wg-row">
         <button type="button" class="wg-btn primary" @click="lreq('GET /lane/go/tagged', '/lane/go/tagged')">GET /lane/go/tagged</button>

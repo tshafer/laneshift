@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Feature 19. Runs a line-for-line port of src/Compose/Generator.php (byte-identical output, checked against PHP).
+// Feature 19. Online: the output of Laneshift\Compose\Generator on the PHP lane. Offline: a line-for-line JS port (checked against PHP).
 import { computed, reactive, ref } from 'vue'
 import { generate, COMPOSE } from './lib/compose.ts'
+import { useServer } from './kit/live'
 
 const init = () => ({ rust: true, go: true, local: true, listen: '0.0.0.0:8080', rustPort: 7001, goPort: 7002, rustDir: 'lanes/rust', rustBin: 'reports', goDir: 'lanes/go' })
 const s = reactive(init())
@@ -20,7 +21,13 @@ function pick(p: { id: string }) {
   fire.value++
 }
 function reset() { Object.assign(s, init()); preset.value = ''; tab.value = COMPOSE; fire.value++ }
-const files = computed(() => {
+const body = () => ({
+  listen: s.listen || '0.0.0.0:8080', local: s.local,
+  lanes: { ...(s.rust ? { rust: { port: Number(s.rustPort) || 7001, bin: s.rustBin || 'lane' } } : {}), ...(s.go ? { go: { port: Number(s.goPort) || 7002 } } : {}) },
+})
+const srv = useServer<{ files: Record<string, string> }>(() => '/lane/php/widgets/compose', body)
+const files = computed<Record<string, string>>(() => {
+  if (!srv.offline.value) return srv.data.value?.files ?? {}
   const lanes: Record<string, any> = {}
   if (s.rust) lanes.rust = { dir: s.rustDir || 'lanes/rust', bin: s.rustBin || 'lane', port: Number(s.rustPort) || 7001 }
   if (s.go) lanes.go = { dir: s.goDir || 'lanes/go', port: Number(s.goPort) || 7002 }
@@ -37,7 +44,7 @@ const ann = computed(() => `${Object.keys(files.value).length} files: ${Object.k
 </script>
 
 <template>
-  <WidgetFrame generator="laneshift:compose" title="php artisan laneshift:compose --stdout" :announce="ann" @reset="reset">
+  <WidgetFrame title="php artisan laneshift:compose --stdout" :live="srv.st.value" :announce="ann" @reset="reset">
     <Presets v-model="preset" :items="presets" label="stack" @pick="pick" />
     <div class="wg-row">
       <label class="wg-check"><input v-model="s.rust" type="checkbox" @change="fire++" /> <LanePill lane="rust" /> lane</label>
@@ -60,7 +67,8 @@ const ann = computed(() => `${Object.keys(files.value).length} files: ${Object.k
         <LaneBox lane="redis" sub="redis:6379" on />
       </div>
     </div>
-    <CodeOut v-model="tab" :tabs="tabs" :copy-label="'copy ' + (cur === COMPOSE ? 'compose' : 'file')" />
+    <p v-if="srv.error.value" class="wg-bad wg-hint">{{ srv.error.value }}</p>
+    <CodeOut v-if="tabs.length" v-model="tab" :tabs="tabs" :copy-label="'copy ' + (cur === COMPOSE ? 'compose' : 'file')" />
     <div class="wg-row">
       <button type="button" class="wg-btn primary" @click="copyAll">{{ done || 'copy all as --stdout' }}</button>
       <span class="wg-hint">then <code>docker compose -f {{ COMPOSE }} up --build</code> → http://localhost:8080</span>

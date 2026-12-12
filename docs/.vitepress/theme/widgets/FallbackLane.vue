@@ -32,7 +32,7 @@ const LIVE: Req[] = [
   { method: 'GET', path: '/demo/session', pinned: false }, { method: 'GET', path: '/demo/events', pinned: true },
 ]
 const { st, call } = useLive()
-const isLive = computed(() => st.value.mode === 'live')
+const isLive = computed(() => st.value.mode !== 'simulated')
 const proxy = ref<{ lane: Lane; source: string; configured: Lane; failover: string | null; failovers: number } | null>(null)
 const busy = ref(false)
 async function status() {
