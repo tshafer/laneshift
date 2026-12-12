@@ -1,0 +1,154 @@
+{
+  "cookie": {
+    "rails": "8.1.4.1",
+    "store": "cookie",
+    "cipher": "aes-256-gcm",
+    "cookie_serializer": "json",
+    "key": "/B9ntq2h6ZmDNpnkP+ul1dro+YTiJlNjeECFAVXF2Co=",
+    "signed_key": "o9jZEZOMpSUOy4db7Hq62SdiIjqP3hE+l34X2ajpQz9/cWCHv3fpP3P09PqU83H8UFDL8nsePtY2mDvt04Q72w==",
+    "signed_digest": "SHA1",
+    "cache_namespace": "lsvec-cookie",
+    "cache_format": "7.1",
+    "login": {
+      "global": "B9vf5Bp6J45mJ1QRB8kNGFVh-M7b8-n4YLhSIbCYmZeC9lgCMTcGV_-zGEfVf7rmMibIAvOK8Ea_yMLnykcC-Q",
+      "per_form": "9CzZWUMPe2Wn_lQGzZRr51yW1uHxTvVVhEI_1oTk5X76y3HgeCvmNq7bZcVGrMh_kuZUqZjKyCY2Spp1tHBgZA",
+      "salt": "$2a$12$T9XcOrVdVBeozhzD/97clu",
+      "warden": [
+        [
+          1
+        ],
+        "$2a$12$T9XcOrVdVBeozhzD/97clu"
+      ],
+      "user_id": 1,
+      "cookie": "session_id=eyJfcmFpbHMiOnsibWVzc2FnZSI6Ik5EST0iLCJleHAiOiIyMDQ2LTEyLTEyVDA2OjQ2OjA1LjQ1NFoiLCJwdXIiOiJjb29raWUuc2Vzc2lvbl9pZCJ9fQ%3D%3D--d18859470b06721a1bc7a9027e48913f476f5ec3; _app_session=M8MhN0AmC%2Fb%2F6dxc5JhuJJiqA09xDNxGqkxKjae12HpNhM36YRuUMGB6R104YT6a7w%2BGnY7pBUbIO8JvxpV%2BWWMmc7b0hNHlxI9m46hK%2F6wmroK9P4mRtQ2qGdt0QVxzufQjly00J9Q7hgMt6tUG2YBjktWDJK9rdjX%2F220cSzEHUxjz4CTXXl5y8fEzf0BA9SygPZkXY%2FDIw3JyfFCfQ6EfvUiFMCW6EKW61M7TUtz0CPHIyXHZWxZxoZ%2BIGYrEhT%2Fmy5JinrWkQraYNMwolgrSgyO%2Bs5Hkdt8BuSGH9jSHsM56YBYvi2mECFD27sMKb5nvQJqF9M32TsoAc7yqbajau%2BHgXLirFu2f4zf5A5koCVeY6%2BX07ei0zlKDkKP4GOmLh90s%2B9Zv89CsLZ%2BCSY2WHo6M%2FoKy9dxpsPG%2BUvlqMvelw%2FHH5%2FHgMIyCIB1r7JCFW2eEv9Dnuhydb0Yy8lTFkz%2F5jVj8wBpDtHstEeABHH%2F%2B9MGWW280w6FumABjEnUA%2FbpXbdM%3D--icZRNYewemY0hCGT--emjfeR7pMelXUpe8UmF%2FXg%3D%3D",
+      "cookies": {
+        "session_id": "eyJfcmFpbHMiOnsibWVzc2FnZSI6Ik5EST0iLCJleHAiOiIyMDQ2LTEyLTEyVDA2OjQ2OjA1LjQ1NFoiLCJwdXIiOiJjb29raWUuc2Vzc2lvbl9pZCJ9fQ%3D%3D--d18859470b06721a1bc7a9027e48913f476f5ec3",
+        "_app_session": "M8MhN0AmC%2Fb%2F6dxc5JhuJJiqA09xDNxGqkxKjae12HpNhM36YRuUMGB6R104YT6a7w%2BGnY7pBUbIO8JvxpV%2BWWMmc7b0hNHlxI9m46hK%2F6wmroK9P4mRtQ2qGdt0QVxzufQjly00J9Q7hgMt6tUG2YBjktWDJK9rdjX%2F220cSzEHUxjz4CTXXl5y8fEzf0BA9SygPZkXY%2FDIw3JyfFCfQ6EfvUiFMCW6EKW61M7TUtz0CPHIyXHZWxZxoZ%2BIGYrEhT%2Fmy5JinrWkQraYNMwolgrSgyO%2Bs5Hkdt8BuSGH9jSHsM56YBYvi2mECFD27sMKb5nvQJqF9M32TsoAc7yqbajau%2BHgXLirFu2f4zf5A5koCVeY6%2BX07ei0zlKDkKP4GOmLh90s%2B9Zv89CsLZ%2BCSY2WHo6M%2FoKy9dxpsPG%2BUvlqMvelw%2FHH5%2FHgMIyCIB1r7JCFW2eEv9Dnuhydb0Yy8lTFkz%2F5jVj8wBpDtHstEeABHH%2F%2B9MGWW280w6FumABjEnUA%2FbpXbdM%3D--icZRNYewemY0hCGT--emjfeR7pMelXUpe8UmF%2FXg%3D%3D"
+      }
+    },
+    "guest": {
+      "global": "wc400RU6C7cj9PTfWqqIBaHDXOc6nvvYhe6vrxBXs4qdScQhQZA7R5QCWu_KgCk6Mz2feXEe7L91HUzkyxmzGQ",
+      "cookie": "_app_session=fWAecURy5MrPYx0PMQ6I2wAWBdxuEwB2NEO0MrZmZjHnllKB7F%2FWdzyVJqbuMfZqe5vpnnNJGQ0olFtWXJV5MADgHS4tvuS0RsHK%2FSk4BMEbiZrFo0QMNHBZJjaNUfjI4ysvJWobAdacBGtamJOV8k6ef3lLOg%2FhG9JPD9K9%2FauG0jScVKJ1yWrM%2FYzn5T9tMP4KAM4DsDKkhAkacERJrdGbtMkUgHyDLn%2Fx45h%2B1YdphBBysm1KeL%2BEeKy2c6mO%2Fq6eALKR9yUUEqW6FPRu0SIz0HGcvRLM4NCPMNdrr0BM8pMZsyij21avh1g%3D--p63BofXKebePSMq4--7hOii5yoBmgELpBCTQB8Cg%3D%3D",
+      "cookies": {
+        "_app_session": "fWAecURy5MrPYx0PMQ6I2wAWBdxuEwB2NEO0MrZmZjHnllKB7F%2FWdzyVJqbuMfZqe5vpnnNJGQ0olFtWXJV5MADgHS4tvuS0RsHK%2FSk4BMEbiZrFo0QMNHBZJjaNUfjI4ysvJWobAdacBGtamJOV8k6ef3lLOg%2FhG9JPD9K9%2FauG0jScVKJ1yWrM%2FYzn5T9tMP4KAM4DsDKkhAkacERJrdGbtMkUgHyDLn%2Fx45h%2B1YdphBBysm1KeL%2BEeKy2c6mO%2Fq6eALKR9yUUEqW6FPRu0SIz0HGcvRLM4NCPMNdrr0BM8pMZsyij21avh1g%3D--p63BofXKebePSMq4--7hOii5yoBmgELpBCTQB8Cg%3D%3D"
+      }
+    },
+    "cache": {
+      "string": {
+        "raw": "ABECZKtg7z7H2kH/////aMOpbGxv",
+        "json": "héllo"
+      },
+      "long_string": {
+        "raw": "ABGCjzVj7z7H2kH/////eJztwzENAAAIAzArWBvz7wEZPG3SbCeqqqrq6wMJjfmt",
+        "json": "abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc "
+      },
+      "binary": {
+        "raw": "ABEDU1lk7z7H2kH/////AP8=",
+        "json": "AP8="
+      },
+      "int": {
+        "raw": "ABEBc2Jk7z7H2kH/////BAhpDA==",
+        "json": 7
+      },
+      "negative": {
+        "raw": "ABEBEXRk7z7H2kH/////BAhp/cAd/g==",
+        "json": -123456
+      },
+      "bignum": {
+        "raw": "ABEBk6Vk7z7H2kH/////BAhsKwgAAAAAAAE=",
+        "json": 1099511627776
+      },
+      "float": {
+        "raw": "ABEB625l7z7H2kH/////BAhmCDEuNQ==",
+        "json": 1.5
+      },
+      "nil": {
+        "raw": "ABEBVMxl7z7H2kH/////BAgw",
+        "json": null
+      },
+      "bool": {
+        "raw": "ABEBeAdm7z7H2kH/////BAhU",
+        "json": true
+      },
+      "hash": {
+        "raw": "ABEBo3hm7z7H2kH/////BAh7CEkiBmEGOgZFVGkGOgZiWwppBkkiCHR3bwY7AFRmCDMuNUYwSSILbmVzdGVkBjsAVHsGSSIGcwY7AFRJIgZ4BjsAVA==",
+        "json": {
+          "a": 1,
+          "b": [
+            1,
+            "two",
+            3.5,
+            false,
+            null
+          ],
+          "nested": {
+            "s": "x"
+          }
+        }
+      },
+      "repeat": {
+        "raw": "ABEBW5Vm7z7H2kH/////BAhbCEkiCXNhbWUGOgZFVDoIc3ltOwY=",
+        "json": [
+          "same",
+          "sym",
+          "sym"
+        ]
+      },
+      "links": {
+        "raw": "ABEB5bdm7z7H2kH/////BAhbCkkiCGR1cAY6BkVUQAZbBkAGZggyLjVACA==",
+        "json": [
+          "dup",
+          "dup",
+          [
+            "dup"
+          ],
+          2.5,
+          2.5
+        ]
+      },
+      "counter": {
+        "raw": "NQ==",
+        "json": 5
+      }
+    }
+  },
+  "cache": {
+    "rails": "8.1.4.1",
+    "store": "cache",
+    "cipher": "aes-256-gcm",
+    "cookie_serializer": "json",
+    "key": "/B9ntq2h6ZmDNpnkP+ul1dro+YTiJlNjeECFAVXF2Co=",
+    "signed_key": "o9jZEZOMpSUOy4db7Hq62SdiIjqP3hE+l34X2ajpQz9/cWCHv3fpP3P09PqU83H8UFDL8nsePtY2mDvt04Q72w==",
+    "signed_digest": "SHA1",
+    "cache_namespace": "lsvec-cache",
+    "cache_format": "7.1",
+    "login": {
+      "global": "RmZaJNbTULPhf_896PUMahmqGjV36TPpp_OLdbnhQsFU6rW1j-UzebNN_KCGWzur1gRAFeFVuG6XRiJZgHVDNQ",
+      "per_form": "jDJdqXFjGDkgiBIcEQlDp4gL5BY1QlXjZUeACYvkxQtfkTrE8GFhaU-eiIW51OfjfQrN_SgMu1NAW-Yk3vaINw",
+      "salt": "$2a$12$Cgn24z9WI/zUshmXRWKFLO",
+      "warden": [
+        [
+          1
+        ],
+        "$2a$12$Cgn24z9WI/zUshmXRWKFLO"
+      ],
+      "user_id": 1,
+      "cookie": "session_id=eyJfcmFpbHMiOnsibWVzc2FnZSI6Ik5EST0iLCJleHAiOiIyMDQ2LTEyLTEyVDA2OjQ2OjMwLjU3OFoiLCJwdXIiOiJjb29raWUuc2Vzc2lvbl9pZCJ9fQ%3D%3D--e23f5e44a84394636b7a48b6f95f3440f7c19088; _app_session=06e1db6380b8f66171a366fe9aae90b9",
+      "cookies": {
+        "session_id": "eyJfcmFpbHMiOnsibWVzc2FnZSI6Ik5EST0iLCJleHAiOiIyMDQ2LTEyLTEyVDA2OjQ2OjMwLjU3OFoiLCJwdXIiOiJjb29raWUuc2Vzc2lvbl9pZCJ9fQ%3D%3D--e23f5e44a84394636b7a48b6f95f3440f7c19088",
+        "_app_session": "06e1db6380b8f66171a366fe9aae90b9"
+      },
+      "redis_key": "lsvec-cache:_session_id:2::1578abf1a39f7cf339eb68c5c7a91e3ca58b5778e651186411a75bd1e9e7f40f",
+      "redis_value": "ABEBLLu49T7H2kH/////BAh7CUkiGXdhcmRlbi51c2VyLnVzZXIua2V5BjoGRVRbB1sGaQZJIiIkMmEkMTIkQ2duMjR6OVdJL3pVc2htWFJXS0ZMTwY7AFRJIg1ncmVldGluZwY7AEZJIhJow6lsbG8vd8O2cmxkBjsAVEkiCmZsYXNoBjsAVHsHSSIMZGlzY2FyZAY7AFRbAEkiDGZsYXNoZXMGOwBUewZJIgtub3RpY2UGOwBGSSIHaGkGOwBUSSIQX2NzcmZfdG9rZW4GOwBGSSIweDB2Tk9tRGd1T1NNU0Rlcmc4b3FBRGdSMXN6RjBIZEE0Wl9jLWdWOUE3TQY7AEY="
+    },
+    "guest": {
+      "global": "sAvwYVxTjO9aMUigAEyGo5lF4QNgJ1g-LeeKW3Y-212swZoIloFloPN69w_umhGwtMQ_fTcVxTLkVu-b-EXa6g",
+      "cookie": "_app_session=e72e13ce0c927c26f024b193e573f60c",
+      "cookies": {
+        "_app_session": "e72e13ce0c927c26f024b193e573f60c"
+      },
+      "redis_key": "lsvec-cache:_session_id:2::ffa266d79ce0473e73b8590e5ed9085c375832cfba61062b1df28d905dbd5f39",
+      "redis_value": "ABEB4PK49T7H2kH/////BAh7B0kiDWdyZWV0aW5nBjoGRUZJIgpndWVzdAY7AFRJIhBfY3NyZl90b2tlbgY7AEZJIjB4akU1T1VKZF9aMm1UcGxhZHBnMnVWNThpQjZ6M3dLdmcyVHYxc0tDN0JzBjsARg=="
+    }
+  }
+}

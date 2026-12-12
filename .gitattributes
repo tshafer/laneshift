@@ -11,3 +11,4 @@
 /paddock.sh     export-ignore
 /run.sh         export-ignore
 /.gitattributes export-ignore
+/adapters       export-ignore
