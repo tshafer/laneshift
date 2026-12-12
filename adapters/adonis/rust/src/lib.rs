@@ -2,7 +2,9 @@
 
 mod cache;
 mod session;
+mod trace;
 
 pub use cache::Cache;
 pub use redis;
 pub use session::{Adonis, Config, Driver, Error, Session};
+pub use trace::request_headers;

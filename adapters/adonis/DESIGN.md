@@ -74,26 +74,85 @@ its own copy after a lane writes, because lanes do not publish on bentocache's b
 
 ## Proxy
 
-The export names AdonisJS as the proxy's `origin`, lane `node` (ARCHITECTURE.md §1), so it
-serves every unmatched route and responses say `X-Laneshift-Lane: node`.
+The export names AdonisJS as the proxy's `origin`, under the lane name `node` unless `origin`
+says otherwise, so it serves every unmatched route. Declare `pins` for what only it can serve
+(login, logout): pinned paths never move.
 
-Two proxy features recognise sessions by Laravel's cookie naming (`*_session`):
+A route moves when the lane implements the same path: change `routes`, export, and the proxy
+reloads. `canary` and `shadow_lane` work between any two lanes (the proxy recognises
+`adonis-session` for sticky canary). One visitor can be moved with `fallback_cookie`.
 
-- **Response cache** (`cache:`): the proxy would not see `adonis-session` and would serve one
-  user's response to another, so the export refuses `cache` without `vary: ['Cookie']`.
-  With it, entries are per cookie header (safe, and rarely a hit for logged-in users).
-- **Canary**: `sticky: "session"` (the proxy's default) does not find the cookie. Use `sticky: "ip"`.
+The **response cache** (`cache:`) is the exception: it only skips `*_session` cookies, so it
+would serve one user's response to another. The export refuses `cache` without
+`vary: ['Cookie']`.
 
-## Not supported in the lanes
+## Roles and capabilities (docs/ANY-TO-ANY.md §3)
+
+A lane never guesses: a genuine cookie whose stored session cannot be decoded is a 500
+(`ErrUndecodable`, `Error::Undecodable`, `UndecodableSession`), not a guest.
+
+**AdonisJS as origin**, Go and Rust as lanes. Vectors: `testdata/fixtures.json`, made with
+AdonisJS's own libraries; live: `demo/e2e.sh`.
+
+| Capability | Go, Rust |
+| --- | --- |
+| `health`, `request` | yes: `trace_test.go`, `src/trace.rs`, e2e |
+| `session-read` (cookie, redis, database) | yes |
+| `csrf-verify`, `csrf-mint` | yes |
+| `cache` (get, put, forget, tags) | yes |
+
+**AdonisJS as a lane**, Laravel as origin (`laneshift-adonis/laravel`). Vectors:
+`testdata/laravel-fixtures.json`, made with real Illuminate code by
+`laravel-origin/vectors.php`; live: `demo/e2e-laravel.sh`.
+
+| Capability | AdonisJS |
+| --- | --- |
+| `health`, `request` | yes: `request_middleware`, `test/trace.test.js`, e2e |
+| `session-read` (redis, database; php and json serialization; CBC and GCM) | yes |
+| `csrf-verify` (`_token`, `X-CSRF-TOKEN`, `X-XSRF-TOKEN`) | yes |
+| `cache` (get, put, forget; redis store) | yes |
+
+Go and Rust `cache` has no offline vector: it is proven live only, by `demo/e2e.sh` (written
+by AdonisJS's bentocache, read by both, tag deletion included).
+
+The export gives the origin `capabilities: ["*"]` and passes on each lane's declared list;
+the proxy does not act on them yet.
+
+On lane routes Adonis's own session, Shield and auth middleware must not run: they would set
+an `adonis-session` cookie and reject Laravel's tokens. `demo/start/kernel.ts` shows it.
+
+## Not supported
+
+Either role:
+
+- `session-write` (login, logout, flash, renewal), `lock`, `queue`, `token-auth`,
+  maintenance, flags, rate limits, database models.
+- Remember-me: a user whose session has expired is a guest to a lane until a request hits the
+  origin.
+- Lanes trust the user id in the session; they do not re-check that the user still exists.
+
+Go and Rust next to AdonisJS:
 
 - Encryption drivers other than `aes256gcm`: `legacy` (AdonisJS 6 upgrades), `aes256cbc`,
   `chacha20`, `aessiv`. Signed id cookies still verify, so redis/database sessions work with
   any driver unless `encrypt: true` or the XSRF header is used.
-- Remember-me: a user whose session has expired is a guest to a lane until a request hits AdonisJS.
-- Lanes read sessions and never write them: no session renewal (traffic that only reaches
-  lanes expires after `age`), no flash, no login or logout.
-- Lanes trust the user id in the session; they do not re-check that the user still exists.
 - `dynamodb`, `file` and `memory` session stores.
-- Echoing `X-Laneshift-Request-Id` / `traceparent`, and the lane logging of ARCHITECTURE.md §13.
 - A `_csrf` value in a JSON body or the query string (AdonisJS accepts both). Send the
   `x-csrf-token` header from JavaScript.
+- The structured lane logs and OTLP export of ARCHITECTURE.md §13.
+
+AdonisJS next to Laravel:
+
+- A session holding a PHP enum, reference or custom-serialized (`C:`) object: the whole
+  session is an error, even if only an unrelated key holds one.
+- `SESSION_ENCRYPT=true` (it errors), and the cookie, file and memcached session drivers.
+- Laravel's cache tags and locks; non-redis cache stores.
+- `AuthenticateSession`'s password-hash check, and Laravel 13's origin-based CSRF pass
+  (the lane always wants a token).
+- A token in the query string.
+
+Other pairings:
+
+- AdonisJS as a lane next to a Rails, Django or other origin: only the Laravel formats are read.
+- A Laravel PHP lane next to an AdonisJS origin: PHP would have to read Adonis sessions, which
+  is not part of this adapter.

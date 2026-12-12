@@ -14,6 +14,11 @@ test('adonis is the origin, named node, and the fallback', () => {
   assert.equal(out.app_url, undefined)
 })
 
+test('the origin claims every capability', () => {
+  const out = toProxyConfig({ app_url: 'http://127.0.0.1:1' })
+  assert.deepEqual(out.lanes.node.capabilities, ['*'])
+})
+
 test('rejects bad routes, lanes and urls', () => {
   assert.throws(() => toProxyConfig({ ...base, routes: [{ path: 'x', lane: 'go' }] }), /path/)
   assert.throws(() => toProxyConfig({ ...base, routes: [{ path: '/x', lane: 'rust' }] }), /unknown lane/)

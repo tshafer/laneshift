@@ -1,6 +1,7 @@
 import app from '@adonisjs/core/services/app'
 import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 import { errors } from '@adonisjs/shield'
+import { lane } from '#app/lane'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   protected debug = !app.inProduction
@@ -10,7 +11,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     // JSON callers no, the same way the Rust and Go lanes do.
     const json = ctx.request.accepts(['html', 'json']) === 'json'
     if (json && error instanceof errors.E_BAD_CSRF_TOKEN) {
-      return ctx.response.forbidden({ lane: 'node', message: 'Invalid CSRF token.' })
+      return ctx.response.forbidden({ lane, message: 'Invalid CSRF token.' })
     }
     return super.handle(error, ctx)
   }

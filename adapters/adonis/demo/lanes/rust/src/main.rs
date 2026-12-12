@@ -2,23 +2,39 @@
 use std::{
     collections::HashMap,
     env,
-    sync::Arc,
+    sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Request, State},
     http::{header, HeaderMap, Method, StatusCode},
+    middleware::{self, Next},
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
     Form, Json, Router,
 };
-use laneshift_adonis::{redis, Adonis, Cache, Config, Driver, Error, Session};
+use laneshift_adonis::{redis, request_headers, Adonis, Cache, Config, Driver, Error, Session};
 use serde_json::{json, Value};
 
 // The templates in console/ are shared with AdonisJS and the Go lane.
 const PAGE: &str = include_str!("../../../console/page.html");
 const CSS: &str = include_str!("../../../console/console.css");
+
+/// This process's lane name.
+fn lane() -> &'static str {
+    static LANE: LazyLock<String> =
+        LazyLock::new(|| env::var("LANESHIFT_LANE").unwrap_or_else(|_| "rust".into()));
+    &LANE
+}
+
+/// The `request` capability: echo the request id and continue the trace.
+async fn trace(request: Request, next: Next) -> Response {
+    let add = request_headers(request.headers());
+    let mut response = next.run(request).await;
+    response.headers_mut().extend(add);
+    response
+}
 
 struct App {
     adonis: Adonis,
@@ -41,7 +57,7 @@ fn server_error(e: impl std::fmt::Display) -> Reply {
 }
 
 fn fail(status: StatusCode, message: &str) -> Reply {
-    (status, Json(json!({ "lane": "rust", "message": message })))
+    (status, Json(json!({ "lane": lane(), "message": message })))
 }
 
 impl App {
@@ -105,7 +121,7 @@ async fn whoami(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Reply
     let user = app.auth(&Method::GET, &headers, None).await?;
     let email = app.email(&user)?;
     Ok(ok(
-        json!({ "lane": "rust", "userId": user, "email": email }),
+        json!({ "lane": lane(), "userId": user, "email": email }),
     ))
 }
 
@@ -126,7 +142,7 @@ async fn console(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     };
     let ms = format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0);
     let values = [
-        ("lane", "rust"),
+        ("lane", lane()),
         ("runtime", "Rust · axum"),
         ("email", &email),
         ("userId", &user),
@@ -160,7 +176,7 @@ async fn cache_get(
 ) -> Result<Reply, Reply> {
     app.auth(&Method::GET, &headers, None).await?;
     let value = app.cache.get(&key).await.map_err(server_error)?;
-    Ok(ok(json!({ "lane": "rust", "value": value })))
+    Ok(ok(json!({ "lane": lane(), "value": value })))
 }
 
 async fn cache_put(
@@ -176,7 +192,7 @@ async fn cache_put(
         .put(&key, &value, Duration::from_secs(300))
         .await
         .map_err(server_error)?;
-    Ok(ok(json!({ "lane": "rust", "ok": true })))
+    Ok(ok(json!({ "lane": lane(), "ok": true })))
 }
 
 #[tokio::main]
@@ -210,11 +226,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let router = Router::new()
         .route(
             "/__laneshift/health",
-            get(|| async { Json(json!({ "ok": true, "lane": "rust" })) }),
+            get(|| async { Json(json!({ "ok": true, "lane": lane() })) }),
         )
-        .route("/rust/console", get(console))
-        .route("/rust/whoami", get(whoami))
-        .route("/rust/cache/{key}", get(cache_get).post(cache_put))
+        .route("/console", get(console))
+        .route("/whoami", get(whoami))
+        .route("/cache/{key}", get(cache_get).post(cache_put))
+        .layer(middleware::from_fn(trace))
         .with_state(app);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:18622").await?;
     axum::serve(listener, router).await?;

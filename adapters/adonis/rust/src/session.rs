@@ -16,9 +16,13 @@ use subtle::ConstantTimeEq;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// No cookie, a forged one, or nothing (or nothing readable) stored for it.
+    /// A guest: no cookie, a forged or expired one, or nothing stored for it.
     #[error("no session")]
     NoSession,
+    /// The cookie is genuine but what is stored for it cannot be read (wrong `encrypted`
+    /// flag, encryptor or format). A server error, never a guest (ANY-TO-ANY §3).
+    #[error("stored session cannot be decoded")]
+    Undecodable,
     #[error("configuration: {0}")]
     Config(&'static str),
     #[error(transparent)]
@@ -127,7 +131,7 @@ impl Adonis {
         if !valid {
             return None;
         }
-        match open(&B64.decode(encoded).ok()?, Some(&self.cfg.cookie_name))? {
+        match open(&B64.decode(encoded).ok()?, Some(&self.cfg.cookie_name)).ok()? {
             Value::String(id) if !id.is_empty() => Some(id),
             _ => None,
         }
@@ -139,10 +143,12 @@ impl Adonis {
         match &self.cfg.driver {
             Driver::Cookie => {
                 // The encrypted envelope carries no purpose: the name is bound as AAD.
-                let data = cookie(headers, &id)
-                    .and_then(|c| self.decrypt(c.strip_prefix("e:")?, &id))
-                    .and_then(|plain| open(&plain, None))
-                    .ok_or(Error::NoSession)?;
+                let stored = cookie(headers, &id).ok_or(Error::NoSession)?;
+                let plain = stored
+                    .strip_prefix("e:")
+                    .and_then(|c| self.decrypt(c, &id))
+                    .ok_or(Error::Undecodable)?;
+                let data = open(&plain, None)?;
                 self.build(id, data)
             }
             Driver::Redis { conn, key_prefix } => {
@@ -157,16 +163,16 @@ impl Adonis {
     /// Turns a stored value (redis string or `sessions.data`) into a session.
     pub fn decode(&self, id: &str, contents: &str) -> Result<Session, Error> {
         let data = if self.cfg.encrypted {
-            self.decrypt(contents, id).and_then(|p| open(&p, None))
+            open(&self.decrypt(contents, id).ok_or(Error::Undecodable)?, None)?
         } else {
-            open(contents.as_bytes(), Some(id))
+            open(contents.as_bytes(), Some(id))?
         };
-        self.build(id.to_owned(), data.ok_or(Error::NoSession)?)
+        self.build(id.to_owned(), data)
     }
 
     fn build(&self, id: String, data: Value) -> Result<Session, Error> {
         if !data.is_object() {
-            return Err(Error::NoSession);
+            return Err(Error::Undecodable);
         }
         Ok(Session {
             id,
@@ -200,7 +206,7 @@ impl Adonis {
                     .decode_utf8()
                     .ok()?;
                 let plain = self.decrypt(value.strip_prefix("e:")?, "XSRF-TOKEN")?;
-                open(&plain, None)?.as_str().map(str::to_owned)
+                open(&plain, None).ok()?.as_str().map(str::to_owned)
             });
         token.is_some_and(|t| valid_token(secret, &t))
     }
@@ -259,18 +265,24 @@ fn valid_token(secret: &str, got: &str) -> bool {
 }
 
 /// Unwraps a MessageBuilder envelope, checking purpose and expiry.
-fn open(envelope: &[u8], purpose: Option<&str>) -> Option<Value> {
-    let mut e: Value = serde_json::from_slice(envelope).ok()?;
+fn open(envelope: &[u8], purpose: Option<&str>) -> Result<Value, Error> {
+    let mut e: Value = serde_json::from_slice(envelope).map_err(|_| Error::Undecodable)?;
     if e.get("purpose").and_then(Value::as_str) != purpose {
-        return None;
+        return Err(Error::Undecodable);
     }
     if let Some(date) = e.get("expiryDate").filter(|d| !d.is_null()) {
-        let date = chrono::DateTime::parse_from_rfc3339(date.as_str()?).ok()?;
+        let date = date
+            .as_str()
+            .and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok())
+            .ok_or(Error::Undecodable)?;
         if date < chrono::Utc::now() {
-            return None;
+            return Err(Error::NoSession);
         }
     }
-    Some(e.get_mut("message")?.take()).filter(|m| !m.is_null())
+    e.get_mut("message")
+        .map(Value::take)
+        .filter(|m| !m.is_null())
+        .ok_or(Error::Undecodable)
 }
 
 /// The first cookie of that name, percent-decoded.

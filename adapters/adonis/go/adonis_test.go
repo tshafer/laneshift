@@ -77,7 +77,7 @@ func TestRejectsForgeries(t *testing.T) {
 		}
 	}
 	// Valid id, data cookie from a key we do not have.
-	if _, err := a.Session(request("GET", f.Current.IDCookie, f.Old.DataCookie)); err != ErrNoSession {
+	if _, err := a.Session(request("GET", f.Current.IDCookie, f.Old.DataCookie)); err != ErrUndecodable {
 		t.Errorf("foreign data cookie accepted (%v)", err)
 	}
 }
@@ -92,16 +92,21 @@ func TestStoreValues(t *testing.T) {
 	if id, _ := s.UserID(); id != "7" {
 		t.Fatalf("user %q", id)
 	}
-	for name, v := range map[string]string{"expired": f.ExpiredStoreValue, "wrong purpose": f.WrongPurposeStoreValue} {
-		if _, err := a.Decode(f.SessionID, v); err != ErrNoSession {
-			t.Errorf("%s: accepted", name)
+	for v, want := range map[string]error{
+		f.ExpiredStoreValue:           ErrNoSession,
+		f.WrongPurposeStoreValue:      ErrUndecodable,
+		f.Current.EncryptedStoreValue: ErrUndecodable, // Encrypted is off
+		"garbage":                     ErrUndecodable,
+	} {
+		if _, err := a.Decode(f.SessionID, v); err != want {
+			t.Errorf("%.20s: got %v, want %v", v, err, want)
 		}
 	}
 	enc := app(t, Config{AppKeys: []string{f.Key}, Driver: "database", Encrypted: true})
 	if _, err := enc.Decode(f.SessionID, f.Current.EncryptedStoreValue); err != nil {
 		t.Error("encrypted value:", err)
 	}
-	if _, err := enc.Decode("other", f.Current.EncryptedStoreValue); err != ErrNoSession {
+	if _, err := enc.Decode("other", f.Current.EncryptedStoreValue); err != ErrUndecodable {
 		t.Error("encrypted value opened under another session id")
 	}
 }

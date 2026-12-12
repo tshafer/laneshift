@@ -30,7 +30,7 @@ h1 em { font-style: normal; color: var(--lane, var(--signal)); text-shadow: 0 0 
 .switch a span { color: var(--muted); font-size: 12px }
 .switch a:hover { border-color: var(--c) }
 .switch a[aria-current] { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--card)); box-shadow: 0 0 0 1px var(--c), 0 0 28px -8px var(--c) }
-[data-c='node'] { --c: var(--node) } [data-c='rust'] { --c: var(--rust) } [data-c='go'] { --c: var(--go) }
+[data-c] { --c: var(--muted) } [data-c='node'] { --c: var(--node) } [data-c='rust'] { --c: var(--rust) } [data-c='go'] { --c: var(--go) }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px }
 .card { position: relative; border: 1px solid var(--border); border-radius: 2px; background: var(--card); padding: 16px 18px; min-width: 0 }
 .card::before, .card::after { content: '+'; position: absolute; font: 11px/1 var(--mono); color: var(--edge) }
