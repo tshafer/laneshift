@@ -33,3 +33,4 @@ Thumbs.db
 /public/docs
 /.run
 /composer.lock
+/lanes/bin-laneshift-proxy

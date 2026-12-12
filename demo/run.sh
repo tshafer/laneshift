@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 DEMO=$PWD; ROOT=$(cd .. && pwd); RUN=$DEMO/.run; mkdir -p "$RUN"
-PORT=${PORT:-8080}; PHP_PORT=${PHP_PORT:-8000}; RUST_PORT=${RUST_PORT:-7001}; GO_PORT=${GO_PORT:-7002}
+PORT=${PORT:-8080}; PHP_PORT=${PHP_PORT:-8000}; RUST_PORT=${RUST_PORT:-7001}; GO_PORT=${GO_PORT:-7002}; REDIS_PORT=${REDIS_PORT:-6390}
+export REDIS_PORT
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 need() { command -v "$1" >/dev/null || { echo "missing: $1 ($2)"; exit 1; }; }
@@ -18,9 +19,9 @@ cleanup() { echo; echo "stopping…"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/d
 trap cleanup EXIT INT TERM
 start() { local name=$1; shift; "$@" >"$RUN/$name.log" 2>&1 & PIDS+=($!); echo "  started $name (pid $!, log demo/.run/$name.log)"; }
 
-say "Redis"
-if redis-cli ping >/dev/null 2>&1; then echo "  using the Redis already running on 6379"
-else redis-server --port 6379 --dir "$RUN" --pidfile "$RUN/redis.pid" --daemonize yes >/dev/null; sleep 0.5; echo "  started redis"; fi
+say "Redis (private instance on port $REDIS_PORT, your own Redis on 6379 is not touched)"
+redis-cli -p "$REDIS_PORT" ping >/dev/null 2>&1 || { redis-server --port "$REDIS_PORT" --dir "$RUN" --pidfile "$RUN/redis.pid" --save "" --appendonly no --daemonize yes >/dev/null; sleep 0.5; }
+redis-cli -p "$REDIS_PORT" ping >/dev/null || { echo "could not start redis on $REDIS_PORT"; exit 1; }
 
 say "Laravel app"
 [ -f .env ] || cp .env.example .env
@@ -46,7 +47,8 @@ say "Building lanes"
 say "Starting"
 export PHP_CLI_SERVER_WORKERS=4
 export DEMO_DB="$DEMO/database/database.sqlite"
-export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json" APP_KEY="$(grep '^APP_KEY=' .env | cut -d= -f2-)"
+set -a; . ./.env; set +a   # lanes read the same env as Laravel (APP_KEY, SESSION_*, CACHE_PREFIX, REDIS_*)
+export LANESHIFT_CONFIG="$DEMO/storage/laneshift/config.json"
 start php php artisan serve --host=127.0.0.1 --port="$PHP_PORT"
 start queue php artisan queue:work redis --queue=default --sleep=1 --tries=3
 start rust env PORT="$RUST_PORT" lanes/rust/target/release/laneshift-demo-rust

@@ -87,7 +87,7 @@ class LaneController extends Controller
         if ($target === 'php') {
             RecordLaneEvent::dispatch('php', 'ping', $payload);
         } else {
-            app(LaneJobPusher::class)->push($target, 'php', 'ping', $payload);
+            \Laneshift\Bridge\RunLaneJob::dispatch($target, 'record_event', ['origin' => 'php', 'kind' => 'ping'] + $payload)->onQueue($target);
         }
 
         return response()->json(['lane' => 'php', 'pushed' => true, 'target' => $target]);
