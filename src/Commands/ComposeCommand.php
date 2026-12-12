@@ -20,7 +20,7 @@ class ComposeCommand extends Command
             return self::FAILURE;
         }
         $lanes = [];
-        foreach (RouteMap::LANES as $kind) {
+        foreach (['rust', 'go'] as $kind) { // the runtimes with a Dockerfile
             $cwd = config("laneshift.dev.lanes.$kind.cwd");
             $dir = $cwd ? ltrim(str_replace(base_path(), '', $cwd), '/') : "lanes/$kind";
             if (! isset($map->lanes()[$kind]) || ! is_dir(base_path($dir))) {

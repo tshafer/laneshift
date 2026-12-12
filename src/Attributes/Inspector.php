@@ -12,6 +12,7 @@ final class Inspector
     private const NEEDS = [
         'Blade/view rendering' => '/\bview\s*\(|View::make|->render\s*\(\s*\)|Inertia::|inertia\s*\(/',
         'Livewire' => '/Livewire/',
+        'artisan' => '/Artisan::(call|queue)\b/',
         'session write' => '/\bsession\s*\(\s*\[|->session\(\)\s*->\s*(put|flash|forget|push|regenerate|invalidate|flush)|Session::(put|flash|forget|push|regenerate|invalidate|flush)|->with\s*\(|Auth::(login|logout|attempt)|auth\(\)\s*->\s*(login|logout|attempt)/',
     ];
 

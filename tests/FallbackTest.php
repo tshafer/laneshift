@@ -21,7 +21,7 @@ class MemFallback extends Fallback
 {
     public ?string $v = null;
 
-    public function live(): ?string { return in_array($this->v, self::LANES, true) ? $this->v : null; }
+    public function live(): ?string { return $this->v; }
 
     protected function write(string $lane): void { $this->v = $lane; }
 
@@ -48,7 +48,7 @@ it('sends unmatched requests to the fallback lane and keeps pins', function () {
 });
 
 it('validates fallback_lane and fallback_failover', function () {
-    $m = new RouteMap(['lanes' => ['rust' => ['url' => 'http://x:1']], 'fallback_lane' => 'go', 'fallback_failover' => 'rust']);
+    $m = new RouteMap(['lanes' => ['rust' => ['url' => 'http://x:1']], 'fallback_lane' => 'go', 'fallback_failover' => 'node']);
     expect($m->validate())->toHaveCount(2);
     expect((new RouteMap(['lanes' => ['go' => ['url' => 'http://x:1']], 'fallback_lane' => 'go', 'fallback_failover' => 'php']))->validate())->toBe([]);
 });
