@@ -4,6 +4,7 @@
 <x-demo-page eyebrow="Routing" title="The route map: who answers which URL" lanes="php,rust,go" terms="lane,route map,proxy" docs="/docs/features/route-map" docs-label="Route map" next="/demo/search" next-label="Search, answered by Rust">
 <x-slot:promise>One short file decides which lane handles each path. The proxy reads it, so changing a route is an edit to a list, not a rewrite.</x-slot:promise>
 
+@include('demo.partials.pin-note')
 <x-steps>
 <li><b>Read the table</b>Each row is a path pattern and the lane that owns it. The first matching row wins.</li>
 <li><b>See the fallback</b>The last row catches everything else and sends it to PHP.</li>

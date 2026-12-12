@@ -4,6 +4,7 @@
 <x-demo-page eyebrow="Ops" title="Ops: switches you flip in production" lanes="php,rust,go" terms="lane,maintenance,flag" docs="/docs/features/flags-maintenance" docs-label="Flags and maintenance" next="/demo/edge" next-label="Edge: streams, tracing, limits">
 <x-slot:promise>Four everyday tools: take the whole app down politely, turn a feature on for some users, find the next route worth moving, and scaffold a new lane. Maintenance mode and flags are shared, so PHP writes them and Rust and Go obey.</x-slot:promise>
 
+@include('demo.partials.pin-note')
 <x-steps>
 <li><b>Go down</b>Press “php artisan down”. All three probe panels turn red with HTTP 503.</li>
 <li><b>Come back</b>Press “php artisan up”. The panels turn green again.</li>

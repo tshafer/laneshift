@@ -8,6 +8,7 @@ pub mod php;
 mod entities;
 pub mod flags;
 pub mod hash;
+pub mod inertia;
 pub mod maintenance;
 pub mod queue;
 pub mod ratelimit;

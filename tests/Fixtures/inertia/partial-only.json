@@ -1,0 +1,49 @@
+{
+    "name": "partial-only",
+    "component": "Users/Index",
+    "version": "v1",
+    "props": {
+        "users": {
+            "$": "lazy",
+            "value": [
+                1,
+                2,
+                3
+            ]
+        },
+        "title": "Users",
+        "stats": {
+            "$": "optional",
+            "value": {
+                "n": 9
+            }
+        },
+        "later": {
+            "$": "defer",
+            "value": "x"
+        },
+        "alw": {
+            "$": "always",
+            "value": "yes"
+        }
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/users",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1",
+            "X-Inertia-Partial-Component": "Users/Index",
+            "X-Inertia-Partial-Data": "users"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Users\\/Index\",\"props\":{\"errors\":{},\"users\":[1,2,3],\"alw\":\"yes\"},\"url\":\"\\/users\",\"version\":\"v1\",\"sharedProps\":[\"errors\"]}"
+    }
+}

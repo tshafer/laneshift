@@ -41,6 +41,7 @@ type Result struct {
 	LatencyMS     Latency `json:"latency_ms"`
 	ServedBy      string  `json:"served_by"` // X-Laneshift-Lane the proxy reported (proxy runs)
 	ProbeStatus   int     `json:"probe_status"`
+	PHPServer     string  `json:"php_server,omitempty"` // X-Laneshift-Php-Server of the probe: which PHP server answered (demo/run.sh sets it)
 	FirstErrorMsg string  `json:"first_error,omitempty"`
 }
 
@@ -107,6 +108,7 @@ type probe struct {
 	status int
 	bytes  int64
 	lane   string
+	server string
 	err    error
 }
 
@@ -117,7 +119,7 @@ func doProbe(client *http.Client, url string) probe {
 	}
 	defer resp.Body.Close()
 	n, _ := io.Copy(io.Discard, resp.Body)
-	return probe{status: resp.StatusCode, bytes: n, lane: resp.Header.Get("X-Laneshift-Lane")}
+	return probe{status: resp.StatusCode, bytes: n, lane: resp.Header.Get("X-Laneshift-Lane"), server: resp.Header.Get("X-Laneshift-Php-Server")}
 }
 
 type cell struct {
@@ -135,7 +137,7 @@ func runCell(ctx context.Context, c cell, warmup, dur time.Duration, wantLane st
 
 	res := Result{Lane: c.Lane, Via: c.Via, URL: c.URL, Concurrency: c.Concurrency}
 	p := doProbe(client, c.URL)
-	res.ProbeStatus, res.ServedBy = p.status, p.lane
+	res.ProbeStatus, res.ServedBy, res.PHPServer = p.status, p.lane, p.server
 	if p.err != nil {
 		return res, fmt.Errorf("%s via %s: probe failed: %w", c.Lane, c.Via, p.err)
 	}

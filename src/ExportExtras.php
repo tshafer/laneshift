@@ -58,6 +58,6 @@ class ExportExtras
 
     public static function all(): array
     {
-        return array_filter(['disks' => self::disks() ?: null, 'broadcast' => self::broadcast(), 'console' => self::console()]);
+        return array_filter(['disks' => self::disks() ?: null, 'broadcast' => self::broadcast(), 'console' => self::console(), 'pins' => Livewire::pins() ?: null]);
     }
 }

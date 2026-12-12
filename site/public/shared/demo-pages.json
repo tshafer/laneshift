@@ -226,6 +226,22 @@
             "glyph": "health"
         },
         {
+            "key": "fallback",
+            "group": "safety",
+            "title": "Fallback lane",
+            "desc": "Serve everything with php, rust or go.",
+            "see": "Flip which lane answers every unmatched route; failover to PHP is automatic.",
+            "href": "/demo/routes#serve-all",
+            "lanes": [
+                "php",
+                "rust",
+                "go"
+            ],
+            "docs": "features/fallback-lane",
+            "glyph": "fallback",
+            "nomatch": true
+        },
+        {
             "key": "rcache",
             "group": "perf",
             "title": "Response cache",
@@ -386,6 +402,34 @@
             "glyph": "broadcasting"
         },
         {
+            "key": "inertia",
+            "group": "frameworks",
+            "title": "Inertia",
+            "desc": "One page served by PHP, Rust or Go.",
+            "see": "The same Inertia page rendered by each lane, with a form that posts back.",
+            "href": "/demo/inertia",
+            "lanes": [
+                "php",
+                "rust",
+                "go"
+            ],
+            "docs": "features/inertia",
+            "glyph": "inertia"
+        },
+        {
+            "key": "livewire",
+            "group": "frameworks",
+            "title": "Livewire",
+            "desc": "Livewire components beside the lanes.",
+            "see": "A Livewire component working while its siblings are served by other lanes.",
+            "href": "/demo/livewire",
+            "lanes": [
+                "php"
+            ],
+            "docs": "features/livewire",
+            "glyph": "livewire"
+        },
+        {
             "key": "ops",
             "group": "tools",
             "title": "Ops",
@@ -412,5 +456,5 @@
             "glyph": "doctor"
         }
     ],
-    "serveAll": false
+    "serveAll": true
 }

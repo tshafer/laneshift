@@ -19,7 +19,8 @@
     "require-dev": {
         "orchestra/testbench": "^10.14",
         "pestphp/pest": "^4.7",
-        "pestphp/pest-plugin-laravel": "^4.1"
+        "pestphp/pest-plugin-laravel": "^4.1",
+        "livewire/livewire": "^3.6"
     },
     "config": {
         "allow-plugins": {

@@ -27,7 +27,9 @@ type rawConfig struct {
 		Canary  *Canary    `json:"canary"`
 		Cache   *CacheCfg  `json:"cache"`
 	} `json:"routes"`
-	Shadow *struct {
+	FallbackLane     string `json:"fallback_lane"`
+	FallbackFailover string `json:"fallback_failover"`
+	Shadow           *struct {
 		Sample *float64 `json:"sample"`
 		Report string   `json:"report"`
 	} `json:"shadow"`
@@ -48,6 +50,7 @@ type Route struct {
 	Lane    string
 	Methods map[string]bool // empty = any
 	Shadow  bool
+	Pinned  string     // non-empty: matched a pin (pins.go), always php
 	Limit   *RateLimit // nil = inherit RateLimitDefault
 	Canary  *Canary    // ARCHITECTURE.md §21
 	Cache   *CacheCfg  // ARCHITECTURE.md §22
@@ -57,8 +60,11 @@ type Route struct {
 type Config struct {
 	Lanes        map[string]*url.URL // includes "php"
 	Routes       []Route
+	Pins         []Pin // §30, built-ins + exported
 	ShadowSample float64
-	ShadowReport string
+	// Fallback lane (§29): serves every request no route matches. Failover "php" retries failed GET/HEAD there.
+	FallbackLane, FallbackFailover string
+	ShadowReport                   string
 	// Edge rate limit (ARCHITECTURE.md §11). Redis/Prefix may also come from
 	// --redis/--cache-prefix (or REDIS_URL/CACHE_PREFIX), which win over the file.
 	RateLimitRedis   string
@@ -95,7 +101,7 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 	if err := json.Unmarshal(data, &rc); err != nil {
 		return nil, fmt.Errorf("config json: %w", err)
 	}
-	c := &Config{Lanes: map[string]*url.URL{}, ShadowSample: defaultShadowSample, hash: sha256.Sum256(data)}
+	c := &Config{Lanes: map[string]*url.URL{}, ShadowSample: defaultShadowSample, Pins: parsePins(data), hash: sha256.Sum256(data)}
 	for name, l := range rc.Lanes {
 		u, err := parseLaneURL(name, l.URL)
 		if err != nil {
@@ -109,6 +115,15 @@ func ParseConfig(data []byte, phpDefault string) (*Config, error) {
 			return nil, err
 		}
 		c.Lanes["php"] = u
+	}
+	if c.FallbackLane = rc.FallbackLane; c.FallbackLane == "" {
+		c.FallbackLane = "php"
+	}
+	if _, ok := c.Lanes[c.FallbackLane]; !ok {
+		return nil, fmt.Errorf("fallback_lane: unknown lane %q", c.FallbackLane)
+	}
+	if c.FallbackFailover = rc.FallbackFailover; c.FallbackFailover != "" && c.FallbackFailover != "php" {
+		return nil, fmt.Errorf("fallback_failover: must be php or empty, got %q", c.FallbackFailover)
 	}
 	for i, r := range rc.Routes {
 		if r.Path == "" || !strings.HasPrefix(r.Path, "/") && !strings.HasPrefix(r.Path, "*") {

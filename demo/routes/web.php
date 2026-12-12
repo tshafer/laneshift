@@ -3,6 +3,8 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ContractsDemoController;
 use App\Http\Controllers\DemoController;
+use App\Http\Controllers\InertiaDemoController;
+use App\Http\Middleware\HandleInertiaDemo;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\Round3Controller;
 use App\Http\Controllers\MediaController;
@@ -140,6 +142,8 @@ Route::prefix('lane/php')->controller(\App\Http\Controllers\Round3aController::c
     Route::get('/products/page', 'productsPage');
 });
 
+require __DIR__.'/livewire.php'; // feature 30: Livewire coexistence
+
 // Shadow-diffed endpoint: the proxy sends it to Rust and replays it to this action.
 Route::get('/api/v2/products', [LaneController::class, 'apiProducts']);
 
@@ -148,6 +152,9 @@ Route::get('/site/{path?}', [DemoController::class, 'site'])->where('path', '.*'
 
 // The built documentation site (docs/.vitepress/dist), served from the same origin.
 Route::get('/docs/{path?}', [DemoController::class, 'docs'])->where('path', '.*');
+
+// Fallback lane switch, session boot for lanes, shadow report fragment (ARCHITECTURE §29).
+require __DIR__.'/serve.php';
 
 // Every lane answers the health contract; the proxy aggregates it.
 Route::get('/__laneshift/health', fn () => response()->json(['ok' => true, 'lane' => 'php']));
@@ -158,4 +165,11 @@ Route::prefix('demo/canary-live')->group(function () {
     Route::get('/hit', fn () => response()->json(['lane' => 'php', 'ok' => true]));
     Route::get('/state', [\App\Http\Controllers\ProxyDemoController::class, 'canaryState']);
     Route::post('/percent', [\App\Http\Controllers\ProxyDemoController::class, 'canarySet']);
+});
+
+// Inertia (feature 29): the same page served by PHP here, and by the Rust and Go lanes at /lane/{rust,go}/inertia.
+Route::middleware(HandleInertiaDemo::class)->prefix('demo/inertia')->group(function () {
+    Route::get('/', [InertiaDemoController::class, 'index'])->name('demo.inertia');
+    Route::post('/items', [InertiaDemoController::class, 'store']);
+    Route::get('/start', [InertiaDemoController::class, 'start']);
 });

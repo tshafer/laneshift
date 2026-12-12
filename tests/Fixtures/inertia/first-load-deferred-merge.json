@@ -1,0 +1,105 @@
+{
+    "name": "first-load-deferred-merge",
+    "component": "Feed",
+    "version": "v1",
+    "props": {
+        "posts": {
+            "$": "merge",
+            "value": [
+                1,
+                2
+            ]
+        },
+        "older": {
+            "$": "merge",
+            "value": [
+                3
+            ],
+            "prepend": true
+        },
+        "tree": {
+            "$": "merge",
+            "value": {
+                "a": [
+                    1
+                ]
+            },
+            "deep": true
+        },
+        "paths": {
+            "$": "merge",
+            "value": {
+                "items": [
+                    1
+                ],
+                "meta": {
+                    "x": 1
+                }
+            },
+            "append": [
+                [
+                    "items",
+                    "id"
+                ]
+            ],
+            "prepend": [
+                "meta"
+            ]
+        },
+        "m2": {
+            "$": "merge",
+            "value": [
+                1
+            ],
+            "match_on": [
+                "id"
+            ]
+        },
+        "slow": {
+            "$": "defer",
+            "value": [
+                1
+            ],
+            "group": "slow"
+        },
+        "slow2": {
+            "$": "defer",
+            "value": [
+                2
+            ],
+            "group": "slow"
+        },
+        "d": {
+            "$": "defer",
+            "value": 1
+        },
+        "dm": {
+            "$": "defer",
+            "value": [
+                5
+            ],
+            "merge": []
+        },
+        "opt": {
+            "$": "optional",
+            "value": 1
+        }
+    },
+    "request": {
+        "method": "GET",
+        "uri": "/feed",
+        "headers": {
+            "X-Inertia": "true",
+            "X-Inertia-Version": "v1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json",
+            "vary": "X-Inertia",
+            "x-inertia": "true"
+        },
+        "body": "{\"component\":\"Feed\",\"props\":{\"errors\":{},\"posts\":[1,2],\"older\":[3],\"tree\":{\"a\":[1]},\"paths\":{\"items\":[1],\"meta\":{\"x\":1}},\"m2\":[1]},\"url\":\"\\/feed\",\"version\":\"v1\",\"sharedProps\":[\"errors\"],\"mergeProps\":[\"posts\",\"paths.items\",\"m2\",\"dm\"],\"prependProps\":[\"older\",\"paths.meta\"],\"deepMergeProps\":[\"tree\"],\"matchPropsOn\":[\"paths.items.id\",\"m2.id\"],\"deferredProps\":{\"slow\":[\"slow\",\"slow2\"],\"default\":[\"d\",\"dm\"]}}"
+    }
+}
