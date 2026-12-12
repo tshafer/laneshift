@@ -23,8 +23,12 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// ErrNoSession: no cookie, a forged one, or nothing (or nothing readable) stored for it.
+// ErrNoSession (a guest): no cookie, a forged or expired one, or nothing stored for it.
 var ErrNoSession = errors.New("adonis: no session")
+
+// ErrUndecodable: the cookie is genuine but what is stored for it cannot be read (wrong
+// Encrypted flag, encryptor or format). A server error, never a guest (ANY-TO-ANY §3).
+var ErrUndecodable = errors.New("adonis: stored session cannot be decoded")
 
 // Config mirrors the app's config/session.ts, encryption.ts and auth.ts.
 type Config struct {
@@ -118,7 +122,7 @@ func (a *Adonis) SessionID(r *http.Request) (string, error) {
 				break
 			}
 			var id string
-			if !open(body, a.cfg.CookieName, &id) || id == "" {
+			if open(body, a.cfg.CookieName, &id) != nil || id == "" {
 				break
 			}
 			return id, nil
@@ -136,10 +140,14 @@ func (a *Adonis) Session(r *http.Request) (*Session, error) {
 	}
 	switch a.cfg.Driver {
 	case "cookie":
-		raw, ok := strings.CutPrefix(cookie(r, id), "e:")
+		stored := cookie(r, id)
+		if stored == "" {
+			return nil, ErrNoSession
+		}
+		raw, ok := strings.CutPrefix(stored, "e:")
 		plain, found := a.decrypt(raw, id)
 		if !ok || !found {
-			return nil, ErrNoSession
+			return nil, ErrUndecodable
 		}
 		// The encrypted envelope carries no purpose: the name is bound as AAD.
 		return a.session(id, plain, "")
@@ -160,7 +168,7 @@ func (a *Adonis) Decode(id, contents string) (*Session, error) {
 	if a.cfg.Encrypted {
 		plain, ok := a.decrypt(contents, id)
 		if !ok {
-			return nil, ErrNoSession
+			return nil, ErrUndecodable
 		}
 		return a.session(id, plain, "")
 	}
@@ -169,8 +177,11 @@ func (a *Adonis) Decode(id, contents string) (*Session, error) {
 
 func (a *Adonis) session(id string, envelope []byte, purpose string) (*Session, error) {
 	var data map[string]any
-	if !open(envelope, purpose, &data) || data == nil {
-		return nil, ErrNoSession
+	if err := open(envelope, purpose, &data); err != nil {
+		return nil, err
+	}
+	if data == nil {
+		return nil, ErrUndecodable
 	}
 	return &Session{ID: id, Data: data, guard: a.cfg.Guard}, nil
 }
@@ -259,21 +270,24 @@ func (a *Adonis) decrypt(value, purpose string) ([]byte, bool) {
 }
 
 // open unwraps a MessageBuilder envelope, checking purpose and expiry.
-func open(envelope []byte, purpose string, message any) bool {
+func open(envelope []byte, purpose string, message any) error {
 	var e struct {
 		Message    json.RawMessage `json:"message"`
 		Purpose    string          `json:"purpose"`
 		ExpiryDate *time.Time      `json:"expiryDate"`
 	}
 	if json.Unmarshal(envelope, &e) != nil || e.Purpose != purpose || len(e.Message) == 0 {
-		return false
+		return ErrUndecodable
 	}
 	if e.ExpiryDate != nil && e.ExpiryDate.Before(time.Now()) {
-		return false
+		return ErrNoSession
 	}
 	d := json.NewDecoder(strings.NewReader(string(e.Message)))
 	d.UseNumber()
-	return d.Decode(message) == nil
+	if d.Decode(message) != nil {
+		return ErrUndecodable
+	}
+	return nil
 }
 
 // cookie returns the first cookie of that name, percent-decoded.

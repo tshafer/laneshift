@@ -15,11 +15,7 @@
 <main>
   <h1>This page was built by <em id="name">{{lane}}</em></h1>
   <p class="sub">{{runtime}} · rendered in {{ms}} ms</p>
-  <nav class="switch" aria-label="Render this page with">
-    <a data-c="node" href="/node/console"><b>AdonisJS</b><span>Node, where you logged in</span></a>
-    <a data-c="rust" href="/rust/console"><b>Rust</b><span>axum lane, same session</span></a>
-    <a data-c="go" href="/go/console"><b>Go</b><span>net/http lane, same session</span></a>
-  </nav>
+  <nav class="switch" id="switch" aria-label="Render this page with"></nav>
   <div class="grid">
     <section class="card">
       <h2>Signed in, as seen by <span class="lane-name">{{lane}}</span></h2>
@@ -56,19 +52,19 @@
 </main>
 <footer>
   <span><span class="badge" data-c="{{lane}}">{{lane}}</span> built this page</span>
-  <span>switch to <a class="badge" data-c="node" href="/node/console">node</a><a class="badge" data-c="rust" href="/rust/console">rust</a><a class="badge" data-c="go" href="/go/console">go</a></span>
+  <span id="badges">switch to </span>
   <span>first byte <b id="ttfb">…</b></span>
 </footer>
 <script>
 const lane = document.body.dataset.lane
 const csrf = document.body.dataset.csrf
-const lanes = ['node', 'rust', 'go']
-const names = { node: 'AdonisJS', rust: 'Rust', go: 'Go' }
+// Only for the labels: lane names come from the proxy, and new ones show up grey.
+const NAMES = { node: 'AdonisJS', rust: 'Rust', go: 'Go', php: 'Laravel' }
+const label = (l) => NAMES[l] ?? l
 const $ = (id) => document.getElementById(id)
 
-$('name').textContent = names[lane]
-for (const el of document.querySelectorAll('.lane-name')) el.textContent = names[lane]
-for (const el of document.querySelectorAll(`.switch [data-c="${lane}"], footer a[data-c="${lane}"]`)) el.setAttribute('aria-current', 'page')
+$('name').textContent = label(lane)
+for (const el of document.querySelectorAll('.lane-name')) el.textContent = label(lane)
 $('ttfb').textContent = Math.round(performance.getEntriesByType('navigation')[0].responseStart) + ' ms'
 
 const badge = (name) => {
@@ -85,45 +81,78 @@ const say = (text, bad) => {
   $('msg').textContent = text
   $('msg').classList.toggle('bad', !!bad)
 }
-async function get(url) {
+const headers = (l, extra) => ({ accept: 'application/json', 'x-laneshift-force-lane': l, ...extra })
+async function get(url, l) {
   const started = performance.now()
-  const res = await fetch(url, { headers: { accept: 'application/json' } })
+  const res = await fetch(url, { headers: headers(l) })
   const ms = Math.round(performance.now() - started)
   return { res, ms, body: res.ok ? await res.json() : null }
 }
 
-async function ask() {
-  const answers = await Promise.all(lanes.map((l) => get(`/${l}/whoami`)))
+// The switcher sets the proxy's fallback_cookie: everything not pinned then moves with you.
+function switcher({ lanes: names, origin, cookie }) {
+  const lanes = [origin, ...names.filter((l) => l !== origin)]
+  for (const l of lanes) {
+    const go = () => {
+      document.cookie = `${cookie}=${encodeURIComponent(l)}; path=/; samesite=lax`
+    }
+    const link = (parent) => {
+      const a = parent.appendChild(document.createElement('a'))
+      a.href = '/console'
+      a.dataset.c = l
+      a.onclick = go
+      if (l === lane) a.setAttribute('aria-current', 'page')
+      return a
+    }
+    const card = link($('switch'))
+    card.appendChild(document.createElement('b')).textContent = label(l)
+    card.appendChild(document.createElement('span')).textContent =
+      l === origin ? 'the origin, where you logged in' : 'lane, same session'
+    const small = link($('badges'))
+    small.className = 'badge'
+    small.textContent = l
+  }
+  return lanes
+}
+async function ask(lanes) {
+  const answers = await Promise.all(lanes.map((l) => get('/whoami', l)))
   $('ask').replaceChildren()
   answers.forEach(({ res, ms, body }, i) => {
-    row($('ask'), `/${lanes[i]}/whoami`, badge(res.headers.get('x-laneshift-lane') ?? '?'),
+    row($('ask'), `/whoami → ${lanes[i]}`, badge(res.headers.get('x-laneshift-lane') ?? '?'),
       body?.email ?? 'not signed in', ms)
   })
 }
+let lanes = []
 async function read() {
-  const answers = await Promise.all(lanes.map((l) => get(`/${l}/cache/demo-note`)))
+  const answers = await Promise.all(lanes.map((l) => get('/cache/demo-note', l)))
   $('reads').replaceChildren()
   answers.forEach(({ res, body }, i) => {
     row($('reads'), badge(lanes[i]), res.ok ? (body.value ?? '(empty)') : `HTTP ${res.status}`)
   })
 }
 async function write(token) {
-  const res = await fetch(`/${lane}/cache/demo-note`, {
+  const res = await fetch('/cache/demo-note', {
     method: 'POST',
-    headers: { accept: 'application/json', ...(token && { 'x-csrf-token': token }) },
+    headers: headers(lane, token && { 'x-csrf-token': token }),
     body: new URLSearchParams({ value: $('value').value }),
   })
   if (token) {
-    say(res.ok ? `${names[lane]} checked the CSRF token and wrote the value.` : `Write failed: HTTP ${res.status}`, !res.ok)
+    say(res.ok ? `${label(lane)} checked the CSRF token and wrote the value.` : `Write failed: HTTP ${res.status}`, !res.ok)
   } else {
-    say(res.ok ? 'Accepted without a token: that is a bug.' : `${names[lane]} refused it: HTTP ${res.status}, no CSRF token.`, res.ok)
+    say(res.ok ? 'Accepted without a token: that is a bug.' : `${label(lane)} refused it: HTTP ${res.status}, no CSRF token.`, res.ok)
   }
   await read()
 }
 const failed = () => say('Could not reach the server. Is the demo still running?', true)
 $('write').addEventListener('submit', (event) => { event.preventDefault(); write(csrf).catch(failed) })
 $('forge').addEventListener('click', () => write(null).catch(failed))
-ask().then(read).catch(failed)
+fetch('/__laneshift/fallback')
+  .then((res) => res.json())
+  .then((status) => {
+    lanes = switcher(status)
+    return ask(lanes).then(read)
+  })
+  .catch(failed)
 </script>
 </body>
 </html>

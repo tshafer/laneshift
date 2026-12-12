@@ -17,5 +17,11 @@ export default defineConfig({
     () => import('@adonisjs/redis/redis_provider'),
     () => import('@adonisjs/cache/cache_provider'),
   ],
-  preloads: [() => import('#start/routes'), () => import('#start/kernel')],
+  preloads: [
+    () =>
+      process.env.SESSION_ORIGIN === 'laravel'
+        ? import('#start/lane_routes')
+        : import('#start/routes'),
+    () => import('#start/kernel'),
+  ],
 })

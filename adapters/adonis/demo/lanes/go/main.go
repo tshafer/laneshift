@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -20,6 +21,7 @@ import (
 )
 
 func main() {
+	lane := cmp.Or(os.Getenv("LANESHIFT_LANE"), "go")
 	db, _ := strconv.Atoi(os.Getenv("REDIS_DB"))
 	rdb := redis.NewClient(&redis.Options{
 		Addr: os.Getenv("REDIS_HOST") + ":" + os.Getenv("REDIS_PORT"),
@@ -83,11 +85,11 @@ func main() {
 				userID, ok = s.UserID()
 			}
 			if !ok {
-				reply(w, 401, map[string]any{"lane": "go", "message": "Unauthenticated."})
+				reply(w, 401, map[string]any{"lane": lane, "message": "Unauthenticated."})
 				return
 			}
 			if !app.VerifyCSRF(r, s) {
-				reply(w, 403, map[string]any{"lane": "go", "message": "Invalid CSRF token."})
+				reply(w, 403, map[string]any{"lane": lane, "message": "Invalid CSRF token."})
 				return
 			}
 			h(w, r, s, userID)
@@ -95,17 +97,17 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /__laneshift/health", adonis.Health("go"))
-	mux.Handle("GET /go/whoami", auth(func(w http.ResponseWriter, r *http.Request, _ *adonis.Session, user string) {
+	mux.Handle("GET /__laneshift/health", adonis.Health(lane))
+	mux.Handle("GET /whoami", auth(func(w http.ResponseWriter, r *http.Request, _ *adonis.Session, user string) {
 		address, err := email(r.Context(), user)
 		if err != nil {
 			serverError(w, err)
 			return
 		}
-		reply(w, 200, map[string]any{"lane": "go", "userId": user, "email": address})
+		reply(w, 200, map[string]any{"lane": lane, "userId": user, "email": address})
 	}))
 	// The console page, for browsers: a guest is sent to AdonisJS to log in.
-	mux.HandleFunc("GET /go/console", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /console", func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
 		s, err := load(r)
 		if errors.Is(err, adonis.ErrNoSession) {
@@ -127,7 +129,7 @@ func main() {
 		}
 		values := []string{
 			"{{css}}", css,
-			"{{lane}}", "go",
+			"{{lane}}", lane,
 			"{{runtime}}", "Go " + strings.TrimPrefix(runtime.Version(), "go") + " · net/http",
 			"{{email}}", escape(address),
 			"{{userId}}", escape(user),
@@ -140,22 +142,22 @@ func main() {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = strings.NewReplacer(values...).WriteString(w, page)
 	})
-	mux.Handle("GET /go/cache/{key}", auth(func(w http.ResponseWriter, r *http.Request, _ *adonis.Session, _ string) {
+	mux.Handle("GET /cache/{key}", auth(func(w http.ResponseWriter, r *http.Request, _ *adonis.Session, _ string) {
 		var value any
 		if _, err := cache.Get(r.Context(), r.PathValue("key"), &value); err != nil {
 			serverError(w, err)
 			return
 		}
-		reply(w, 200, map[string]any{"lane": "go", "value": value})
+		reply(w, 200, map[string]any{"lane": lane, "value": value})
 	}))
-	mux.Handle("POST /go/cache/{key}", auth(func(w http.ResponseWriter, r *http.Request, _ *adonis.Session, _ string) {
+	mux.Handle("POST /cache/{key}", auth(func(w http.ResponseWriter, r *http.Request, _ *adonis.Session, _ string) {
 		if err := cache.Put(r.Context(), r.PathValue("key"), r.PostFormValue("value"), 5*time.Minute); err != nil {
 			serverError(w, err)
 			return
 		}
-		reply(w, 200, map[string]any{"lane": "go", "ok": true})
+		reply(w, 200, map[string]any{"lane": lane, "ok": true})
 	}))
-	log.Fatal(http.ListenAndServe("127.0.0.1:18623", mux))
+	log.Fatal(http.ListenAndServe("127.0.0.1:18623", adonis.Request(mux)))
 }
 
 var escape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;", "'", "&#39;", "{", "&#123;").Replace
