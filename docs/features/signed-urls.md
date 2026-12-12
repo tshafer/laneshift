@@ -4,7 +4,7 @@ A lane can sign and verify the same links Laravel does. A link made in PHP verif
 
 ## Try it
 
-<ClientOnly><SignedUrls/></ClientOnly>
+<SignedUrls/>
 
 Sign a link, change one character, and watch it fail. Set an expiry in the past to see `Expired` instead of `Invalid`.
 

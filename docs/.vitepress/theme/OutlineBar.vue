@@ -1,34 +1,26 @@
 <script setup lang="ts">
 // "On this page" as a sticky row of jump links at the top of the article (replaces VitePress's right-hand outline).
-// Headings are read from the rendered article, so it works with themeConfig.outline = false.
+// Items come from the page's build-time headers (config markdown.headers) so the row is in the server HTML and never pops in.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData, useRoute } from 'vitepress'
 
-const { frontmatter } = useData()
+const { frontmatter, page } = useData()
 const route = useRoute()
-type H = { title: string; id: string }
-const items = ref<H[]>([])
+const items = computed(() => (page.value.headers || []).map((h) => ({ title: h.title.replace(/[\u200b#]/g, '').trim(), id: h.slug })).filter((h) => h.title))
 const show = computed(() => frontmatter.value.outline !== false && items.value.length > 1)
 const active = ref('')
 let io: IntersectionObserver | undefined
 
-function collect() {
-  if (typeof document === 'undefined') return
-  const hs = Array.from(document.querySelectorAll<HTMLElement>('.vp-doc h2[id]'))
-  items.value = hs.map((h) => {
-    const c = h.cloneNode(true) as HTMLElement
-    c.querySelectorAll('.header-anchor, .badge').forEach((n) => n.remove())
-    return { title: (c.textContent || '').replace(/[\u200b#]/g, '').trim(), id: h.id }
-  }).filter((h) => h.title)
+function spy() {
   io?.disconnect()
   io = new IntersectionObserver((entries) => {
     const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
     if (vis) active.value = (vis.target as HTMLElement).id
   }, { rootMargin: '-110px 0px -65% 0px' })
-  hs.forEach((h) => io!.observe(h))
+  document.querySelectorAll('.vp-doc h2[id]').forEach((h) => io!.observe(h))
 }
-onMounted(() => nextTick(() => setTimeout(collect, 60)))
-watch(() => route.path, () => { active.value = ''; items.value = []; nextTick(() => setTimeout(collect, 120)) })
+onMounted(() => nextTick(() => setTimeout(spy, 60)))
+watch(() => route.path, () => { active.value = ''; nextTick(() => setTimeout(spy, 120)) })
 onBeforeUnmount(() => io?.disconnect())
 </script>
 

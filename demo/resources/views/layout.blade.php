@@ -5,12 +5,12 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="color-scheme" content="dark light">
 <title>@yield('title', 'Laneshift demo shop') · laneshift</title>
-<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('vitepress-theme-appearance');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/demo/demo.css">
 <link rel="stylesheet" href="/shared/header.css">
 <link rel="stylesheet" href="/shared/highlight.css">
 </head>
-<body>
+<body{!! request()->is('demo/home', 'login') ? ' class="no-crumb"' : '' !!}>
 @use('App\Support\Lane')
 @php
   $lane = Lane::current(); $sw = Lane::switchPath(); $cartN = Lane::cartCount();

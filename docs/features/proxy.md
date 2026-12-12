@@ -1,6 +1,6 @@
 # Proxy rules
 
-<ClientOnly><ProxyRulesGenerator/></ClientOnly>
+<ProxyRulesGenerator/>
 
 Two ways to route traffic. Both read the same route map.
 

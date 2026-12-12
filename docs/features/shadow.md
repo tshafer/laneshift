@@ -1,6 +1,6 @@
 # Shadow requests
 
-<ClientOnly><ShadowDiffLab/></ClientOnly>
+<ShadowDiffLab/>
 
 Before cutting a route over, run the new lane and PHP side by side and compare.
 

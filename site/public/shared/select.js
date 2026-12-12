@@ -9,11 +9,13 @@
 
   function enhance(sel) {
     if (sel.dataset.ls || sel.multiple || sel.size > 1) return
+    const native = sel.getBoundingClientRect() // measure before data-ls drops the pre-upgrade styles, and keep that box: no reflow
     sel.dataset.ls = '1'
     const wrap = mk('span', 'ls-sel'), id = 'ls' + ++uid
     sel.before(wrap); wrap.append(sel); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true')
     const btn = mk('button', 'ls-btn', { type: 'button', id: id + '-b' }), txt = mk('span', 'ls-txt')
     btn.append(txt); wrap.append(btn)
+    if (native.width) { wrap.style.width = native.width + 'px'; btn.style.height = btn.style.minHeight = native.height + 'px' }
     btn.setAttribute('role', 'combobox'); btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', id)
     const name = () => sel.getAttribute('aria-label') || [...(sel.labels || [])].map(l => { const c = l.cloneNode(true); c.querySelectorAll('.ls-sel').forEach(n => n.remove()); return c.textContent.trim() }).join(' ')
     let pop = null, act = -1, typed = '', typedAt = 0

@@ -1,6 +1,6 @@
 # Doctor
 
-<ClientOnly><DoctorLab/></ClientOnly>
+<DoctorLab/>
 
 ```bash
 php artisan laneshift:doctor

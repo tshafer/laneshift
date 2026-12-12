@@ -8,7 +8,9 @@
   let DATA
   const data = () => (DATA ||= fetch(BASE + 'demo-pages.json').then(r => { if (!r.ok) throw 0; return r.json() }))
 
-  const css = () => ['demo-menu.css', 'demo-iso.css'].forEach(f => { if (!document.querySelector(`link[data-dm="${f}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + f; l.dataset.dm = f; document.head.append(l) } })
+  /* resolves once the styles apply: menu markup inserted before that paints unstyled (a full-page flash of the hero art) */
+  let CSS_READY
+  const css = () => (CSS_READY ||= Promise.all(['demo-menu.css', 'demo-iso.css'].map(f => new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + f; l.onload = l.onerror = ok; document.head.append(l) }))))
   /* the art sprite is only a parts bin: symbols are inlined (CSS inside <use> shadow trees cannot match the .iso ancestors) */
   const SYM = {}
   const sprite = async () => { if (Object.keys(SYM).length) return
@@ -66,8 +68,9 @@
 
   async function initHeader() {
     const hdr = document.getElementById('lsh'), a = hdr?.querySelector('.lsh-nav a[data-s="demo"]'); if (!a) return
-    let d; try { d = await data() } catch { return } // keep the plain link
-    css(); await sprite()
+    const noCrumb = () => document.body.classList.add('no-crumb') // gives back the space header.css holds for it
+    let d; try { d = await data() } catch { return noCrumb() } // keep the plain link
+    await Promise.all([css(), sprite()])
     const path = norm(location.pathname), cur = find(d.pages, path), onDemo = /^\/(demo|lane|login)/.test(path)
     const pills = (() => { const f = [...document.querySelectorAll('.statusbar .pills a')]; return f.length ? f.map(x => ({ l: x.dataset.lane, h: x.getAttribute('href'), cur: x.hasAttribute('aria-current') })) : null })()
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'lsh-top'; btn.dataset.s = 'demo'
@@ -79,7 +82,7 @@
     panel.innerHTML = `<button type="button" class="dm-x" aria-label="Close demo menu">Close ✕</button>` + inner(d, { cur, pills })
     const scrim = document.createElement('div'); scrim.className = 'dm-scrim'
     hdr.after(panel); hdr.after(scrim)
-    if (cur && onDemo || cur && /^\/(shop|cart)/.test(path)) hdr.after(crumb(d, cur))
+    if (cur && onDemo || cur && /^\/(shop|cart)/.test(path)) hdr.after(crumb(d, cur)); else noCrumb()
     wireServeAll(panel)
 
     const wide = matchMedia('(min-width:900px)'); let timer
@@ -105,6 +108,9 @@
   }
 
   window.LSDemoMenu = { data, inner, find, css, sprite, wireServeAll, base: BASE }
-  const go = () => initHeader()
+  /* docs: Vue hydrates this header, so touch it only afterwards (Layout.vue sets ls-ready), else hydration mismatches and re-renders */
+  const go = () => { const d = document.documentElement
+    if (!document.getElementById('VPContent') || d.classList.contains('ls-ready')) return initHeader()
+    new MutationObserver((_, o) => { if (d.classList.contains('ls-ready')) { o.disconnect(); initHeader() } }).observe(d, { attributeFilter: ['class'] }) }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go()
 })()

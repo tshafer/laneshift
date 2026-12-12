@@ -24,6 +24,8 @@
 .ph-dio::before,.ph-dio::after{content:'+';position:absolute;font:11px/1 var(--font-mono);color:var(--edge)}
 .ph-dio::before{left:6px;top:6px}.ph-dio::after{right:6px;bottom:6px}
 .ph-dio svg{display:block;width:100%;height:auto}
+/* the art is built by ui.js after load: hold its shape (buildDiorama's viewBox per lane count) so it does not push the page */
+.ph-dio[data-n="1"]{aspect-ratio:236/178}.ph-dio[data-n="2"]{aspect-ratio:269/197}.ph-dio[data-n="3"]{aspect-ratio:306/218}
 .ph-dio figcaption{position:absolute;left:var(--s2);bottom:var(--s1);right:var(--s2);display:flex;justify-content:space-between;gap:var(--s1);font:11px var(--font-mono);color:var(--muted-foreground)}
 .ph-dio figcaption b{color:var(--foreground);font-weight:500}
 .dio .tile{transition:filter .25s}

@@ -1,6 +1,6 @@
 # Shared sessions, auth, CSRF
 
-<ClientOnly><SessionCookieLab/></ClientOnly>
+<SessionCookieLab/>
 
 Lanes read the Laravel session directly, so there is no second login.
 
