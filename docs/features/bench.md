@@ -15,7 +15,7 @@ cd proxy && go build -o laneshift-bench ./cmd/bench
   --out ../docs/bench/results.json
 ```
 
-Before measuring, the tool probes each lane and checks the `X-Laneshift-Lane` response header, so a row is only recorded for the lane that really answered. `--direct` also needs the lane URLs, from `--config` (and `--php` for PHP). Flags are listed in the [command reference](/reference/commands#laneshift-bench).
+Before measuring, the tool probes each lane and checks the `X-Laneshift-Lane` response header, so a row is only recorded for the lane that really answered. Each row also records `php_server`, the `X-Laneshift-Php-Server` header the PHP lane answered with (`demo/run.sh` sets it from `PHP_SERVER=artisan|fpm|octane`), so the numbers say which PHP server was measured; a lane that does not send it is recorded as not recorded. `--direct` also needs the lane URLs, from `--config` (and `--php` for PHP). Flags are listed in the [command reference](/reference/commands#laneshift-bench).
 
 ::: warning Never hand-edit the file
 `results.json` carries the machine, toolchains, commit and methodology next to the numbers. Editing one value breaks that link. The landing page and `/demo/bench` render the same file.
