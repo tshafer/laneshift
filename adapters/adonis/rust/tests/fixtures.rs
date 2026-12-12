@@ -111,6 +111,8 @@ fn csrf() {
         Some(s(&f, "/csrfToken")),
         Some(&session)
     ));
+    let minted = session.csrf_token().unwrap();
+    assert!(post("x-csrf-token", &minted) && Some(minted) != session.csrf_token());
     assert!(!post("x-csrf-token", s(&f, "/wrongCsrfToken")));
     assert!(!post("x-xsrf-token", s(&f, "/old/xsrfHeader")));
     assert!(!a.verify_csrf(&Method::POST, &HeaderMap::new(), None, Some(&session)));

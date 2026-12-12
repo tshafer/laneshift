@@ -7,6 +7,7 @@ import (
 	"crypto/cipher"
 	"crypto/hkdf"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -199,13 +200,24 @@ func (a *Adonis) VerifyCSRF(r *http.Request, s *Session) bool {
 	return validToken(secret, token)
 }
 
-func validToken(secret, token string) bool {
-	salt, _, ok := strings.Cut(token, "-")
-	if !ok || secret == "" {
-		return false
+// CSRFToken mints a token Shield accepts, for forms in pages the lane renders. It is ""
+// until AdonisJS has given the session a csrf-secret.
+func (s *Session) CSRFToken() string {
+	secret, _ := s.Data["csrf-secret"].(string)
+	if secret == "" {
+		return ""
 	}
+	return token(rand.Text()[:8], secret)
+}
+
+func token(salt, secret string) string {
 	sum := sha1.Sum([]byte(salt + "-" + secret))
-	return subtle.ConstantTimeCompare([]byte(salt+"-"+b64(sum[:])), []byte(token)) == 1
+	return salt + "-" + b64(sum[:])
+}
+
+func validToken(secret, got string) bool {
+	salt, _, ok := strings.Cut(got, "-")
+	return ok && secret != "" && subtle.ConstantTimeCompare([]byte(token(salt, secret)), []byte(got)) == 1
 }
 
 // decrypt opens `<id>.[v1:]<ciphertext>.<iv>.<tag>` with any of the keys.

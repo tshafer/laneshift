@@ -129,6 +129,9 @@ func TestCSRF(t *testing.T) {
 	if post("X-Csrf-Token", f.WrongCsrfToken) || post("X-Csrf-Token", "") || post("X-Xsrf-Token", f.Old.XsrfHeader) {
 		t.Error("bad token accepted")
 	}
+	if minted := s.CSRFToken(); !post("X-Csrf-Token", minted) || minted == s.CSRFToken() {
+		t.Error("minted token rejected, or not fresh")
+	}
 	if a.VerifyCSRF(request("POST"), nil) || !a.VerifyCSRF(request("GET"), nil) {
 		t.Error("method handling")
 	}
