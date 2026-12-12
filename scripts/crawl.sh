@@ -24,26 +24,32 @@ get "$BASE/demo/home" >/dev/null
 grep -q "$EMAIL" "$T/body" && ok "login as $EMAIL" || bad "login as $EMAIL (home does not show the user)"
 
 # ---- 1. link crawl ----
-seen=$T/seen; queue=$T/queue; : >"$seen"; printf '/\n/site/\n/demo/home\n/docs/\n' >"$queue"
+seen=$T/seen; queue=$T/queue; : >"$seen"; printf '/\n/site/\n/demo/home\n/docs/\n/shop\n/cart\n/lane/php/shop\n/lane/rust/shop\n/lane/go/shop\n/lane/rust/cart\n/lane/go/cart\n/lane/go/round2\n/lane/rust/inertia\n/lane/go/inertia\n/art/icons.svg\n/favicon.svg\n' >"$queue"
 n=0; broken=0
 while [ -s "$queue" ] && [ "$n" -lt "$MAX" ]; do
-  url=$(head -1 "$queue"); sed -i.bak 1d "$queue"
+  line=$(head -1 "$queue"); sed -i.bak 1d "$queue"; url=${line%%$'\t'*}; from=; case $line in *$'\t'*) from=${line#*$'\t'};; esac
   grep -qxF -- "$url" "$seen" && continue; echo "$url" >>"$seen"
   [ "$url" = /logout ] && continue                               # logout is a POST form
   n=$((n+1)); code=$(get "$BASE$url")
-  case $code in 2??|3??) ;; *) broken=$((broken+1)); bad "link $url -> $code";; esac
-  case $(hdr content-type) in text/html*) ;; *) continue;; esac
-  dir=${url%/*}/
-  grep -oE '(href|src)="[^"]*"' "$T/body" | sed -E 's/^(href|src)="//;s/"$//;s/&amp;/\&/g' | while read -r l; do
+  case $code in 2??|3??) ;; *) broken=$((broken+1)); bad "link $url -> $code${from:+ (from $from)}";; esac
+  ct=$(hdr content-type); dir=${url%/*}/
+  case $ct in text/html*|text/css*|image/svg*) ;; *) continue;; esac
+  {
+    # every reference a browser would fetch: href/src (incl. <use href>, <link rel=icon>), srcset, og/twitter images, CSS url()
+    grep -oE '(href|src|data-src|poster|data)="[^"]*"' "$T/body" | sed -E 's/^[a-z-]+="//;s/"$//'
+    grep -oE '(srcset|imagesrcset)="[^"]*"' "$T/body" | sed -E 's/^[a-z]+="//;s/"$//' | tr ',' '\n' | awk '{print $1}'
+    grep -oE '<meta[^>]*(og:image|twitter:image)[^>]*>' "$T/body" | grep -oE 'content="[^"]*"' | sed -E 's/^content="//;s/"$//'
+    grep -oE 'url\([^)]*[/.][^)]*\)' "$T/body" | sed -E "s/^url\(//;s/\)\$//;s/^['\"]//;s/['\"]\$//"
+  } | sed -E 's/&amp;/\&/g' | while read -r l; do
     case $l in
-      ''|'#'*|mailto:*|tel:*|javascript:*|data:*|*'${'*|*'{{'*) continue;;   # ${..}: a JS template literal in an inline script, not a link
+      ''|'#'*|mailto:*|tel:*|javascript:*|data:*|*'${'*|*'{{'*|*'<'*|*'\\'*) continue;;   # ${..}: a JS template literal in an inline script, not a link
       http://localhost:*|http://127.0.0.1:*) l=/${l#*://*/};;
       http*|//*) continue;;                                      # external: not ours to judge
       /*) ;;
       *) l=$dir$l;;
     esac
-    l=${l%%#*}; [ -n "$l" ] && echo "$l"
-  done | sort -u >>"$queue"
+    l=${l%%#*}; [ -n "$l" ] && printf '%s\t%s\n' "$l" "$url"
+  done | sort -u -t "$(printf '\t')" -k1,1 >>"$queue"
 done
 [ "$broken" -eq 0 ] && ok "link crawl: $n URLs, none broken"
 

@@ -12,7 +12,6 @@ export default defineConfig({
     ['meta', { property: 'og:image', content: '/docs/art/og-docs.png' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['link', { rel: 'stylesheet', href: '/shared/header.css' }],
-    ['script', { src: '/shared/header.js', defer: '' }],
     ['script', {}, "try{var d=document.documentElement,t=localStorage.getItem('vitepress-theme-appearance');d.dataset.theme=(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))?'light':'dark'}catch(e){}"],
   ],
   themeConfig: {
