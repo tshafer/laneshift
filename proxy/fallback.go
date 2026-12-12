@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	fallbackKey         = "laneshift:fallback" // Redis string <cache_prefix>laneshift:fallback = php|rust|go
+	fallbackKey         = "laneshift:fallback" // Redis string <cache_prefix>laneshift:fallback = a lane name
 	fallbackPoll        = time.Second          // override is re-read at most this often
 	fallbackStartupWait = 5 * time.Second
 )
@@ -79,34 +79,35 @@ func (p *Proxy) fallbackLane(cfg *Config) string {
 	return lane
 }
 
-// failover retries a failed fallback-lane GET/HEAD once on PHP. It reports false when it did not (client gone).
+// failover retries a failed fallback-lane GET/HEAD once on the failover lane. It reports false when it did not (client gone).
 func (p *Proxy) failover(w http.ResponseWriter, r *http.Request, cfg *Config, from, reqID string, tc traceContext, ent *AccessEntry, cause error) bool {
+	to := cfg.FallbackFailover
 	if r.Context().Err() != nil {
 		return false
 	}
-	p.logf("fallback lane %s failed (%v); retrying %s %s on php", from, cause, r.Method, r.URL.Path)
+	p.logf("fallback lane %s failed (%v); retrying %s %s on %s", from, cause, r.Method, r.URL.Path, to)
 	p.fb.mu.Lock()
 	p.fb.failovers++
 	p.fb.served[from]--
-	p.fb.served["php"]++
+	p.fb.served[to]++
 	p.fb.mu.Unlock()
-	ent.Lane, ent.Failover, ent.Error = "php", from, "failover from "+from+": "+cause.Error()
-	w.Header().Set("X-Laneshift-Lane", "php")
+	ent.Lane, ent.Failover, ent.Error = to, from, "failover from "+from+": "+cause.Error()
+	w.Header().Set("X-Laneshift-Lane", to)
 	w.Header().Set("X-Laneshift-Failover", from)
-	target := cfg.Lanes["php"]
+	target := cfg.Lanes[to]
 	(&httputil.ReverseProxy{
 		Transport: p.transport,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
 			pr.Out.Host = pr.In.Host
 			setForwarded(pr)
-			pr.Out.Header.Set("X-Laneshift-Lane", "php")
+			pr.Out.Header.Set("X-Laneshift-Lane", to)
 			pr.Out.Header.Set("X-Laneshift-Request-Id", reqID)
 			pr.Out.Header.Set("Traceparent", tc.Header())
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
-			ent.Error += "; php: " + err.Error()
-			http.Error(w, "laneshift: lane php unavailable", http.StatusBadGateway)
+			ent.Error += "; " + to + ": " + err.Error()
+			http.Error(w, "laneshift: lane "+to+" unavailable", http.StatusBadGateway)
 		},
 	}).ServeHTTP(w, r)
 	return true
@@ -162,10 +163,10 @@ func (p *Proxy) checkFallbackHealth(cfg *Config, lane string, wait time.Duration
 	}
 }
 
-// checkFallback gates startup (wait=fallbackStartupWait) and reloads (wait=0): PHP is never checked, --force skips it.
+// checkFallback gates startup (wait=fallbackStartupWait) and reloads (wait=0): the origin is never checked, --force skips it.
 func (p *Proxy) checkFallback(cfg *Config, wait time.Duration) error {
 	lane, _ := p.effectiveFallback(cfg)
-	if p.Force || lane == "php" {
+	if p.Force || lane == cfg.Origin {
 		return nil
 	}
 	return p.checkFallbackHealth(cfg, lane, wait)

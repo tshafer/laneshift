@@ -13,15 +13,14 @@ class Report
             if (! is_array($e = json_decode($line, true))) {
                 continue;
             }
-            $sides = array_filter([$e['primary'] ?? null, $e['shadow'] ?? null], 'is_array');
-            $ms = fn (bool $php) => collect($sides)->first(fn ($s) => (($s['lane'] ?? '') === 'php') === $php)['ms'] ?? null;
             $out[] = [
                 'route' => $e['route'] ?? $e['path'] ?? '?',
                 'path' => $e['path'] ?? null,
                 'status_match' => (bool) ($e['status_match'] ?? (($e['lane_status'] ?? 0) === ($e['php_status'] ?? 0))),
                 'body_match' => (bool) ($e['body_match'] ?? true),
-                'lane_ms' => isset($e['lane_ms']) ? (float) $e['lane_ms'] : (($v = $ms(false)) === null ? null : (float) $v),
-                'php_ms' => isset($e['php_ms']) ? (float) $e['php_ms'] : (($v = $ms(true)) === null ? null : (float) $v),
+                // php_ms is the baseline's latency: the `shadow` side, whichever lane that is
+                'lane_ms' => isset($e['lane_ms']) ? (float) $e['lane_ms'] : (isset($e['primary']['ms']) ? (float) $e['primary']['ms'] : null),
+                'php_ms' => isset($e['php_ms']) ? (float) $e['php_ms'] : (isset($e['shadow']['ms']) ? (float) $e['shadow']['ms'] : null),
             ];
         }
 
