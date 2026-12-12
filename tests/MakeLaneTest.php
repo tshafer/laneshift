@@ -60,3 +60,8 @@ it('rejects bad input', function () {
     $this->artisan('laneshift:make:lane go Bad_Name')->assertFailed();
     $this->artisan('laneshift:make:lane go ok --route=/nostar')->assertFailed();
 });
+
+it('dry run prints the scaffold and writes nothing', function () {
+    $this->artisan('laneshift:make:lane go reports --dry-run')->expectsOutputToContain('nothing written')->assertSuccessful();
+    expect(is_dir(base_path('lanes/reports')))->toBeFalse();
+});
