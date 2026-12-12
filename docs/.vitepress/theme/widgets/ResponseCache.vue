@@ -11,7 +11,8 @@ interface LiveEv { t: string; req: string; lane: string; cache: string; status: 
 const liveEvents = ref<LiveEv[]>([])
 async function lreq(label: string, path: string, init?: RequestInit) {
   // credentials omitted: an anonymous visitor. A request carrying the docs/demo session cookie is (correctly) BYPASSed by the proxy cache.
-  const h = await call(path, { credentials: 'omit', ...init })
+  // Cache-Control: max-age=0 overrides the no-cache some browsers/devtools add on every fetch (the proxy rightly treats a request-side no-cache as BYPASS/MISS)
+  const h = await call(path, { credentials: 'omit', ...init, headers: { 'Cache-Control': 'max-age=0', ...(init?.headers as Record<string, string>) } })
   if (!h) return
   const j = h.json || {}
   liveEvents.value = [{ t: new Date().toISOString().slice(11, 19), req: label, lane: h.lane, cache: h.headers['x-laneshift-cache'] || '(none)', status: h.status, body: j.generated_at ? 'generated_at ' + j.generated_at : (h.text || '').slice(0, 90), tags: j.tags ? j.tags.join(',') : '' }, ...liveEvents.value].slice(0, 30)

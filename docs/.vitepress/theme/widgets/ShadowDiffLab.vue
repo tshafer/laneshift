@@ -15,7 +15,7 @@ const lrows = ref<LiveRow[]>([]), lview = ref<LiveRow | null>(null)
 async function lsend(method: string, path: string) {
   const h = await call(path, { method })
   if (!h) return
-  const rid = h.headers['x-laneshift-request-id'] || ''
+  const rid = (h.headers['x-laneshift-request-id'] || '').split(',')[0].trim() // the proxy and the lane both set it: fetch joins duplicates with ", "
   const row: LiveRow = { n: lrows.value.length + 1, req: `${method} ${path}`, lane: h.lane, status: h.status, ms: h.ms, rid }
   lrows.value = [row, ...lrows.value].slice(0, 30)
   if (!rid) return

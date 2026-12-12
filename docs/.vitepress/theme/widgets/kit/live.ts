@@ -1,5 +1,5 @@
 // Real calls to the Laneshift stack (Go proxy -> php/rust/go lanes) for the widgets.
-// Base URL, first match wins: ?stack=<url> (remembered) > localStorage 'laneshift.stack' > window.__LANESHIFT_STACK__ > '' (same origin,
+// Base URL, first match wins: ?stack=<url> (remembered for this tab only, sessionStorage; empty ?stack= forgets it) > window.__LANESHIFT_STACK__ > '' (same origin,
 // i.e. the docs are served by the proxy at /docs/, as ./run.sh and laneshift.test do). A cross-origin base needs CORS + exposed X-Laneshift-* headers.
 // When the stack does not answer GET /__laneshift/health, `call()` returns null and the widget falls back to its in-browser simulation, which the
 // frame badge states ("simulated · stack offline").
@@ -13,8 +13,8 @@ export function stackBase(): string {
   const w = window as any
   try {
     const q = new URLSearchParams(location.search).get('stack')
-    if (q != null) { q ? localStorage.setItem('laneshift.stack', q) : localStorage.removeItem('laneshift.stack') }
-    return (localStorage.getItem('laneshift.stack') ?? w.__LANESHIFT_STACK__ ?? '').replace(/\/+$/, '')
+    if (q != null) { q ? sessionStorage.setItem('laneshift.stack', q) : sessionStorage.removeItem('laneshift.stack') }
+    return (sessionStorage.getItem('laneshift.stack') ?? w.__LANESHIFT_STACK__ ?? '').replace(/\/+$/, '')
   } catch { return (w.__LANESHIFT_STACK__ ?? '').replace(/\/+$/, '') }
 }
 
