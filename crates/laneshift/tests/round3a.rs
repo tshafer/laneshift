@@ -394,3 +394,21 @@ fn cursor_pagination_matches_laravel_and_cursors_round_trip() {
     }
     assert!(resource::Cursor::decode("not base64 !!").is_none());
 }
+
+/// Deliberately stricter than Laravel's row count: two rows for one submitted value must not cover a value
+/// that matches nothing, and an object key from the request never picks the column.
+#[tokio::test]
+async fn exists_counts_distinct_values_and_ignores_request_keys_for_the_column() {
+    let path = std::env::temp_dir().join(format!("laneshift-r3a-d-{}.sqlite", rid()));
+    std::fs::File::create(&path).unwrap();
+    let l = ls(json!({"database": {"url": format!("sqlite://{}", path.display())}})).await;
+    for q in ["CREATE TABLE users (id INTEGER PRIMARY KEY, code TEXT, secret TEXT)", "INSERT INTO users VALUES (1,'A1','s1'),(2,'A1','s2')"] {
+        sqlx::query(q).execute(l.db().unwrap()).await.unwrap();
+    }
+    let run = |input: J, rules: &'static str, key: &'static str| Validator::make(input, [(key, rules)]).with_db(&l).validate();
+    assert!(run(json!({"codes": ["A1", "ZZ"]}), "exists:users,code", "codes.*").await.is_err());
+    assert!(run(json!({"codes": ["A1", "A1"]}), "exists:users,code", "codes.*").await.is_ok());
+    // `data.*` over an object: the default column is derived from the rule key (`data`), not from "secret"
+    assert!(run(json!({"data": {"secret": "s1"}}), "exists:users", "data.*").await.is_err());
+    let _ = std::fs::remove_file(path);
+}

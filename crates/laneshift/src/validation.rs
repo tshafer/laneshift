@@ -236,17 +236,18 @@ impl Validator {
     }
 
     /// Laravel's rule order: explicit keys as given, then wildcard-expanded ones.
-    fn attributes(&self) -> Vec<(String, &Vec<Rule>)> {
-        let explicit = self.rules.iter().filter(|(k, _)| !k.contains('*')).map(|(k, r)| (k.clone(), r));
-        let wild = self.rules.iter().filter(|(k, _)| k.contains('*')).flat_map(|(k, r)| expand(&self.input, k).into_iter().map(move |p| (p, r)));
+    /// (concrete attribute, the rule key it came from, its rules).
+    fn attributes(&self) -> Vec<(String, &str, &Vec<Rule>)> {
+        let explicit = self.rules.iter().filter(|(k, _)| !k.contains('*')).map(|(k, r)| (k.clone(), k.as_str(), r));
+        let wild = self.rules.iter().filter(|(k, _)| k.contains('*')).flat_map(|(k, r)| expand(&self.input, k).into_iter().map(move |p| (p, k.as_str(), r)));
         explicit.chain(wild).collect()
     }
 
     pub async fn validate(self) -> Result<Validated, ValidationErrors> {
         let attrs = self.attributes();
         let mut errors: Vec<(String, Vec<String>)> = vec![];
-        for (attr, rules) in &attrs {
-            let msgs = self.check_attribute(attr, rules).await;
+        for (attr, key, rules) in &attrs {
+            let msgs = self.check_attribute(attr, key, rules).await;
             if !msgs.is_empty() {
                 match errors.iter_mut().find(|(k, _)| k == attr) {
                     Some((_, m)) => m.extend(msgs),
@@ -259,9 +260,9 @@ impl Validator {
         }
         // validated(): copy rule keys out of the input; an `array` rule with child rules is skipped
         // (excludeUnvalidatedArrayKeys), so unvalidated siblings do not leak.
-        let keys: Vec<&String> = attrs.iter().map(|(k, _)| k).collect();
+        let keys: Vec<&String> = attrs.iter().map(|(k, _, _)| k).collect();
         let mut out = Value::Object(Map::new());
-        for (attr, rules) in &attrs {
+        for (attr, _, rules) in &attrs {
             let v = get(&self.input, attr);
             let skip = rules.iter().any(|r| r.name == "array") && v.is_some_and(|v| !v.is_null()) && keys.iter().any(|k| k.starts_with(&format!("{attr}.")));
             if let (Some(v), false) = (v, skip) {
@@ -272,7 +273,7 @@ impl Validator {
         Ok(Validated(match listify(out) { Value::Object(o) if o.is_empty() => json!([]), v => v }))
     }
 
-    async fn check_attribute(&self, attr: &str, rules: &[Rule]) -> Vec<String> {
+    async fn check_attribute(&self, attr: &str, key: &str, rules: &[Rule]) -> Vec<String> {
         let value = get(&self.input, attr);
         let has = |names: &[&str]| rules.iter().any(|r| names.contains(&r.name.as_str()));
         if has(&["sometimes"]) && value.is_none() {
@@ -295,7 +296,7 @@ impl Validator {
                 }
             }
             let v = value.unwrap_or(&Value::Null);
-            if !self.passes(attr, r, v, value.is_some(), numeric).await {
+            if !self.passes(attr, key, r, v, value.is_some(), numeric).await {
                 out.push(self.message(attr, r, ty));
                 if implicit || has(&["bail"]) {
                     break;
@@ -314,7 +315,7 @@ impl Validator {
         }
     }
 
-    async fn passes(&self, attr: &str, r: &Rule, v: &Value, present: bool, numeric: bool) -> bool {
+    async fn passes(&self, attr: &str, key: &str, r: &Rule, v: &Value, present: bool, numeric: bool) -> bool {
         let arg = |i: usize| r.args.get(i).map(String::as_str).unwrap_or("");
         let other = |i: usize| get(&self.input, arg(i));
         let text = || match v { Value::String(s) => Some(s.clone()), Value::Number(n) => Some(n.to_string()), _ => None };
@@ -374,28 +375,33 @@ impl Validator {
             "different" => r.args.iter().all(|p| get(&self.input, p).is_none_or(|o| o != v)),
             "accepted" => matches!(v, Value::Bool(true)) || matches!(v, Value::Number(n) if n.as_i64() == Some(1)) || matches!(v, Value::String(s) if ["yes", "on", "1", "true"].contains(&s.as_str())),
             "digits" => text().is_some_and(|s| s.chars().all(|c| c.is_ascii_digit()) && param_num(0).is_some_and(|n| s.len() as f64 == n)),
-            "exists" => self.db_count(attr, r, v, false).await.is_some_and(|n| n >= expected(v)),
-            "unique" => self.db_count(attr, r, v, true).await == Some(0),
+            "exists" => self.db_count(key, r, v, false).await.is_some_and(|n| n >= expected(v)),
+            "unique" => self.db_count(key, r, v, true).await == Some(0),
             _ => true, // unknown rules are ignored here; Laravel would throw BadMethodCallException
         }
     }
 
     /// `select count(*) from <table> where <column> in (...)`, for `exists` / `unique[:ignore,id_column]`.
-    async fn db_count(&self, attr: &str, r: &Rule, v: &Value, unique: bool) -> Option<i64> {
+    /// `key` is the rule's own key (`items.*.sku`), never a request-supplied object key: the default column is its
+    /// last non-`*` segment, so input cannot choose which column gets queried.
+    async fn db_count(&self, key: &str, r: &Rule, v: &Value, unique: bool) -> Option<i64> {
         let (pool, pg) = self.db.as_ref()?;
         let table = r.args.first()?;
-        let last = attr.rsplit('.').next().unwrap_or(attr);
-        let column = r.args.get(1).map(String::as_str).filter(|c| !c.is_empty()).unwrap_or(if last.parse::<u32>().is_ok() { attr } else { last });
+        let guess = key.rsplit('.').find(|s| *s != "*").unwrap_or(key);
+        let column = r.args.get(1).map(String::as_str).filter(|c| !c.is_empty()).unwrap_or(guess);
         if !ident_ok(table) || !ident_ok(column) {
             return None;
         }
-        let values: Vec<&Value> = match v {
+        let mut values: Vec<&Value> = match v {
             Value::Array(a) if !unique => a.iter().collect(),
             x => vec![x],
         };
+        let mut seen = std::collections::HashSet::new();
+        values.retain(|x| seen.insert(x.to_string())); // same dedupe as `expected()`
         let ph = |i: usize| if *pg { format!("${i}") } else { "?".to_string() };
         let list = (1..=values.len()).map(ph).collect::<Vec<_>>().join(",");
-        let mut sql = format!("SELECT COUNT(*) FROM {table} WHERE {column} IN ({list})");
+        // DISTINCT: duplicate rows for one submitted value must not make up for another value that matches nothing
+        let mut sql = format!("SELECT COUNT(DISTINCT {column}) FROM {table} WHERE {column} IN ({list})");
         let ignore = if unique { r.args.get(2).filter(|i| !i.is_empty() && i.as_str() != "NULL") } else { None };
         if let Some(_) = ignore {
             let idc = r.args.get(3).map(String::as_str).filter(|c| !c.is_empty()).unwrap_or("id");
