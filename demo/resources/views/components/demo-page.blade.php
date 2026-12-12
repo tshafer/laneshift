@@ -26,7 +26,7 @@
   $ls = array_filter(array_map('trim', explode(',', $lanes)));
   $ls = \App\Support\DemoMenu::lanesFor('/'.request()->path()) ?? $ls; // the badges are what scripts/verify-lanes.sh proved
 @endphp
-<link rel="stylesheet" href="/demo/ui/iso.css"><link rel="stylesheet" href="/demo/ui/ui.css">
+<link rel="stylesheet" href="/demo/ui/iso.css"><link rel="stylesheet" href="/demo/ui/ui.css"><link rel="stylesheet" href="/shared/demo-iso.css">
 @push('scripts')<script src="/demo/ui/ui.js"></script>@endpush
 <div class="ui-page">
   <header class="ph">
@@ -40,7 +40,7 @@
   </header>
   {{ $slot }}
   <nav class="pnav" aria-label="More">
-    @if ($docs)<a href="{{ $docs }}"><small>Docs</small><b>{{ $docsLabel }} →</b></a>@endif
-    @if ($next)<a class="nx" href="{{ $next }}"><small>Next demo</small><b>{{ $nextLabel }} →</b></a>@endif
+    @if ($docs)<a href="{{ $docs }}"><x-nav-ico :href="$docs"/><span><small>Docs</small><b>{{ $docsLabel }} →</b></span></a>@endif
+    @if ($next)<a class="nx" href="{{ $next }}"><span><small>Next demo</small><b>{{ $nextLabel }} →</b></span><x-nav-ico :href="$next"/></a>@endif
   </nav>
 </div>

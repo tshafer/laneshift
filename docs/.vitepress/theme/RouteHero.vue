@@ -59,7 +59,7 @@ const lanes = ['php', 'rust', 'go'] as const
     </div>
     <form class="rh-pg" @submit.prevent>
       <label for="rh-m" class="sr">Method</label>
-      <select id="rh-m" v-model="method" @change="touch"><option>GET</option><option>POST</option><option>PUT</option></select>
+      <Select id="rh-m" v-model="method" @change="touch"><option>GET</option><option>POST</option><option>PUT</option></Select>
       <label for="rh-p" class="sr">Path</label>
       <input id="rh-p" v-model="path" spellcheck="false" autocomplete="off" @input="touch" @focus="idle = false" />
       <output class="res" aria-live="polite">

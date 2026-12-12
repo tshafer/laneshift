@@ -86,7 +86,7 @@ const ann = computed(() => showLive.value ? `live ${lane.value} page, ${result.v
   <WidgetFrame title="GET /api/users → paginator JSON" :announce="ann" :live="st" @reset="reset">
     <Presets :model-value="mode" :items="modes" label="method" @pick="setMode($event.id)" />
     <div v-if="liveOn" class="wg-row">
-      <label class="wg-check"><span class="wg-label">answered by</span><select v-model="lane" class="wg-select" aria-label="lane" @change="livePage = 1; cur = null"><option>php</option><option>rust</option><option>go</option></select></label>
+      <label class="wg-check"><span class="wg-label">answered by</span><Select v-model="lane" aria-label="lane" @change="livePage = 1; cur = null"><option>php</option><option>rust</option><option>go</option></Select></label>
       <label class="wg-check"><span class="wg-label">per_page</span><input v-model.number="livePer" type="number" min="1" max="50" class="wg-input" style="width:72px" @change="livePage = 1; cur = null" /></label>
       <span v-if="liveRes" class="wg-dim"><code>GET {{ liveRes.url }}</code> → <b :class="liveRes.status === 200 ? 'wg-ok' : 'wg-bad'">{{ liveRes.status }}</b> <LanePill :lane="(liveRes.lane as any)" /> {{ liveRes.ms }}ms · real rows from the products table</span>
     </div>
