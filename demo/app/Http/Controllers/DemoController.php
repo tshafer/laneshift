@@ -10,6 +10,23 @@ use Illuminate\Support\Facades\Http;
 
 class DemoController extends Controller
 {
+    /** The built marketing site (site/dist), same origin, at /site/. */
+    public function site(?string $path = '')
+    {
+        $root = realpath(base_path('../site/dist'));
+        if (! $root) {
+            return response('The site is not built yet. Run demo/run.sh (it builds it), or: cd site && npm ci && npm run build', 404);
+        }
+        $path = trim((string) $path, '/') ?: 'index.html';
+        $full = realpath($root.'/'.$path);
+        if (! $full || ! is_file($full) || ! str_starts_with($full, $root.DIRECTORY_SEPARATOR)) {
+            abort(404);
+        }
+        $types = ['css' => 'text/css', 'js' => 'text/javascript', 'svg' => 'image/svg+xml', 'html' => 'text/html', 'json' => 'application/json', 'woff2' => 'font/woff2'];
+
+        return response()->file($full, ['Content-Type' => $types[pathinfo($full, PATHINFO_EXTENSION)] ?? 'application/octet-stream']);
+    }
+
     public function docs(?string $path = '')
     {
         $root = realpath(base_path('../docs/.vitepress/dist'));

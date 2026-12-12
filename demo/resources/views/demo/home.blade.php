@@ -16,6 +16,7 @@
  ['/demo/shadow','Shadow requests','Rust answers; PHP is replayed in the background and diffed.'],
  ['/demo/doctor','Doctor','Preflight checks of config, sessions, tables, lanes and proxy rules.'],
  ['/shop','The shop itself','Plain PHP pages: browse, add to cart, log in, check out.'],
+ ['/site/','Marketing site','The redesigned laneshift site: live route diagram, route playground, dark and light.'],
  ['/docs/','Docs','The documentation site, same origin.'],
 ] as [$href,$title,$desc])
  <a class="card" href="{{ $href }}" style="text-decoration:none"><strong>{{ $title }}</strong><br><span class="mut">{{ $desc }}</span></a>

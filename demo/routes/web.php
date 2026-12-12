@@ -49,6 +49,10 @@ Route::prefix('lane/php')->group(function () {
 // Shadow-diffed endpoint: the proxy sends it to Rust and replays it to this action.
 Route::get('/api/v2/products', [LaneController::class, 'apiProducts']);
 
+// The redesigned marketing site (site/dist), same origin.
+Route::redirect('/site', '/site/');
+Route::get('/site/{path?}', [DemoController::class, 'site'])->where('path', '.*');
+
 // The built documentation site (docs/.vitepress/dist), served from the same origin.
 Route::get('/docs/{path?}', [DemoController::class, 'docs'])->where('path', '.*');
 

@@ -39,6 +39,11 @@ if [ -f "$ROOT/docs/package.json" ] && command -v npm >/dev/null; then
   (cd "$ROOT/docs" && { [ -d node_modules ] || npm ci --silent; } && npm run build --silent >"$RUN/docs-build.log" 2>&1) && echo "  built docs" || echo "  docs build failed, see demo/.run/docs-build.log"
 else echo "  docs/ not present on this branch, /docs will say so"; fi
 
+say "Marketing site"
+if [ -f "$ROOT/site/package.json" ] && command -v npm >/dev/null; then
+  (cd "$ROOT/site" && { [ -d node_modules ] || npm ci --silent; } && npm run build --silent >"$RUN/site-build.log" 2>&1) && echo "  built site (/site/)" || echo "  site build failed, see demo/.run/site-build.log"
+fi
+
 say "Building lanes"
 (cd lanes/rust && cargo build --release --quiet) && echo "  rust lane built"
 (cd lanes/go && mkdir -p bin && go build -o bin/lane-go .) && echo "  go lane built"
