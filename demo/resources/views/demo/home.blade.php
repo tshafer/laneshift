@@ -41,6 +41,8 @@
  ['/demo/export','Export → Go','CSV and JSON exports streamed by the Go lane.','go'],
  ['/demo/session','Shared login, session, CSRF','Log in once in PHP; Rust and Go see you, and verify CSRF tokens.','php'],
  ['/demo/cache','Shared cache and lock','Same Redis keys across lanes; one lock, three contenders.','php'],
+ ['/demo/rust-storage','Rust: uploads, signed URLs, S3','Upload an image through the Rust lane; PHP lists and serves the same file. Signed local URLs and S3 presigned URLs.','rust'],
+ ['/demo/rust-broadcast','Rust: broadcasting, Pusher/Reverb','Rust signs and sends a broadcast event; a Pusher-protocol receiver delivers it to your browser over WebSocket.','rust'],
  ['/demo/queue','Queue bridge','Jobs pushed from any lane, run by any lane (including Laravel).','php'],
  ['/demo/models','Model import','Rust and Go structs generated from your Eloquent models, used live.','php'],
  ['/demo/shadow','Shadow requests','Rust answers; PHP is replayed in the background and diffed.','rust'],

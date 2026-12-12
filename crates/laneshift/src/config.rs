@@ -107,6 +107,65 @@ impl Default for FlagsCfg {
     }
 }
 
+fn nullable<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwned + Default>(d: D) -> std::result::Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+/// Ports and flags come out of `.env` as strings or numbers depending on who wrote the file.
+fn loose_u16<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<u16, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::Number(n) => n.as_u64().unwrap_or(0) as u16,
+        serde_json::Value::String(s) => s.trim().parse().unwrap_or(0),
+        _ => 0,
+    })
+}
+fn loose_bool<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<bool, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::Bool(b) => b,
+        serde_json::Value::String(s) => matches!(s.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
+        serde_json::Value::Number(n) => n.as_i64().unwrap_or(0) != 0,
+        _ => false,
+    })
+}
+
+/// One entry of `config('filesystems.disks')` (feature 28). `driver` is `local` or `s3`.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default)]
+pub struct DiskCfg {
+    #[serde(deserialize_with = "nullable")] pub driver: String,
+    #[serde(deserialize_with = "nullable")] pub root: String,
+    #[serde(deserialize_with = "nullable")] pub url: String,
+    #[serde(deserialize_with = "nullable")] pub visibility: String,
+    #[serde(deserialize_with = "nullable")] pub bucket: String,
+    #[serde(deserialize_with = "nullable")] pub region: String,
+    #[serde(deserialize_with = "nullable")] pub key: String,
+    #[serde(deserialize_with = "nullable")] pub secret: String,
+    #[serde(deserialize_with = "nullable")] pub token: String,
+    #[serde(deserialize_with = "nullable")] pub endpoint: String,
+    #[serde(deserialize_with = "loose_bool")] pub use_path_style_endpoint: bool,
+}
+
+/// `config('broadcasting.connections.reverb|pusher')` flattened (feature 28).
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default)]
+pub struct BroadcastCfg {
+    #[serde(deserialize_with = "nullable")] pub driver: String,
+    #[serde(deserialize_with = "nullable")] pub app_id: String,
+    #[serde(deserialize_with = "nullable")] pub key: String,
+    #[serde(deserialize_with = "nullable")] pub secret: String,
+    #[serde(deserialize_with = "nullable")] pub host: String,
+    #[serde(deserialize_with = "loose_u16")] pub port: u16,
+    #[serde(deserialize_with = "nullable")] pub scheme: String,
+}
+impl BroadcastCfg {
+    /// `scheme://host:port` the events API lives at (defaults: http, 127.0.0.1, 80/443; Reverb's own default port is 8080).
+    pub fn base_url(&self) -> String {
+        let scheme = if self.scheme.is_empty() { "http" } else { &self.scheme };
+        let host = if self.host.is_empty() { "127.0.0.1" } else { &self.host };
+        let port = if self.port != 0 { self.port } else if scheme == "https" { 443 } else { 80 };
+        format!("{scheme}://{host}:{port}")
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(default)]
 pub struct Config {
@@ -123,6 +182,8 @@ pub struct Config {
     pub sanctum: SanctumCfg,
     pub maintenance: MaintenanceCfg,
     pub flags: FlagsCfg,
+    pub disks: HashMap<String, DiskCfg>,
+    pub broadcast: BroadcastCfg,
 }
 
 fn env(k: &str) -> Option<String> {
@@ -160,6 +221,21 @@ impl Config {
         fill(&mut self.redis.prefix, "REDIS_PREFIX");
         fill(&mut self.cache.prefix, "CACHE_PREFIX");
         fill(&mut self.database.url, "DATABASE_URL");
+        let b = &mut self.broadcast;
+        let reverb = b.driver != "pusher";
+        let (id, key, secret, host, port, scheme) = if reverb {
+            ("REVERB_APP_ID", "REVERB_APP_KEY", "REVERB_APP_SECRET", "REVERB_HOST", "REVERB_PORT", "REVERB_SCHEME")
+        } else {
+            ("PUSHER_APP_ID", "PUSHER_APP_KEY", "PUSHER_APP_SECRET", "PUSHER_HOST", "PUSHER_PORT", "PUSHER_SCHEME")
+        };
+        fill(&mut b.app_id, id);
+        fill(&mut b.key, key);
+        fill(&mut b.secret, secret);
+        fill(&mut b.host, host);
+        fill(&mut b.scheme, scheme);
+        if b.port == 0 {
+            b.port = env(port).and_then(|p| p.parse().ok()).unwrap_or(0);
+        }
         if self.previous_keys.is_empty() {
             self.previous_keys = env("APP_PREVIOUS_KEYS").map(|v| v.split(',').map(str::to_string).collect()).unwrap_or_default();
         }

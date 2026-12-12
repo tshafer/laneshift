@@ -46,8 +46,6 @@ export default defineConfig({
         { text: '21. Canary rollout', link: '/features/canary' },
         { text: '22. Response cache', link: '/features/response-cache' },
         { text: '23. Live console', link: '/features/console' },
-        { text: 'laneshift:dev', link: '/features/dev' },
-        { text: 'Helper libraries', link: '/features/helpers' },
         { text: '22. Response-cache tags', link: '/features/response-cache-tags' },
         { text: '28. Storage and uploads', link: '/features/storage' },
         { text: '28. Broadcasting', link: '/features/broadcasting' },

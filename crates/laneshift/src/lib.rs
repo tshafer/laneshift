@@ -1,4 +1,5 @@
 //! laneshift: serve selected Laravel routes from Rust while sharing sessions, cache, locks and queues.
+pub mod broadcast;
 pub mod cache;
 pub mod config;
 pub mod crypt;
@@ -9,11 +10,13 @@ pub mod flags;
 pub mod hash;
 pub mod maintenance;
 pub mod queue;
-pub mod resource;
 pub mod ratelimit;
+pub mod rcache;
+pub mod resource;
 pub mod sanctum;
 pub mod session;
 pub mod signed;
+pub mod storage;
 pub mod validation;
 pub mod trace;
 
@@ -23,7 +26,10 @@ pub use error::{Error, Result};
 pub use php::Value;
 pub use queue::{Job, Queue};
 pub use ratelimit::RateLimiter;
+pub use broadcast::Broadcast;
+pub use rcache::ResponseCache;
 pub use sanctum::{Auth, AccessToken};
+pub use storage::{Disk, Storage, Upload};
 pub use session::{verify_csrf, Session};
 pub use crypt::Crypt;
 pub use hash::Hash;
@@ -105,6 +111,16 @@ impl Laneshift {
     }
     pub fn flags(&self) -> Result<flags::Flags> {
         flags::Flags::new(self)
+    }
+    /// `Storage::disk($name)` from the exported `disks` config.
+    pub fn disk(&self, name: &str) -> Result<Disk> {
+        Storage::disk(&self.0.config, name)
+    }
+    pub fn broadcast(&self) -> Broadcast {
+        Broadcast::new(&self.0.config.broadcast)
+    }
+    pub fn response_cache(&self) -> Result<ResponseCache> {
+        ResponseCache::new(self)
     }
     pub fn queue(&self) -> Result<Queue> {
         Queue::new(self, LANE)

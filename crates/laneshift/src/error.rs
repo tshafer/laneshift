@@ -12,6 +12,10 @@ pub enum Error {
     Db(#[from] sqlx::Error),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
+    #[error("storage: {0}")]
+    Storage(String),
+    #[error("broadcast: {0}")]
+    Broadcast(String),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
 }

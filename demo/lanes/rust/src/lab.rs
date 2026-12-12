@@ -55,7 +55,7 @@ fn who(a: &Auth) -> J {
 }
 
 /// Logged-in cookie session + valid CSRF, for the few routes that write.
-async fn session_user(s: &AppState, h: &HeaderMap) -> Result<Session, Response> {
+pub(crate) async fn session_user(s: &AppState, h: &HeaderMap) -> Result<Session, Response> {
     let sess = Session::load(&s.ls, h).await.map_err(fail)?;
     if sess.user_id.is_none() {
         return Err(reply(401, json!({"lane": "rust", "error": "log in first (demo@example.com / password), then reload"})));
