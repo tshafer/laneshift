@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use GuzzleHttp\Cookie\CookieJar;
 use Illuminate\Support\Facades\Http;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 /**
  * The switchable pages (demo/render-pages.md) must be the same HTML from /lane/php, /lane/rust and /lane/go.
@@ -16,6 +16,7 @@ class LaneParityTest extends TestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
         $this->base = rtrim(getenv('LANESHIFT_URL') ?: 'http://localhost:8080', '/');
         if (! @fopen($this->base.'/__laneshift/health', 'r')) {
             $this->markTestSkipped("no stack at {$this->base} (run ./run.sh)");
@@ -24,7 +25,7 @@ class LaneParityTest extends TestCase
 
     private function get(CookieJar $jar, string $url)
     {
-        return \Illuminate\Support\Facades\Http::withOptions(['cookies' => $jar])->get($this->base.$url);
+        return Http::withOptions(['cookies' => $jar])->get($this->base.$url);
     }
 
     public static function normalize(string $html): string
