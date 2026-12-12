@@ -8,7 +8,7 @@
   const PB = (window.PB = { RM, $, $$ });
   const quiet = []; PB.quiet = (re) => quiet.push(re);
   const emit = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
-  const SKIP = /\.(js|css|svg|png|webp|jpe?g|gif|woff2?|ico|map)$|^\/(shared|art|assets)\//;
+  const SKIP = /\.(js|css|svg|png|webp|jpe?g|gif|woff2?|ico|map)$|^\/(shared|art|assets|__laneshift)\//;
   let inLane = 0, flying = 0;
 
   const of = window.fetch;

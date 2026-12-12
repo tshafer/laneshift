@@ -12,3 +12,7 @@ Route::get('/demo/doctor/data', [App\Http\Controllers\DemoController::class, 'do
 Route::get('/demo/ops/data', [App\Http\Controllers\DemoController::class, 'opsData']);
 Route::get('/demo/routes/data', [App\Http\Controllers\DemoController::class, 'routesData']);
 Route::get('/demo/bench/results.json', [App\Http\Controllers\DemoController::class, 'benchResults']);
+
+// Lane lab pages: exported for /lane/rust/lab and /lane/go/round2.
+Route::view('/demo/lab-rust', 'demo.lab-rust');
+Route::view('/demo/lab-go', 'demo.lab-go');
