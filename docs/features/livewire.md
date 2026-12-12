@@ -1,4 +1,4 @@
-# 30. Livewire stays on PHP
+# Livewire stays on PHP
 
 <ClientOnly><LivewirePins/></ClientOnly>
 

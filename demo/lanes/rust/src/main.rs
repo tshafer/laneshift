@@ -83,6 +83,11 @@ async fn main() {
                         .map_err(|e| e.to_string())
             }
         });
+        let pool = worker.pool.clone();
+        q.handle("fulfil_order", move |job| {
+            let pool = pool.clone();
+            async move { fulfil_order(&pool, job.args).await.map_err(|e| e.to_string()) }
+        });
         let r = q.work("rust").await;
         eprintln!("queue worker stopped: {r:?}");
     });
@@ -104,6 +109,8 @@ async fn main() {
         .route("/lane/rust/shop", get(render::shop))
         .route("/lane/rust/shop/{slug}", get(render::show))
         .route("/lane/rust/cart", get(render::cart))
+        .route("/lane/rust/checkout", get(render::checkout))
+        .route("/lane/rust/order/{id}", get(render::order))
         .route("/api/v2/products", get(api_products))
         .layer(middleware::from_fn_with_state(ls.clone(), laneshift::axum_support::maintenance_layer))
         .layer(middleware::from_fn(laneshift::axum_support::trace_layer));
@@ -392,4 +399,19 @@ async fn ws(headers: HeaderMap, up: WebSocketUpgrade) -> Response {
             }
         }
     })
+}
+
+/// Same work as the PHP and Go handlers: add the order's lines up again, mark it fulfilled, list it on the queue page.
+async fn fulfil_order(pool: &sqlx::SqlitePool, args: serde_json::Value) -> Result<(), sqlx::Error> {
+    let now = || chrono::Utc::now().timestamp_micros() as f64 / 1000.0;
+    let id = args.get("order_id").and_then(|v| v.as_i64()).unwrap_or(0);
+    sqlx::query("UPDATE orders SET picked_at_ms = ?, worker = ? WHERE id = ?").bind(now()).bind(format!("rust pid {}", std::process::id())).bind(id).execute(pool).await?;
+    let (items, total): (String, i64) = sqlx::query_as("SELECT items, total_cents FROM orders WHERE id = ?").bind(id).fetch_one(pool).await?;
+    let lines: Vec<serde_json::Value> = serde_json::from_str(&items).unwrap_or_default();
+    let sum: i64 = lines.iter().map(|l| l["qty"].as_i64().unwrap_or(0) * l["cents"].as_i64().unwrap_or(0)).sum();
+    let result = json!({"order_id": id, "lines_added_up": lines.len(), "total_matches": sum == total, "status": "fulfilled"});
+    sqlx::query("UPDATE orders SET finished_at_ms = ?, result = ? WHERE id = ?").bind(now()).bind(result.to_string()).bind(id).execute(pool).await?;
+    sqlx::query("INSERT INTO lane_events (origin, ran_in, kind, payload, created_at) VALUES ('php','rust','checkout',?,?)")
+        .bind(args.to_string()).bind(chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()).execute(pool).await?;
+    Ok(())
 }

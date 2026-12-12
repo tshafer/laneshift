@@ -12,7 +12,7 @@ const mini = lane => tile({ gx: -.2, gy: -.2, w: .4, d: .4, h: 6, lane, port: fa
 // small block travelling along a rail (CSS offset-path), delay in seconds
 export const pkt = (p, lane = 'none', delay = 0, dur = 3.6) => `<g class="pkt" style="offset-path:path('${d(p, 5)}');animation-delay:${delay}s;animation-duration:${dur}s">${mini(lane)}</g>`
 export const fl = (x, y, s, c, o) => flat(x, y, s, c, o)
-export const hero = (title, n, name, body, extra = '') => `<svg class="lh iso" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="${title}" font-family="var(--font-mono,ui-monospace,Menlo,monospace)" font-size="12">${platform({ cols: 13, rows: 7, s: S, ox: 366, oy: -50, thick: 12 })}${body}${extra}<text x="28" y="36" class="k1">§${n}</text><text x="60" y="36" class="k2">${name}</text></svg>`
+export const hero = (title, n, name, body, extra = '') => `<svg class="lh iso" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="${title}" font-family="var(--font-mono,ui-monospace,Menlo,monospace)" font-size="12">${platform({ cols: 13, rows: 7, s: S, ox: 366, oy: -50, thick: 12 })}${body}${extra}<text x="28" y="36" class="k2">${name}</text></svg>`
 const R = { rust: 'var(--lane-rust)', go: 'var(--lane-go)', php: 'var(--lane-php)' }
 const row = { rust: 1.4, go: 3, php: 4.6 }
 const S1 = (...l) => scene(l)

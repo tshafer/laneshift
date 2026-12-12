@@ -61,13 +61,13 @@ const ann = computed(() => ranked.value.length ? `top candidate ${ranked.value[0
     <h4 class="wg-label">make:lane</h4>
     <div class="wg-row">
       <label class="wg-label" for="ls-kind">kind</label>
-      <select id="ls-kind" v-model="kind" class="wg-select"><option>rust</option><option>go</option><option>ruby</option></select>
+      <Select id="ls-kind" v-model="kind"><option>rust</option><option>go</option><option>ruby</option></Select>
       <label class="wg-label" for="ls-name">name</label><input id="ls-name" v-model="name" class="wg-input" style="width:110px" spellcheck="false" />
       <label class="wg-label" for="ls-route">--route</label><input id="ls-route" v-model="route" class="wg-input" style="width:130px" spellcheck="false" />
       <label v-if="kind === 'rust'" class="wg-check"><input v-model="models" type="checkbox" /> models</label>
     </div>
     <p v-if="err" class="wg-bad" role="alert">✗ {{ err }}</p>
-    <pre v-else class="wg-log" aria-label="scaffold tree">{{ tree }}</pre>
+    <Hl v-else block class="wg-log" aria-label="scaffold tree" lang="tree" :text="tree" />
     <h4 class="wg-label">suggest · this app</h4>
     <div class="wg-row">
       <button type="button" class="wg-btn sm primary" @click="load">run laneshift:suggest on the server</button>

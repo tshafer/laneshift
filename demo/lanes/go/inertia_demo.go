@@ -1,6 +1,6 @@
 package main
 
-// Inertia demo (feature 29), Go lane: GET /lane/go/inertia and POST /lane/go/inertia/items.
+// Inertia demo (feature 32), Go lane: GET /lane/go/inertia and POST /lane/go/inertia/items.
 // Same page as PHP's /demo/inertia: items in Redis, validation errors and a toast through the shared session.
 
 import (

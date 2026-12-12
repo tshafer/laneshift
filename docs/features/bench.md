@@ -1,4 +1,4 @@
-# 14. Benchmarks
+# Benchmarks
 
 <ClientOnly><BenchChart/></ClientOnly>
 

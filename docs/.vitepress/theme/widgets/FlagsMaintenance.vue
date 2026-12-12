@@ -127,7 +127,7 @@ const ann = computed(() => tab.value === 'flags' ? `${onCount.value} of ${N} use
         <label class="wg-label" for="fm-name">flag</label><input id="fm-name" v-model="name" class="wg-input" size="14" spellcheck="false" />
         <label class="wg-check"><input v-model="f.enabled" type="checkbox" /> enabled</label>
         <label class="wg-label" for="fm-lane">this lane</label>
-        <select id="fm-lane" v-model="curLane" class="wg-select"><option>rust</option><option>go</option><option>php</option></select>
+        <Select id="fm-lane" v-model="curLane"><option>rust</option><option>go</option><option>php</option></Select>
       </div>
       <div class="wg-row">
         <label class="wg-label" for="fm-pct">percentage</label>
@@ -183,7 +183,7 @@ const ann = computed(() => tab.value === 'flags' ? `${onCount.value} of ${N} use
       <form class="wg-row" @submit.prevent>
         <label class="wg-label" for="fm-path">request</label><input id="fm-path" v-model="reqPath" class="wg-input grow" spellcheck="false" />
         <label class="wg-label" for="fm-ck">cookie</label>
-        <select id="fm-ck" v-model="cookieMode" class="wg-select"><option value="none">none</option><option value="valid">valid laravel_maintenance</option><option value="tampered">tampered mac</option></select>
+        <Select id="fm-ck" v-model="cookieMode"><option value="none">none</option><option value="valid">valid laravel_maintenance</option><option value="tampered">tampered mac</option></Select>
       </form>
       <div class="wg-flow stack">
         <LaneBox lane="proxy" title="request" :sub="reqPath" on />

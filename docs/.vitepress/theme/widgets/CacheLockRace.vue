@@ -134,7 +134,7 @@ onBeforeUnmount(() => clearInterval(timer))
       </LaneBox>
     </div>
     <div class="wg-row"><button class="wg-btn primary" @click="race()">race for the lock</button><button class="wg-btn" @click="race(['rust', 'go', 'php'])">rust first</button><span class="wg-hint">losers retry every 250ms until the holder releases or the TTL expires</span></div>
-    <div class="wg-log" aria-label="event log"><div v-for="(m, i) in log" :key="i + m" :class="{ 'wg-bad': m.includes('→ 0'), 'wg-ok': m.includes('→ OK') }">{{ m }}</div><span v-if="!log.length" class="wg-dim">press “race”. Try the slow-holder preset: the TTL expires mid-work, another lane steals the lock, and the slow holder's release is refused by the Lua script.</span></div>
+    <div class="wg-log" aria-label="event log"><div v-for="(m, i) in log" :key="i + m" :class="{ 'wg-bad': m.includes('→ 0'), 'wg-ok': m.includes('→ OK') }"><Hl lang="log" :text="m" /></div><span v-if="!log.length" class="wg-dim">press “race”. Try the slow-holder preset: the TTL expires mid-work, another lane steals the lock, and the slow holder's release is refused by the Lua script.</span></div>
     <CodeOut :code="dump" file="RedisLock" copy-label="copy script" />
     <div class="wg-label">cache: <code>{{ prefix }}&lt;key&gt;</code> holds PHP-serialized values (integers stay raw)</div>
     <div class="wg-row">
@@ -144,6 +144,6 @@ onBeforeUnmount(() => clearInterval(timer))
     </div>
     <div v-if="isLive" class="wg-hint">live: keys are <code>demo:&lt;key&gt;</code> in the shared Laravel cache (the lanes add the <code>demo:</code> prefix); the lane pill/line below is the lane that answered.</div>
     <div v-else class="wg-hint">value on the wire: <code class="wg-ok">{{ phpOut }}</code> → key <code>{{ redisKey }}</code></div>
-    <div v-if="ckOut" class="wg-log" role="status">{{ ckOut }}</div>
+    <div v-if="ckOut" class="wg-log" role="status"><Hl lang="log" :text="ckOut" /></div>
   </WidgetFrame>
 </template>

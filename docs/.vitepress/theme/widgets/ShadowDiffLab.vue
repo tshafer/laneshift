@@ -158,8 +158,8 @@ php artisan laneshift:shadow:report" />
       </button>
     </div>
     <div v-if="view && view.line" class="wg-two" aria-label="Diff viewer">
-      <div class="wg-box" data-lane="rust"><b>primary · rust · {{ view.line.primary.status }} · {{ view.line.primary.ms }}ms</b><code style="overflow-wrap:anywhere">{{ view.pBody || '(empty)' }}</code></div>
-      <div class="wg-box" data-lane="php"><b>shadow · php · {{ view.line.shadow.status }} · {{ view.line.shadow.ms }}ms</b><code style="overflow-wrap:anywhere">{{ view.sBody || '(empty)' }}</code></div>
+      <div class="wg-box" data-lane="rust"><b>primary · rust · {{ view.line.primary.status }} · {{ view.line.primary.ms }}ms</b><code style="overflow-wrap:anywhere"><Hl :text="view.pBody || '(empty)'" /></code></div>
+      <div class="wg-box" data-lane="php"><b>shadow · php · {{ view.line.shadow.status }} · {{ view.line.shadow.ms }}ms</b><code style="overflow-wrap:anywhere"><Hl :text="view.sBody || '(empty)'" /></code></div>
       <p class="wg-hint" style="grid-column:1/-1;margin:0">Bodies shown after normalization (JSON keys sorted), exactly what is compared. Latency delta {{ view.line.latency_delta_ms }}ms (primary − shadow).</p>
     </div>
     <CodeOut :tabs="[{ id: 'r', label: 'laneshift:shadow:report', code: report }, { id: 'j', label: 'shadow.jsonl', code: jsonl || '(no sampled requests yet)' }, { id: 'c', label: 'config', code: cfg }]" copy-label="copy" />

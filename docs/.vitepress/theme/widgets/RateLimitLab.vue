@@ -134,7 +134,7 @@ const ttlPct = computed(() => Math.min(100, (ttl.value / decay.value) * 100))
     <Presets v-model="preset" :items="P" label="try" @pick="apply($event.id)" />
     <div class="wg-row">
       <label class="wg-check"><span class="wg-label">key</span>
-        <select v-model="mode" class="wg-select"><option value="guest">throttle (guest) sha1(domain|ip)</option><option value="user">throttle (user) sha1(id)</option><option value="named">named limiter md5(name.key)</option><option value="custom">RateLimiter::hit(custom)</option></select></label>
+        <Select v-model="mode"><option value="guest">throttle (guest) sha1(domain|ip)</option><option value="user">throttle (user) sha1(id)</option><option value="named">named limiter md5(name.key)</option><option value="custom">RateLimiter::hit(custom)</option></Select></label>
       <input v-if="mode === 'guest'" v-model="ip" class="wg-input" aria-label="client ip" style="width:140px" />
       <input v-if="mode === 'user'" v-model="userId" class="wg-input" aria-label="user id" style="width:90px" />
       <template v-if="mode === 'named'"><input v-model="limiterName" class="wg-input" aria-label="limiter name" style="width:90px" /><input v-model="limitKey" class="wg-input" aria-label="limit key" style="width:90px" /></template>
@@ -146,7 +146,7 @@ const ttlPct = computed(() => Math.min(100, (ttl.value / decay.value) * 100))
     </div>
     <dl class="wg-kv">
       <template v-if="isLive && liveSeen"><dt>redis key</dt><dd><code>{{ liveSeen.key }}</code> <span class="wg-dim">as reported by the lane that answered; php and go share <code>md5('demo'.ip)</code>, rust uses its own limiter name</span></dd></template>
-      <dt>derived</dt><dd><code>{{ rawKey }}</code> → <code>{{ derived }}</code></dd>
+      <dt>derived</dt><dd><code><Hl lang="log" :text="rawKey" /></code> → <code><Hl lang="log" :text="derived" /></code></dd>
       <dt>counter</dt><dd><code>{{ counterKey }}</code> = <b>{{ ctr ? ctr.v : '(nil)' }}</b></dd>
       <dt>timer</dt><dd><code>{{ timerKey }}</code> = <b>{{ tmr ? tmr.v : '(nil)' }}</b> <span class="wg-dim">ttl {{ ttl.toFixed(1) }}s</span></dd>
     </dl>

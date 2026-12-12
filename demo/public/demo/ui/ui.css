@@ -104,11 +104,12 @@ del.d{background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)}
 .what h2{margin:0 0 var(--s2);font-size:20px}.what h2::before{display:none}
 .what p{margin:0 0 var(--s2)}.what p:last-child{margin:0}
 .pnav{display:flex;flex-wrap:wrap;gap:var(--s2);justify-content:space-between;margin:var(--s6) 0 0;padding-top:var(--s3);border-top:1px solid var(--border)}
-.pnav a{display:inline-flex;flex-direction:column;gap:4px;min-width:200px;padding:var(--s2) var(--s3);border:1px solid var(--border);background:var(--card);border-radius:var(--radius);text-decoration:none;transition:border-color .15s,transform .15s}
+.pnav a>span{display:flex;flex-direction:column;gap:4px}.pnav a .dm-ico{flex:none;overflow:visible}
+.pnav a{display:inline-flex;align-items:center;gap:var(--s2);min-width:200px;padding:var(--s2) var(--s3);border:1px solid var(--border);background:var(--card);border-radius:var(--radius);text-decoration:none;transition:border-color .15s,transform .15s}
 .pnav a:hover{border-color:var(--signal-ink);transform:translateY(-2px)}
 .pnav small{font:500 10px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted-foreground)}
 .pnav b{font:600 16px var(--font-sans)}
-.pnav .nx{text-align:right;margin-left:auto}
+.pnav .nx{text-align:right;margin-left:auto;justify-content:flex-end}
 
 /* ---------- toasts ---------- */
 .toasts{position:fixed;right:var(--s2);bottom:64px;z-index:90;display:grid;gap:var(--s1);justify-items:end;pointer-events:none}

@@ -6,6 +6,7 @@
 <title>laneshift: serve Laravel routes from Rust or Go</title>
 <meta name="description" content="Move hot Laravel routes to Rust or Go behind one domain. PHP keeps everything else. Shared sessions, cache, queues and shadow-diffed rollouts.">
 <meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="./shared/highlight.css">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./art/apple-touch-icon.png">
 <meta property="og:image" content="./art/og-home.png"><meta name="twitter:card" content="summary_large_image">
@@ -80,21 +81,21 @@
 <section id="how"><div class="wrap">
   <div class="head reveal"><p class="eyebrow"><b>02</b> · how it works</p><h2>One domain, three lanes</h2><p>Every request hits the proxy first. The route map decides which lane answers. Lanes are plain HTTP servers on localhost; they read the same Laravel session and Redis keys as PHP.</p></div>
   <ol class="steps reveal">
-    <li><span class="n">STEP 01</span><h3>Describe the lanes</h3><p>One PHP config assigns paths and methods to lanes. Rust and Go read the same map, exported as JSON.</p><pre><code>php artisan laneshift:install
+    <li><span class="n">STEP 01</span><h3>Describe the lanes</h3><p>One PHP config assigns paths and methods to lanes. Rust and Go read the same map, exported as JSON.</p><pre data-hl="shell"><code>php artisan laneshift:install
 php artisan laneshift:export-config</code></pre></li>
-    <li><span class="n">STEP 02</span><h3>Put the proxy in front</h3><p>Run the small Go proxy, or generate Caddy, Nginx or Traefik rules from the same map.</p><pre><code>laneshift-proxy --listen :8080 \
+    <li><span class="n">STEP 02</span><h3>Put the proxy in front</h3><p>Run the small Go proxy, or generate Caddy, Nginx or Traefik rules from the same map.</p><pre data-hl="shell"><code>laneshift-proxy --listen :8080 \
   --config storage/laneshift/config.json \
   --php http://127.0.0.1:8000</code></pre></li>
-    <li><span class="n">STEP 03</span><h3>Check, then cut over</h3><p>Doctor audits config, session driver, tables, lane health and proxy rules. Shadow mode diffs before users see anything.</p><pre><code>php artisan laneshift:doctor</code></pre></li>
+    <li><span class="n">STEP 03</span><h3>Check, then cut over</h3><p>Doctor audits config, session driver, tables, lane health and proxy rules. Shadow mode diffs before users see anything.</p><pre data-hl="shell"><code>php artisan laneshift:doctor</code></pre></li>
   </ol>
   <div class="hdrs reveal">
-    <div class="frame"><div class="bar">proxy → lane · headers added</div><pre class="jl"><span class="k">X-Laneshift-Lane</span>: rust
-<span class="k">X-Laneshift-Request-Id</span>: &lt;id&gt;
-<span class="k">X-Forwarded-*</span>: client address, host, proto
-<span style="color:var(--t-c)"># the original request is otherwise forwarded unchanged</span></pre></div>
-    <div class="frame"><div class="bar">every lane · health contract</div><pre class="jl"><span class="k">GET</span> /__laneshift/health
-<span class="ok">200</span> {"ok":true,"lane":"rust"}
-<span style="color:var(--t-c)"># doctor and the proxy poll this on every lane</span></pre></div>
+    <div class="frame"><div class="bar">proxy → lane · headers added</div><pre class="jl" data-hl="http">X-Laneshift-Lane: rust
+X-Laneshift-Request-Id: &lt;id&gt;
+X-Forwarded-*: client address, host, proto
+# the original request is otherwise forwarded unchanged</pre></div>
+    <div class="frame"><div class="bar">every lane · health contract</div><pre class="jl" data-hl="http">GET /__laneshift/health
+200 {"ok":true,"lane":"rust"}
+# doctor and the proxy poll this on every lane</pre></div>
   </div>
 </div></section>
 
@@ -108,40 +109,40 @@ php artisan laneshift:export-config</code></pre></li>
       <button role="tab" id="t3" aria-selected="false" aria-controls="c3" tabindex="-1">cache.rs <span class="tag rust">rust</span></button>
       <button role="tab" id="t4" aria-selected="false" aria-controls="c4" tabindex="-1">shell</button>
     </div>
-<div class="pane" role="tabpanel" id="c0" aria-labelledby="t0"><pre><code><span class="c">// config/laneshift.php</span>
-<span class="k">return</span> [
-  <span class="s">'lanes'</span> =&gt; [<span class="s">'rust'</span> =&gt; [<span class="s">'url'</span> =&gt; <span class="s">'http://127.0.0.1:7001'</span>], <span class="s">'go'</span> =&gt; [<span class="s">'url'</span> =&gt; <span class="s">'http://127.0.0.1:7002'</span>]],
-  <span class="s">'routes'</span> =&gt; [                                  <span class="c">// first match wins; PHP is the fallback</span>
-    [<span class="s">'path'</span> =&gt; <span class="s">'/search*'</span>,  <span class="s">'lane'</span> =&gt; <span class="s">'rust'</span>],
-    [<span class="s">'path'</span> =&gt; <span class="s">'/export/*'</span>, <span class="s">'lane'</span> =&gt; <span class="s">'go'</span>, <span class="s">'methods'</span> =&gt; [<span class="s">'GET'</span>, <span class="s">'POST'</span>]],
-    [<span class="s">'path'</span> =&gt; <span class="s">'/api/v2/*'</span>, <span class="s">'lane'</span> =&gt; <span class="s">'rust'</span>, <span class="s">'shadow'</span> =&gt; <span class="n">true</span>],
+<div class="pane" role="tabpanel" id="c0" aria-labelledby="t0"><pre data-hl="php"><code>// config/laneshift.php
+return [
+  'lanes' =&gt; ['rust' =&gt; ['url' =&gt; 'http://127.0.0.1:7001'], 'go' =&gt; ['url' =&gt; 'http://127.0.0.1:7002']],
+  'routes' =&gt; [                                  // first match wins; PHP is the fallback
+    ['path' =&gt; '/search*',  'lane' =&gt; 'rust'],
+    ['path' =&gt; '/export/*', 'lane' =&gt; 'go', 'methods' =&gt; ['GET', 'POST']],
+    ['path' =&gt; '/api/v2/*', 'lane' =&gt; 'rust', 'shadow' =&gt; true],
   ],
 ];</code></pre></div>
-<div class="pane" role="tabpanel" id="c1" aria-labelledby="t1" hidden><pre><code><span class="k">use</span> laneshift::{Session, verify_csrf};
+<div class="pane" role="tabpanel" id="c1" aria-labelledby="t1" hidden><pre data-hl="rust"><code>use laneshift::{Session, verify_csrf};
 
-<span class="k">let</span> session = Session::<span class="f">load</span>(&amp;request).<span class="k">await</span>?;   <span class="c">// id, user_id: Option, csrf_token, get(key)</span>
-<span class="k">if</span> !<span class="f">verify_csrf</span>(&amp;request, &amp;session) {
-    <span class="k">return</span> StatusCode::<span class="f">from_u16</span>(<span class="n">419</span>).<span class="f">unwrap</span>().<span class="f">into_response</span>();
+let session = Session::load(&amp;request).await?;   // id, user_id: Option, csrf_token, get(key)
+if !verify_csrf(&amp;request, &amp;session) {
+    return StatusCode::from_u16(419).unwrap().into_response();
 }
-<span class="k">let</span> uid = session.user_id;                       <span class="c">// Option&lt;i64&gt;</span></code></pre></div>
-<div class="pane" role="tabpanel" id="c2" aria-labelledby="t2" hidden><pre><code>session, err := laneshift.<span class="f">LoadSession</span>(r)         <span class="c">// ID, UserID, CSRFToken, Get(key)</span>
-<span class="k">if</span> err != <span class="n">nil</span> { <span class="c">/* no or invalid session */</span> }
-<span class="k">if</span> !laneshift.<span class="f">VerifyCSRF</span>(r, session) {
-    http.<span class="f">Error</span>(w, <span class="s">"CSRF token mismatch"</span>, <span class="n">419</span>)
-    <span class="k">return</span>
+let uid = session.user_id;                       // Option&lt;i64&gt;</code></pre></div>
+<div class="pane" role="tabpanel" id="c2" aria-labelledby="t2" hidden><pre data-hl="go"><code>session, err := laneshift.LoadSession(r)         // ID, UserID, CSRFToken, Get(key)
+if err != nil { /* no or invalid session */ }
+if !laneshift.VerifyCSRF(r, session) {
+    http.Error(w, "CSRF token mismatch", 419)
+    return
 }</code></pre></div>
-<div class="pane" role="tabpanel" id="c3" aria-labelledby="t3" hidden><pre><code><span class="k">let</span> cache = laneshift::Cache::<span class="f">connect</span>(&amp;redis_url, <span class="s">"laravel_cache:"</span>).<span class="k">await</span>?;
-cache.<span class="f">put</span>(<span class="s">"report:42"</span>, &amp;data, Duration::<span class="f">from_secs</span>(<span class="n">600</span>)).<span class="k">await</span>?;
+<div class="pane" role="tabpanel" id="c3" aria-labelledby="t3" hidden><pre data-hl="rust"><code>let cache = laneshift::Cache::connect(&amp;redis_url, "laravel_cache:").await?;
+cache.put("report:42", &amp;data, Duration::from_secs(600)).await?;
 
-<span class="k">if let</span> <span class="f">Some</span>(guard) = laneshift::Lock::<span class="f">acquire</span>(&amp;cache, <span class="s">"export:42"</span>, Duration::<span class="f">from_secs</span>(<span class="n">30</span>)).<span class="k">await</span>? {
-    <span class="c">// same Redis lock Laravel's Cache::lock() uses</span>
+if let Some(guard) = laneshift::Lock::acquire(&amp;cache, "export:42", Duration::from_secs(30)).await? {
+    // same Redis lock Laravel's Cache::lock() uses
 }</code></pre></div>
-<div class="pane" role="tabpanel" id="c4" aria-labelledby="t4" hidden><pre><code><span class="c"># install and scaffold lanes/rust and lanes/go</span>
-<span class="f">composer</span> require dply-io/laneshift
-<span class="f">php</span> artisan laneshift:install
-<span class="f">php</span> artisan laneshift:models          <span class="c"># Eloquent → Rust and Go structs</span>
-<span class="f">php</span> artisan laneshift:doctor          <span class="c"># non-zero exit on any failure</span>
-<span class="f">php</span> artisan laneshift:shadow:report   <span class="c"># match rate, slow routes, mismatches</span></code></pre></div>
+<div class="pane" role="tabpanel" id="c4" aria-labelledby="t4" hidden><pre data-hl="shell"><code># install and scaffold lanes/rust and lanes/go
+composer require dply-io/laneshift
+php artisan laneshift:install
+php artisan laneshift:models          # Eloquent → Rust and Go structs
+php artisan laneshift:doctor          # non-zero exit on any failure
+php artisan laneshift:shadow:report   # match rate, slow routes, mismatches</code></pre></div>
     <div class="foot"><span>snippets from the docs</span><a href="../docs/">full reference →</a></div>
   </div>
 </div></section>
@@ -163,28 +164,28 @@ cache.<span class="f">put</span>(<span class="s">"report:42"</span>, &amp;data, 
     </ol>
   </div>
   <div class="frame glow reveal"><div class="bar">storage/laneshift/shadow.jsonl<span class="sp">shape only</span></div>
-<pre class="jl">{
-  <span class="k">"ts"</span>: <span class="s">"…"</span>,
-  <span class="k">"request_id"</span>: <span class="s">"…"</span>,
-  <span class="k">"method"</span>: <span class="s">"GET"</span>,
-  <span class="k">"path"</span>: <span class="s">"/api/v2/products"</span>,
-  <span class="k">"route"</span>: <span class="s">"/api/v2/*"</span>,
-  <span class="k">"primary"</span>: { <span class="k">"lane"</span>: <span class="s">"rust"</span>, <span class="k">"status"</span>: <span class="n">&lt;int&gt;</span>, <span class="k">"ms"</span>: <span class="n">&lt;int&gt;</span> },
-  <span class="k">"shadow"</span>: { <span class="k">"lane"</span>: <span class="s">"php"</span>, <span class="k">"status"</span>: <span class="n">&lt;int&gt;</span>, <span class="k">"ms"</span>: <span class="n">&lt;int&gt;</span> },
-  <span class="k">"status_match"</span>: <span class="ok">true</span>,
-  <span class="k">"body_match"</span>: <span class="ok">true</span>,
-  <span class="k">"latency_delta_ms"</span>: <span class="n">&lt;int&gt;</span>
+<pre class="jl" data-hl="json">{
+  "ts": "…",
+  "request_id": "…",
+  "method": "GET",
+  "path": "/api/v2/products",
+  "route": "/api/v2/*",
+  "primary": { "lane": "rust", "status": &lt;int&gt;, "ms": &lt;int&gt; },
+  "shadow": { "lane": "php", "status": &lt;int&gt;, "ms": &lt;int&gt; },
+  "status_match": true,
+  "body_match": true,
+  "latency_delta_ms": &lt;int&gt;
 }
 
-<span style="color:var(--t-c)">$ php artisan laneshift:shadow:report</span>
-<span style="color:var(--t-c)">  match rate · slow routes · mismatches</span></pre></div>
+$ php artisan laneshift:shadow:report
+  match rate · slow routes · mismatches</pre></div>
 </div></section>
 
 <section id="bench"><div class="wrap">
   <div class="head reveal"><p class="eyebrow"><b>06</b> · numbers</p><h2 id="bench-h">Measure it yourself</h2><p id="bench-p">We don't publish numbers we haven't measured on your hardware and your routes. Same query, three paths:</p></div>
   <div id="bench-body" class="bench reveal">
-    <div class="frame"><div class="bar">PHP lane</div><pre class="jl">oha -z 10s 'http://127.0.0.1:8080/lane/php/search?q=lamp'</pre></div>
-    <div class="frame"><div class="bar">Rust lane, through the proxy</div><pre class="jl">oha -z 10s 'http://127.0.0.1:8080/search?q=lamp'</pre></div>
+    <div class="frame"><div class="bar">PHP lane</div><pre class="jl" data-hl="shell">oha -z 10s 'http://127.0.0.1:8080/lane/php/search?q=lamp'</pre></div>
+    <div class="frame"><div class="bar">Rust lane, through the proxy</div><pre class="jl" data-hl="shell">oha -z 10s 'http://127.0.0.1:8080/search?q=lamp'</pre></div>
     <div class="frame" style="grid-column:1/-1"><div class="bar">needs</div><p class="pad">Start the demo (<code>demo/run.sh</code>), install <a href="https://github.com/hatoo/oha" style="color:var(--signal-ink)">oha</a> or any load tool, and compare requests per second and p99. When a bench harness writes <code>docs/bench/results.json</code>, this block shows its results at the next site build.</p></div>
   </div>
 </div></section>
@@ -225,5 +226,6 @@ cache.<span class="f">put</span>(<span class="s">"report:42"</span>, &amp;data, 
   </div>
   <div class="legal"><span>© laneshift</span><span class="lane-row" id="lane-row" aria-label="Lanes: Rust, Go, PHP"></span><span><button class="iconbtn" id="theme2" aria-label="Toggle theme">◐ theme</button></span></div>
 </div></footer>
+<script src="./shared/highlight.js" defer></script>
 </body>
 </html>

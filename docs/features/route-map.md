@@ -1,4 +1,4 @@
-# 1. Route map
+# Route map
 
 <ClientOnly><RouteMapPlayground/></ClientOnly>
 

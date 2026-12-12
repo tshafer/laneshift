@@ -48,7 +48,7 @@ class Lane
     public static function switchPath(): ?string
     {
         $path = self::split()[1];
-        if (! preg_match('#^/(shop(/[^/]+)?|cart)$#', $path)) {
+        if (! preg_match('#^/(shop(/[^/]+)?|cart|checkout|order/\d+)$#', $path)) {
             return null;
         }
         $q = request()->query();

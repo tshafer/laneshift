@@ -187,7 +187,7 @@ const ann = computed(() => ('err' in model.value ? `parse error: ${(model.value 
     </template>
     <Presets v-model="preset" :items="presets" label="or paste" @pick="pick" />
     <label class="wg-label" for="mi-src">CREATE TABLE or Schema::create migration</label>
-    <textarea id="mi-src" v-model="src" class="wg-text" rows="9" spellcheck="false" @input="preset = ''" />
+    <CodeEdit id="mi-src" v-model="src" rows="9" @input="preset = ''" />
     <div class="wg-two">
       <div><label class="wg-label" for="mi-c">$casts (column:cast, …)</label><input id="mi-c" v-model="casts" class="wg-input" style="width:100%" spellcheck="false" placeholder="meta:array, price:decimal:2" /></div>
       <div><label class="wg-label" for="mi-h">$hidden (columns)</label><input id="mi-h" v-model="hidden" class="wg-input" style="width:100%" spellcheck="false" placeholder="password" /></div>

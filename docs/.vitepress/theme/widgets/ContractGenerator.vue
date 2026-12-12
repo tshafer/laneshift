@@ -96,7 +96,7 @@ const ann = computed(() => (gen.value.error ? 'contract has errors' : breaking.v
     <div class="wg-two">
       <div>
         <label class="wg-label" for="cg-src">contract (PHP, attributes + typed classes)</label>
-        <textarea id="cg-src" v-model="text" class="wg-text" rows="34" spellcheck="false" />
+        <CodeEdit id="cg-src" v-model="text" lang="php" rows="34" />
         <p v-if="gen.error" class="wg-bad wg-hint" style="white-space:pre-wrap">{{ gen.error }}</p>
         <p v-else-if="breaking" class="wg-bad wg-hint">Breaking against the committed schema: see the last tab. CI would fail here.</p>
         <p v-else class="wg-hint">Compared with the committed schema above: nothing that breaks a client.</p>

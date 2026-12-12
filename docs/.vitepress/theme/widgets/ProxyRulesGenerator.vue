@@ -93,7 +93,7 @@ const ann = computed(() => `${parsed.value.routes.length} routes, ${tab.value} c
     <div class="wg-two">
       <div>
         <label class="wg-label" for="pg-rules">routes (path lane [METHODS] [shadow])</label>
-        <textarea id="pg-rules" v-model="text" class="wg-text" rows="5" spellcheck="false" />
+        <CodeEdit id="pg-rules" v-model="text" lang="routes" rows="5" />
         <p v-for="e in parsed.errors" :key="e" class="wg-bad wg-hint">{{ e }}</p>
       </div>
       <div>
