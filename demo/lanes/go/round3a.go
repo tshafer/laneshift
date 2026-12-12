@@ -237,20 +237,26 @@ func (r *round3a) hashMake(w http.ResponseWriter, req *http.Request) {
 // affordable refuses work factors a stored hash would never have (bcrypt cost > 14, argon2 m > 64 MiB,
 // t > 6, p > 4): the demo verifies a hash the browser sends, so one request must not pin a CPU.
 func affordable(hashed string) bool {
-	if rest, ok := strings.CutPrefix(hashed, "$argon2id$"); ok {
-		n := func(k string) uint64 {
-			for _, seg := range strings.Split(rest, "$") {
-				for _, kv := range strings.Split(seg, ",") {
-					if v, ok := strings.CutPrefix(kv, k); ok {
-						if x, err := strconv.ParseUint(v, 10, 64); err == nil {
-							return x
-						}
-					}
-				}
-			}
-			return 1 << 62
+	if strings.HasPrefix(hashed, "$argon2id$") {
+		// same layout the library's parser reads ("", argon2id, [v=19], m=..,t=..,p=.., salt, digest): only the
+		// parameter segment counts, and a repeated key is refused instead of letting one parser pick another's value.
+		parts := strings.Split(hashed, "$")
+		if len(parts) > 3 && strings.HasPrefix(parts[2], "v=") {
+			parts = append(parts[:2:2], parts[3:]...)
 		}
-		return n("m=") <= 65536 && n("t=") <= 6 && n("p=") <= 4
+		if len(parts) != 5 {
+			return false
+		}
+		seen := map[string]uint64{}
+		for _, kv := range strings.Split(parts[2], ",") {
+			k, v, _ := strings.Cut(kv, "=")
+			n, err := strconv.ParseUint(v, 10, 32)
+			if _, dup := seen[k]; dup || err != nil {
+				return false
+			}
+			seen[k] = n
+		}
+		return seen["m"] <= 65536 && seen["t"] <= 6 && seen["p"] <= 4
 	}
 	if len(hashed) < 6 {
 		return true

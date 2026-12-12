@@ -52,6 +52,12 @@ else ok "demo pages read only X-Laneshift-Lane"; fi
 # switchable pages: each lane renders its own copy
 for l in php rust go; do for p in shop cart; do check GET "/lane/$l/$p" "$l" 200 'laneshift'; done; done
 
+# the status-bar badge asks the page's own URL with HEAD: the proxy must route HEAD to the same lane that renders it
+for l in rust go php; do
+  got=$(curl -s -I -m 10 -b "$J" "$BASE/lane/$l/shop" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-laneshift-lane"{print $2}')
+  [ "$got" = "$l" ] && ok "HEAD /lane/$l/shop -> $l" || bad "HEAD /lane/$l/shop answered by '${got:-none}', want $l"
+done
+
 # ---- route-map routes ----
 check GET '/search?q=lamp' rust 200 '"count"'
 check GET '/export/products.csv' go 200 'slug'
