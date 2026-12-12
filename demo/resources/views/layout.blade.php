@@ -8,6 +8,8 @@
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('ls-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/demo/demo.css">
 <link rel="stylesheet" href="/shared/header.css">
+<link rel="stylesheet" href="/demo/ui/iso.css">
+<link rel="stylesheet" href="/demo/ui/ui.css">
 </head>
 <body>
 @use('App\Support\Lane')
@@ -58,6 +60,7 @@
   @endif
 </footer>
 <script src="/demo/demo.js"></script>
+<script src="/demo/ui/ui.js"></script>
 <script src="/shared/header.js" defer></script>
 @stack('scripts')
 </body></html>
