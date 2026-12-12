@@ -127,3 +127,27 @@ fn cookie_prefix(name: &str, key: &[u8; 32]) -> String {
     m.update(format!("{name}v2").as_bytes());
     hex::encode(m.finalize().into_bytes())
 }
+
+/// Laravel's `Crypt` facade: `encrypt`/`decrypt` PHP-serialize the value (so PHP's `Crypt::decrypt` returns the
+/// same string/array/int back); `encrypt_string`/`decrypt_string` carry the raw text (`serialize: false`).
+#[derive(Clone)]
+pub struct Crypt(pub Encrypter);
+
+impl Crypt {
+    pub fn new(app_key: &str, previous: &[String], cipher: Cipher) -> Result<Self> {
+        Ok(Self(Encrypter::new(app_key, previous, cipher)?))
+    }
+    pub fn encrypt(&self, value: &php::Value) -> Result<String> {
+        self.0.encrypt(&php::serialize(value))
+    }
+    /// Fails if the payload was produced with `serialize: false` and is not valid PHP serialization.
+    pub fn decrypt(&self, payload: &str) -> Result<php::Value> {
+        php::unserialize(&self.0.decrypt(payload)?)
+    }
+    pub fn encrypt_string(&self, value: &str) -> Result<String> {
+        self.0.encrypt(value.as_bytes())
+    }
+    pub fn decrypt_string(&self, payload: &str) -> Result<String> {
+        String::from_utf8(self.0.decrypt(payload)?).map_err(|_| Error::Crypt("payload is not UTF-8".into()))
+    }
+}

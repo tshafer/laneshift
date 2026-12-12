@@ -51,6 +51,10 @@ export default defineConfig({
         { text: '22. Response-cache tags', link: '/features/response-cache-tags' },
         { text: '28. Storage and uploads', link: '/features/storage' },
         { text: '28. Broadcasting', link: '/features/broadcasting' },
+        { text: '24. Signed URLs (Rust)', link: '/features/signed-urls-rust' },
+        { text: '25. Crypt and Hash (Rust)', link: '/features/crypt-hash-rust' },
+        { text: '26. Validation (Rust)', link: '/features/validation-rust' },
+        { text: '27. Resources and pagination (Rust)', link: '/features/resources-rust' },
       ]},
       { text: 'Guides', items: [
         { text: 'Migration guide', link: '/migration' },

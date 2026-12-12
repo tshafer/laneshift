@@ -6,11 +6,15 @@ mod error;
 pub mod php;
 mod entities;
 pub mod flags;
+pub mod hash;
 pub mod maintenance;
 pub mod queue;
+pub mod resource;
 pub mod ratelimit;
 pub mod sanctum;
 pub mod session;
+pub mod signed;
+pub mod validation;
 pub mod trace;
 
 pub use cache::{Cache, Guard, Lock};
@@ -21,6 +25,11 @@ pub use queue::{Job, Queue};
 pub use ratelimit::RateLimiter;
 pub use sanctum::{Auth, AccessToken};
 pub use session::{verify_csrf, Session};
+pub use crypt::Crypt;
+pub use hash::Hash;
+pub use resource::Resource;
+pub use signed::{Signed, SignedError};
+pub use validation::{Validated, ValidationErrors, Validator};
 
 use sqlx::AnyPool;
 use std::sync::Arc;
@@ -59,6 +68,14 @@ impl Laneshift {
 
     pub fn config(&self) -> &Config {
         &self.0.config
+    }
+    /// `Crypt::encrypt` / `encrypt_string` with this app's key(s) and cipher.
+    pub fn crypt(&self) -> crypt::Crypt {
+        crypt::Crypt(self.0.enc.clone())
+    }
+    /// Signed URLs keyed with `APP_KEY` (+ `APP_PREVIOUS_KEYS` when verifying).
+    pub fn signed(&self) -> Signed {
+        Signed::new(&self.0.config.app_key, &self.0.config.previous_keys)
     }
     pub fn encrypter(&self) -> &crypt::Encrypter {
         &self.0.enc

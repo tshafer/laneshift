@@ -46,6 +46,11 @@ Route::prefix('demo')->group(function () {
     Route::post('/edge/limiter/hit', [DemoController::class, 'edgeLimiterHit']);
     Route::post('/edge/limiter/clear', [DemoController::class, 'edgeLimiterClear']);
     Route::get('/bench', [DemoController::class, 'bench'])->name('demo.bench');
+    // round 3A: signed URLs, Crypt + Hash, validation, resources + pagination
+    Route::view('/signed-rust', 'demo.signed-rust')->name('demo.signed.rust');
+    Route::view('/crypt-rust', 'demo.crypt-rust')->name('demo.crypt.rust');
+    Route::view('/validation-rust', 'demo.validation-rust')->name('demo.validation.rust');
+    Route::view('/resources-rust', 'demo.resources-rust')->name('demo.resources.rust');
 });
 
 // Round 3 (PHP side): canary, response cache with tag invalidation, live console
@@ -80,6 +85,21 @@ Route::prefix('lane/php')->group(function () {
     Route::get('/search', [LaneController::class, 'search']);
     Route::get('/ping', [LaneController::class, 'ping']);
     Route::get('/sse', [LaneController::class, 'sse']);
+});
+
+// Round 3A: the PHP side of the signed / crypt / hash / validation / resource lane API
+Route::prefix('lane/php')->controller(\App\Http\Controllers\Round3aController::class)->group(function () {
+    Route::get('/signed/link', 'signedLink');
+    Route::get('/signed/download/{id}', 'signedDownload')->name('r3a.download')->middleware('signed');
+    Route::post('/signed/verify', 'signedVerify');
+    Route::post('/crypt/encrypt', 'cryptEncrypt');
+    Route::post('/crypt/decrypt', 'cryptDecrypt');
+    Route::post('/crypt/cookie', 'cookieSet');
+    Route::get('/crypt/cookie', 'cookieGet');
+    Route::post('/hash/make', 'hashMake');
+    Route::post('/hash/check', 'hashCheck');
+    Route::post('/validate', 'validateForm');
+    Route::get('/products/page', 'productsPage');
 });
 
 // Shadow-diffed endpoint: the proxy sends it to Rust and replays it to this action.
